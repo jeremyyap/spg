@@ -1,16 +1,17 @@
 import QRCode from 'qrcode'
 import '../shared/base.css'
 import './tv.css'
-import { LoHei, type Seat, type SeatResult } from '../games/lo-hei/game'
+import { LoHei, type Seat } from '../games/lo-hei/game'
 import { LoHeiScene } from '../games/lo-hei/scene'
 import { el } from '../shared/dom'
 import { RoomSocket } from '../shared/net'
 import { NAMES, SEAT_COLORS } from '../shared/palette'
 import { randomId, type PhoneMsg, type TvMsg } from '../shared/protocol'
 import { ordinal, rank } from '../shared/ranking'
-import { Sound } from './audio'
+import { Sound } from './sound'
 
-const MIN_SEATS = 4
+/** Someone playing alone still gets an opponent. */
+const MIN_SEATS = 2
 const MAX_SEATS = SEAT_COLORS.length
 
 interface Guest extends Seat {
@@ -80,7 +81,7 @@ function onPhone(id: string, m: PhoneMsg) {
           tellPhones()
         }, 4000)
       }
-      // Mid-game this would interrupt everyone else's toss.
+      // Mid-game this would interrupt what everyone else is doing.
       if (screen !== 'playing') tellPhones()
       return
     case 'rename':
@@ -91,8 +92,8 @@ function onPhone(id: string, m: PhoneMsg) {
     case 'start':
       if (id === lead()) start()
       return
-    case 'toss':
-      return game?.toss(id, m.round, m.height)
+    default:
+      return game?.onPhone(id, m)
   }
 }
 
@@ -129,7 +130,23 @@ function tellPhones(only?: string) {
 
 let playing: Seat[] = []
 
+/** Before anyone joins, one finished plate stands in for the guests. */
+function showSamplePlate() {
+  scene.setPlaces(['#d7232b'])
+  for (const id of SAMPLE) scene.add(0, id, 'plate')
+}
+const SAMPLE = ['fish', 'carrot', 'radish', 'cucumber', 'pomelo', 'peanuts', 'crackers', 'coriander'] as const
+
+/** The places share what the notice on the left leaves free. */
+function fitScene() {
+  if (screen === 'playing') return
+  const notice = document.querySelector<HTMLElement>('.notice')
+  const x = notice && screen !== 'results' ? notice.offsetLeft * 2 + notice.offsetWidth : 0
+  scene.setArea({ x, y: 0, w: innerWidth - x, h: innerHeight })
+}
+
 function showTitle() {
+  showSamplePlate()
   const begin = el('button', { class: 'cta' }, 'Set the table')
   begin.addEventListener('click', () => {
     sound.unlock()
@@ -153,8 +170,6 @@ function joinUrl() {
 
 function showLobby() {
   screen = 'lobby'
-  scene.clearTable()
-  scene.setShot('lobby')
   const qr = el('canvas', { class: 'qr', role: 'img', 'aria-label': `QR code to join room ${code}` })
   void QRCode.toCanvas(qr as HTMLCanvasElement, joinUrl(), {
     width: 640, margin: 1, color: { dark: '#1c1a1fff', light: '#ffffffff' },
@@ -168,37 +183,47 @@ function showLobby() {
       qr,
       el('p', { class: 'where' }, 'Scan to sit down, or go to ', el('b', {}, joinUrl().replace(/^https?:\/\/|\?.*$/g, '')), ' and enter ', el('b', { class: 'code' }, code)),
       el('ul', { class: 'rules' },
-        el('li', {}, 'Shake when they shout.'),
-        el('li', {}, 'Higher toss, more points.'),
-        el('li', { class: 'warn' }, 'Cross the red line, get zero.')),
+        el('li', {}, 'Prepare: copy the hand on your phone.'),
+        el('li', {}, 'Plate: tap what the TV shows.'),
+        el('li', {}, 'Toss: shake like it’s New Year.')),
       begin,
       el('p', { class: 'hint', id: 'seats-hint' })),
     el('div', { class: 'names', id: 'names' }),
   )
-  shownSeats = ''
+  shownSeats = undefined
   renderSeats()
   tellPhones()
 }
 
-let shownSeats = ''
+let shownSeats: string | undefined
 
 function renderSeats() {
   const key = guests.map((g) => g.slot).join()
   if (key !== shownSeats) {
-    // Only build the newcomer, so that the people already seated stay put.
+    // Only build the newcomer, so that the places already there stay put.
     if (shownSeats && key.startsWith(`${shownSeats},`)) {
-      for (const g of guests.slice(shownSeats.split(',').length)) scene.addSeat({ color: g.color, variant: g.slot })
-    } else scene.setSeats(guests.map((g) => ({ color: g.color, variant: g.slot })))
+      for (const g of guests.slice(shownSeats.split(',').length)) scene.addPlace(g.color)
+    } else if (guests.length) scene.setPlaces(guests.map((g) => g.color))
+    else showSamplePlate()
     shownSeats = key
   }
   document.querySelector('#names')?.replaceChildren(
-    ...guests.map((g) => el('div', { class: 'plate', style: `--c:${g.color};--ink:${g.ink}` }, el('span', {}, g.name))))
+    ...guests.map((g) => el('div', { class: 'label', style: `--c:${g.color};--ink:${g.ink}` }, el('div', { class: 'name' }, el('span', {}, g.name)))))
   const bots = Math.max(0, MIN_SEATS - guests.length)
   const hint = document.querySelector('#seats-hint')
   if (hint)
     hint.textContent = !guests.length ? 'Nobody is seated yet. Bots will play if you start now.'
-      : bots ? `${bots} empty ${bots === 1 ? 'seat goes to a bot' : 'seats go to bots'}.`
+      : bots ? 'You’ll play against a bot unless someone joins.'
       : `${guests.length} seated. The table takes ${MAX_SEATS}.`
+}
+
+function layoutNames() {
+  document.querySelectorAll<HTMLElement>('#names .label').forEach((label, i) => {
+    const r = scene.rect(i)
+    label.style.transform = `translate(${r.x}px, ${r.y}px)`
+    label.style.width = `${r.w}px`
+    label.style.height = `${r.h}px`
+  })
 }
 
 function start() {
@@ -213,22 +238,22 @@ function start() {
   }
   screen = 'playing'
   finals = new Map()
-  scene.setSeats(playing.map((p, i) => ({ color: p.color, variant: slots[i] })))
+  scene.setPlaces(playing.map((p) => p.color))
   ui.replaceChildren()
   game = new LoHei(playing, scene, sound, ui, send, showResults)
 }
 
-function showResults(results: SeatResult[]) {
+function showResults(results: { score: number; tieBreak: number }[]) {
   game?.destroy()
   game = undefined
   screen = 'results'
   const standings = rank(results)
   const order = playing.map((_, i) => i).sort((a, b) => standings[a].rank - standings[b].rank)
   const winners = order.filter((i) => standings[i].rank === 1)
-  scene.setShot({ winner: winners[0] })
+  scene.showWinner(winners[0])
   sound.fanfare()
   playing.forEach((p, i) => {
-    if (!p.bot) finals.set(p.id, { t: 'final', rank: standings[i].rank, total: results[i].score, points: standings[i].points, lead: false })
+    if (!p.bot) finals.set(p.id, { t: 'final', rank: standings[i].rank, score: results[i].score, points: standings[i].points, lead: false })
   })
   const again = el('button', { class: 'cta' }, 'Play again')
   again.addEventListener('click', start)
@@ -248,6 +273,7 @@ function showResults(results: SeatResult[]) {
             el('td', {}, el('span', { class: 'dot', style: `background:${playing[i].color}` }), playing[i].name),
             el('td', { class: 'n' }, String(results[i].score)),
             el('td', { class: 'n' }, `+${standings[i].points}`))))),
+      ...(new Set(results.map((r) => r.score)).size < results.length ? [el('p', { class: 'hint' }, 'Equal scores go to the faster plater.')] : []),
       again, lobby))
   tellPhones()
 }
@@ -259,17 +285,17 @@ window.addEventListener('keydown', (e) => {
   document.querySelector<HTMLButtonElement>('.cta')?.click()
 })
 
-async function boot() {
-  // The signs in the 3D scene are drawn once, so their font has to be ready.
-  await document.fonts.load('900 100px "Archivo Variable"', '88').catch(() => {})
+function boot() {
   scene = new LoHeiScene(document.querySelector('#stage')!)
   showTitle()
   let last = performance.now()
   scene.renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
     last = now
-    game?.update(dt)
+    game?.update()
+    fitScene()
     scene.update(dt)
+    if (screen === 'lobby') layoutNames()
   })
 }
-void boot()
+boot()

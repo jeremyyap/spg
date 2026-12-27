@@ -1,0 +1,258 @@
+import { el } from '../../shared/dom'
+import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
+import type { Synth } from '../../shared/synth'
+import { handFor, picture, WORDS } from './art'
+import { gestureFor, isDone, type Gesture, type Motion, type Touch } from './gestures'
+import { ingredient, type Action, type IngredientId } from './ingredients'
+import { LOCKOUT_MS } from './rules'
+
+export interface PhoneScreen {
+  show(name: string, ...children: (Node | string)[]): void
+  send(m: LoHeiPhoneMsg): void
+  canMove(): boolean
+  sound: Synth
+}
+
+const PILE = 10
+
+/** One ingredient being prepared: its picture, the hand and how far along it is. */
+class Station {
+  readonly root = el('div', { class: 'station' })
+  private gesture?: Gesture
+  private action?: Action
+  private shown = 0
+
+  constructor(private readonly host: PhoneScreen, private readonly onDone: () => void) {}
+
+  set(id: IngredientId) {
+    const { action, name, pieces } = ingredient(id)
+    if (!action) return
+    this.action = action
+    this.gesture = gestureFor(action, this.host.canMove())
+    this.shown = 0
+    const pile = el('div', { class: 'pile' })
+    for (let i = 0; i < PILE; i++)
+      pile.append(el('i', { style: `background:#${pieces.colors[i % pieces.colors.length].toString(16).padStart(6, '0')}` }))
+    this.root.replaceChildren(
+      el('p', { class: 'big' }, WORDS[action]),
+      el('div', { class: 'board' }, el('div', { class: 'food', role: 'img', 'aria-label': name }, picture(id)), handFor(action, this.host.canMove())),
+      pile)
+  }
+
+  motion(m: Motion) {
+    this.gesture?.motion?.(m)
+    this.check()
+  }
+
+  touch(t: Touch) {
+    this.gesture?.touch?.(t)
+    this.check()
+  }
+
+  tick(t: number) {
+    this.gesture?.tick?.(t)
+    this.check()
+  }
+
+  private check() {
+    const g = this.gesture
+    if (!g || g.progress === this.shown) return
+    // A step you can feel: a stroke, a cut, a tap, or an eighth of a pour or peel.
+    const stepped = Math.floor(g.progress * 8 + 0.001) > Math.floor(this.shown * 8 + 0.001)
+    this.shown = g.progress
+    const filled = Math.round(g.progress * PILE)
+    this.root.querySelectorAll('.pile i').forEach((i, n) => i.classList.toggle('on', n < filled))
+    if (stepped) {
+      this.root.querySelector('.food')?.animate(
+        [{ transform: 'scale(1.12) rotate(4deg)' }, { transform: 'none' }], { duration: 130, easing: 'ease-out' })
+      stepSound(this.host.sound, this.action!)
+    }
+    if (isDone(g)) {
+      this.gesture = undefined
+      navigator.vibrate?.(35)
+      this.host.sound.tone(660, 990, 0.14, 0.3, 'triangle')
+      this.onDone()
+    }
+  }
+}
+
+function stepSound(s: Synth, a: Action) {
+  if (a === 'pound') s.tone(170, 60, 0.12, 0.8)
+  else if (a === 'grate') s.hiss(2600, 1500, 0.09, 0.5)
+  else if (a === 'chop') s.hiss(1200, 500, 0.05, 0.8)
+  else if (a === 'pour') s.tone(320, 520, 0.09, 0.25)
+  else if (a === 'open') s.hiss(5000, 2500, 0.16, 0.6)
+  else s.hiss(1800, 3200, 0.09, 0.4)
+}
+
+/** Lo Hei on the phone. The TV keeps the time and the score. */
+export class LoHeiPhone {
+  private mode: 'idle' | 'practice' | 'prep' | 'plate' | 'mix' = 'idle'
+  private list: IngredientId[] = []
+  private count = 0
+  private readonly station: Station
+  private readonly counter = el('b', { class: 'count' })
+  private stopAt = 0
+
+  private tray: IngredientId[] = []
+  private prompt?: { n: number; item: IngredientId; at: number; until: number; hit: boolean }
+  private lockedUntil = 0
+
+  private force = 0
+  private sentAt = 0
+  private lastTouch?: Touch
+
+  constructor(private readonly host: PhoneScreen) {
+    this.station = new Station(host, () => this.finished())
+    const frame = () => {
+      requestAnimationFrame(frame)
+      this.tick(performance.now())
+    }
+    frame()
+  }
+
+  // ---- Practice, in the lobby ----
+
+  practise(list: IngredientId[]): HTMLElement {
+    // Being sent the lobby again, say after a rename, shouldn't restart a try.
+    if (this.mode !== 'practice') {
+      this.mode = 'practice'
+      this.list = list
+      this.count = 0
+      this.station.set(list[0])
+    }
+    return this.station.root
+  }
+
+  /** The control changed, so the same ingredient needs its other gesture. */
+  resetStation() {
+    if (this.mode === 'practice') this.station.set(this.list[this.count % this.list.length])
+  }
+
+  stop() {
+    this.mode = 'idle'
+  }
+
+  // ---- From the TV ----
+
+  on(m: LoHeiTvMsg) {
+    switch (m.t) {
+      case 'ready':
+        this.mode = 'idle'
+        this.list = []
+        return this.host.show('ready', el('p', { class: 'big' }, 'Get ready'), el('p', { class: 'small' }, 'Copy the hand. Prepare as many as you can.'))
+      case 'prep': {
+        // After a dropped connection this phone may be ahead of the TV.
+        const same = this.list.join() === m.list.join()
+        this.count = Math.max(m.done, same ? this.count : 0)
+        this.list = m.list
+        this.mode = 'prep'
+        this.stopAt = performance.now() + m.ms
+        this.counter.textContent = String(this.count)
+        this.station.set(this.list[this.count % this.list.length])
+        if (this.count > m.done) this.host.send({ t: 'prepared', count: this.count })
+        return this.host.show('prep', this.counter, this.station.root)
+      }
+      case 'tray':
+        this.mode = 'plate'
+        this.tray = m.tray
+        this.prompt = undefined
+        this.lockedUntil = 0
+        return this.showTray()
+      case 'prompt':
+        if (this.mode !== 'plate') return
+        this.prompt = { n: m.prompt, item: m.item, at: performance.now(), until: performance.now() + m.ms, hit: false }
+        document.body.dataset.screen = 'plate'
+        document.querySelectorAll('.tray .right').forEach((b) => b.classList.remove('right'))
+        return
+      case 'look-up':
+        this.mode = 'idle'
+        return this.host.show('look', el('p', { class: 'big' }, 'Look up'))
+      case 'mix':
+        this.mode = 'mix'
+        this.force = 0
+        this.stopAt = performance.now() + m.ms
+        return this.host.show('mix', el('p', { class: 'big' }, this.host.canMove() ? 'Shake!' : 'Rub the screen!'))
+    }
+  }
+
+  // ---- From the player ----
+
+  motion(m: Motion) {
+    if (this.mode === 'practice' || this.mode === 'prep') this.station.motion(m)
+    else if (this.mode === 'mix') this.push(Math.hypot(...m.move) / 22)
+  }
+
+  touch(t: Touch) {
+    if (this.mode === 'practice' || this.mode === 'prep') this.station.touch(t)
+    else if (this.mode === 'mix' && !this.host.canMove() && t.kind === 'move' && this.lastTouch) {
+      const d = Math.hypot(t.x - this.lastTouch.x, t.y - this.lastTouch.y)
+      this.push(d / Math.max(4, t.t - this.lastTouch.t) / 0.004)
+    }
+    this.lastTouch = t
+  }
+
+  private push(force: number) {
+    this.force += (Math.min(1, force) - this.force) * 0.25
+  }
+
+  private finished() {
+    this.count++
+    if (this.mode === 'prep') {
+      this.counter.textContent = String(this.count)
+      this.counter.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 200 })
+      this.host.send({ t: 'prepared', count: this.count })
+    }
+    this.station.set(this.list[this.count % this.list.length])
+  }
+
+  private tick(now: number) {
+    if (this.mode === 'practice') this.station.tick(now)
+    else if (this.mode === 'prep') {
+      if (now > this.stopAt) {
+        this.mode = 'idle'
+        this.host.show('look', el('p', { class: 'big' }, String(this.count)), el('p', { class: 'small' }, 'prepared. Now look at the TV.'))
+      } else this.station.tick(now)
+    } else if (this.mode === 'mix' && now - this.sentAt > 200) {
+      this.sentAt = now
+      if (now > this.stopAt) return this.on({ t: 'look-up' })
+      this.host.send({ t: 'mix', force: Math.round(this.force * 100) / 100 })
+      this.force *= 0.8
+    }
+  }
+
+  // ---- Plating ----
+
+  private showTray() {
+    const grid = el('div', { class: 'tray' })
+    for (const id of this.tray) {
+      const b = el('button', { type: 'button' }, picture(id), el('span', {}, ingredient(id).name))
+      // Not 'click', which waits for the finger to lift.
+      b.addEventListener('pointerdown', () => this.tap(id, b))
+      grid.append(b)
+    }
+    this.host.show('tray', el('p', { class: 'small' }, 'Tap what the TV shows.'), grid)
+  }
+
+  private tap(id: IngredientId, b: HTMLElement) {
+    const now = performance.now()
+    const p = this.prompt
+    if (this.mode !== 'plate' || !p || p.hit || now > p.until || now < this.lockedUntil) return
+    if (id === p.item) {
+      p.hit = true
+      b.classList.add('right')
+      this.host.sound.tone(660, 990, 0.14, 0.3, 'triangle')
+      this.host.send({ t: 'plated', prompt: p.n, ms: Math.round(now - p.at) })
+    } else {
+      this.lockedUntil = now + LOCKOUT_MS
+      b.classList.add('wrong')
+      b.parentElement?.classList.add('locked')
+      this.host.sound.tone(160, 110, 0.25, 0.4, 'square')
+      navigator.vibrate?.([40, 40, 40])
+      setTimeout(() => {
+        b.classList.remove('wrong')
+        b.parentElement?.classList.remove('locked')
+      }, LOCKOUT_MS)
+    }
+  }
+}

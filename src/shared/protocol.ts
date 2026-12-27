@@ -1,10 +1,20 @@
+import type { IngredientId } from '../games/lo-hei/ingredients'
+
 /** What a phone sends to the TV. The relay adds 'bye' when a phone drops off. */
 export type PhoneMsg =
   | { t: 'hello' }
   | { t: 'rename' }
   | { t: 'start' }
-  | { t: 'toss'; round: number; height: number }
   | { t: 'bye' }
+  | LoHeiPhoneMsg
+
+export type LoHeiPhoneMsg =
+  /** How many ingredients this phone has prepared so far. */
+  | { t: 'prepared'; count: number }
+  /** A correct tap on prompt number `prompt`, `ms` after it came up. */
+  | { t: 'plated'; prompt: number; ms: number }
+  /** How hard this phone is tossing, from 0 to 1. */
+  | { t: 'mix'; force: number }
 
 /** What the TV sends to a phone. The relay itself sends 'tv-here' and 'tv-gone'. */
 export type TvMsg =
@@ -13,10 +23,16 @@ export type TvMsg =
   | { t: 'full' }
   | { t: 'lobby'; name: string; color: string; ink: string; lead: boolean }
   | { t: 'next-game' }
-  | { t: 'wait'; name: string; color: string; ink: string }
-  | { t: 'go'; round: number; ms: number }
-  | { t: 'result'; score: number; over: boolean }
-  | { t: 'final'; rank: number; total: number; points: number; lead: boolean }
+  | { t: 'final'; rank: number; score: number; points: number; lead: boolean }
+  | LoHeiTvMsg
+
+export type LoHeiTvMsg =
+  | { t: 'ready'; name: string; color: string; ink: string }
+  | { t: 'prep'; list: IngredientId[]; done: number; ms: number }
+  | { t: 'tray'; tray: IngredientId[] }
+  | { t: 'prompt'; prompt: number; item: IngredientId; ms: number }
+  | { t: 'look-up' }
+  | { t: 'mix'; ms: number }
 
 export const isRoomCode = (s: string) => /^[A-Z]{4}$/.test(s)
 

@@ -1,58 +1,48 @@
 import { describe, expect, it } from 'vitest'
 import { rank } from '../../shared/ranking'
-import { botToss, lineFor, ROUNDS, scoreToss, shakeHeight, swipeHeight } from './rules'
+import { ACTIONS, ingredient } from './ingredients'
+import { PLATE_SECONDS, platingRound, prepList, result, TRAY_SIZE } from './rules'
 
-describe('scoreToss', () => {
-  it('pays the height up to and including the line', () => {
-    expect(scoreToss(69, 70)).toEqual({ score: 69, over: false })
-    expect(scoreToss(70, 70)).toEqual({ score: 70, over: false })
-  })
-  it('pays nothing above the line', () => {
-    expect(scoreToss(71, 70)).toEqual({ score: 0, over: true })
-  })
-})
-
-describe('controls', () => {
-  it('ignores a hand that is only trembling', () => {
-    expect(shakeHeight(1.5)).toBe(0)
-  })
-  it('lets both controls reach low and cross the highest line', () => {
-    for (const [height, gentle, wild] of [
-      [shakeHeight, 6, 60],
-      [swipeHeight, 0.6, 14],
-    ] as const) {
-      expect(height(gentle)).toBeLessThan(40)
-      expect(height(wild)).toBeGreaterThan(lineFor(0, () => 1))
-      expect(height(1e9)).toBe(100)
+describe('prepList', () => {
+  it('has every action equally often, never twice in a row, and never grate next to pound', () => {
+    for (let n = 0; n < 200; n++) {
+      const actions = prepList().map((id) => ingredient(id).action!)
+      expect(actions).toHaveLength(40)
+      for (const a of ACTIONS) expect(actions.filter((b) => b === a)).toHaveLength(5)
+      actions.slice(1).forEach((a, i) => {
+        expect(a).not.toBe(actions[i])
+        expect([a, actions[i]].sort().join()).not.toBe('grate,pound')
+      })
     }
   })
-})
-
-describe('bots', () => {
-  it('stay in range, usually score, and sometimes cross', () => {
-    const line = lineFor(ROUNDS - 1)
-    const tosses = Array.from({ length: 5000 }, () => botToss(line))
-    expect(Math.min(...tosses)).toBeGreaterThanOrEqual(4)
-    expect(Math.max(...tosses)).toBeLessThanOrEqual(100)
-    const over = tosses.filter((h) => scoreToss(h, line).over).length / tosses.length
-    expect(over).toBeGreaterThan(0.03)
-    expect(over).toBeLessThan(0.3)
+  it('uses every ingredient that needs preparing', () => {
+    expect(new Set(prepList()).size).toBe(12)
   })
 })
 
-describe('rank', () => {
-  it('pays 5, 3, 2 and then 1', () => {
-    const s = rank([10, 40, 30, 20, 5].map((score) => ({ score, tieBreak: 0 })))
-    expect(s.map((x) => x.rank)).toEqual([4, 1, 2, 3, 5])
-    expect(s.map((x) => x.points)).toEqual([1, 5, 3, 2, 1])
+describe('platingRound', () => {
+  it('asks only for things on the tray, for ten seconds', () => {
+    const { tray, prompts } = platingRound()
+    expect(new Set(tray).size).toBe(TRAY_SIZE)
+    expect(prompts.every((p) => tray.includes(p))).toBe(true)
+    expect(prompts).toHaveLength(PLATE_SECONDS.length)
+    expect(PLATE_SECONDS.reduce((a, b) => a + b)).toBeCloseTo(10)
   })
-  it('splits equal scores on the tie-break, and shares a rank when that is equal too', () => {
+})
+
+describe('scoring', () => {
+  it('counts both rounds and gives ties to the faster plater', () => {
     const s = rank([
-      { score: 100, tieBreak: 40 },
-      { score: 100, tieBreak: 60 },
-      { score: 90, tieBreak: 50 },
-      { score: 90, tieBreak: 50 },
-    ])
-    expect(s.map((x) => x.rank)).toEqual([2, 1, 3, 3])
+      { prepared: 10, plated: 5, tapMs: 5 * 700 },
+      { prepared: 8, plated: 7, tapMs: 7 * 600 },
+      { prepared: 15, plated: 0, tapMs: 0 },
+      { prepared: 12, plated: 4, tapMs: 4 * 900 },
+    ].map(result))
+    expect(s.map((x) => x.rank)).toEqual([3, 2, 4, 1])
+  })
+  it('pays 5, 3, 2 and then 1 party points, and shares a rank on a true tie', () => {
+    const s = rank([9, 9, 7, 3, 1].map((prepared) => result({ prepared, plated: 0, tapMs: 0 })))
+    expect(s.map((x) => x.rank)).toEqual([1, 1, 3, 4, 5])
+    expect(s.map((x) => x.points)).toEqual([5, 5, 2, 1, 1])
   })
 })

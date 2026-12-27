@@ -1,0 +1,118 @@
+import { describe, expect, it } from 'vitest'
+import { gestureFor, isDone, type Gesture, type Vec } from './gestures'
+
+const G: Vec = [0, 6.9, 6.9] // Held at 45 degrees
+const UP: Vec = [0, 0.707, 0.707]
+const SIDE: Vec = [1, 0, 0]
+const scale = (v: Vec, k: number): Vec => [v[0] * k, v[1] * k, v[2] * k]
+
+/** Shakes at 3 Hz and returns the seconds it took, or null if it never finished. */
+function shake(g: Gesture, axis: Vec, force = 14, limit = 3) {
+  for (let t = 0; t < limit * 1000; t += 16) {
+    g.motion!({ t, move: scale(axis, force * Math.sin((t / 1000) * 3 * 2 * Math.PI)), gravity: G })
+    if (isDone(g)) return t / 1000
+  }
+  return null
+}
+
+const finger = (g: Gesture, id: number, points: [number, number][], from = 0) =>
+  points.forEach(([x, y], i) =>
+    g.touch!({ t: from + i * 16, id, x, y, kind: i === 0 ? 'down' : i === points.length - 1 ? 'up' : 'move' }))
+const path = (n: number, f: (k: number) => [number, number]) => Array.from({ length: n + 1 }, (_, i) => f(i / n))
+
+describe('motion', () => {
+  it('grates side to side and pounds up and down in about a second', () => {
+    expect(shake(gestureFor('grate', true), SIDE)).toBeLessThan(1.4)
+    expect(shake(gestureFor('pound', true), UP)).toBeLessThan(1.4)
+  })
+  it('accepts a sloppy diagonal for both', () => {
+    const diagonal: Vec = [0.75, 0.47, 0.47]
+    expect(shake(gestureFor('grate', true), diagonal)).not.toBeNull()
+    expect(shake(gestureFor('pound', true), diagonal)).not.toBeNull()
+  })
+  it('ignores the clearly wrong direction, and a hand that is only trembling', () => {
+    expect(shake(gestureFor('grate', true), UP)).toBeNull()
+    expect(shake(gestureFor('pound', true), SIDE)).toBeNull()
+    expect(shake(gestureFor('grate', true), SIDE, 3)).toBeNull()
+  })
+  it('pours when the phone is tipped over and not when it is level', () => {
+    const g = gestureFor('pour', true)
+    const at = (t: number, degrees: number) => {
+      const a = (degrees * Math.PI) / 180
+      g.motion!({ t, move: [0, 0, 0], gravity: [9.8 * Math.sin(a), 9.8 * Math.cos(a), 0] })
+    }
+    for (let t = 0; t < 1000; t += 16) at(t, 20 * Math.sin(t))
+    expect(g.progress).toBe(0)
+    for (let t = 1000; t < 1600; t += 16) at(t, 90)
+    expect(isDone(g)).toBe(true)
+  })
+})
+
+describe('touch', () => {
+  it('slices with three swipes, however they go', () => {
+    const g = gestureFor('slice', true)
+    for (const [a, b] of [[0.2, 0.7], [0.7, 0.2]] as const) finger(g, 1, path(6, (k) => [a + (b - a) * k, 0.5]))
+    expect(isDone(g)).toBe(false)
+    finger(g, 1, path(6, (k) => [0.2 + k * 0.5, 0.5 + k * 0.2]))
+    expect(isDone(g)).toBe(true)
+  })
+  it('squeezes on pinching and opens on pulling apart, not the reverse', () => {
+    const move = (g: Gesture, gaps: number[]) => {
+      gaps.forEach((gap, i) => {
+        for (const id of [1, 2])
+          g.touch!({ t: i, id, kind: i ? 'move' : 'down', x: 0.5 + (id === 1 ? -gap : gap) / 2, y: 0.5 })
+      })
+      for (const id of [1, 2]) g.touch!({ t: 99, id, kind: 'up', x: 0, y: 0 })
+    }
+    const together = [0.6, 0.5, 0.4, 0.3, 0.2]
+    const apart = [...together].reverse()
+    const lime = gestureFor('squeeze', true)
+    const pack = gestureFor('open', true)
+    move(lime, apart)
+    move(pack, together)
+    expect([lime.progress, pack.progress]).toEqual([0, 0])
+    for (let i = 0; i < 2; i++) {
+      move(lime, together)
+      move(pack, apart)
+    }
+    expect([isDone(lime), isDone(pack)]).toEqual([true, true])
+  })
+  it('peels with circles in either direction, and not with a straight line', () => {
+    for (const way of [1, -1]) {
+      const g = gestureFor('peel', true)
+      finger(g, 1, path(60, (k) => [0.5 + 0.2 * Math.cos(way * k * 11), 0.5 + 0.17 * Math.sin(way * k * 11)]))
+      expect(isDone(g)).toBe(true)
+    }
+    const g = gestureFor('peel', true)
+    for (let i = 0; i < 6; i++) finger(g, 1, path(10, (k) => [0.1 + k * 0.8, 0.5]))
+    expect(g.progress).toBeLessThan(0.1)
+  })
+  it('chops with six taps', () => {
+    const g = gestureFor('chop', true)
+    for (let i = 0; i < 6; i++) {
+      expect(isDone(g)).toBe(false)
+      finger(g, i, [[0.5, 0.5], [0.5, 0.5]])
+    }
+    expect(isDone(g)).toBe(true)
+  })
+  it('has a version of every motion for phones without sensors', () => {
+    const rub = (axis: 'x' | 'y') =>
+      path(120, (k) => {
+        const p = 0.5 + 0.2 * Math.sin(k * 24)
+        return axis === 'x' ? [p, 0.5] : [0.5, p]
+      })
+    const grate = gestureFor('grate', false)
+    const pound = gestureFor('pound', false)
+    finger(grate, 1, rub('y'))
+    finger(pound, 1, rub('x'))
+    expect([grate.progress, pound.progress]).toEqual([0, 0])
+    finger(grate, 1, rub('x'))
+    finger(pound, 1, rub('y'))
+    expect([isDone(grate), isDone(pound)]).toEqual([true, true])
+
+    const pour = gestureFor('pour', false)
+    pour.touch!({ t: 0, id: 1, kind: 'down', x: 0.5, y: 0.5 })
+    for (let t = 1; t < 1000; t += 16) pour.tick!(t)
+    expect(isDone(pour)).toBe(true)
+  })
+})

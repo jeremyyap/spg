@@ -1,449 +1,401 @@
 import * as THREE from 'three'
-import { BLESSINGS, ROUNDS } from './rules'
-import { Person } from './people'
+import { ingredient, type IngredientId } from './ingredients'
 
-const PER_TOSS = 46
-const PER_POUR = 80
-const MAX_SEATS = 8
-const TABLE_TOP = 1.02
-const TOSS_Z = 0.15
-const SEAT_Z = -1.75
+export interface Rect { x: number; y: number; w: number; h: number }
 
-export const RISE_SECONDS = 1.35
-const HANG_SECONDS = 0.28
-const FALL_SECONDS = 0.62
-export const TOSS_SECONDS = RISE_SECONDS + HANG_SECONDS + FALL_SECONDS
+const MAX_PIECES = 460
+const PLATE_R = 1.95
+const PLATE_Y = 0.16
+const BOWL = { x: 1.95, z: -2.1, r: 0.86, y: 0.16 }
+/** Where each plated ingredient's heap goes: around the edge, like the real thing. */
+const HEAPS = 8
 
-/** Heights from 0 to 100 are measured straight up from the plate. */
-const worldY = (height: number) => 1.35 + height * 0.046
-
-const lambert = (color: number) => new THREE.MeshLambertMaterial({ color })
-const box = (w: number, h: number, d: number) => new THREE.BoxGeometry(w, h, d)
+const lambert = (color: THREE.ColorRepresentation) => new THREE.MeshLambertMaterial({ color })
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
-const damp = (from: number, to: number, rate: number, dt: number) =>
-  to + (from - to) * Math.exp(-rate * dt)
+const damp = (from: number, to: number, rate: number, dt: number) => to + (from - to) * Math.exp(-rate * dt)
 
-export type Shot = 'lobby' | 'table' | { winner: number }
-
-interface Toss {
-  height: number
-  over: boolean
-  crossed: boolean
-  landed: boolean
+interface Piece {
+  ball: boolean
+  size: THREE.Vector3
+  color: THREE.Color
+  from: THREE.Vector3
+  to: THREE.Vector3
+  turn: THREE.Euler
+  start: number
+  seconds: number
+  /** How high the piece arcs on its way. */
+  arc: number
+  bowl: boolean
+  /** Its own rhythm when the plate is tossed. */
+  beat: number
+  leap: number
 }
 
-interface Strand {
-  dx: number
-  dy: number
-  dz: number
-  lag: number
-  spin: THREE.Vector3
-  toX: number
-  toY: number
-  toZ: number
-}
-
-export class LoHeiScene {
-  readonly renderer: THREE.WebGLRenderer
-  private readonly scene = new THREE.Scene()
-  private readonly camera = new THREE.PerspectiveCamera(30, 16 / 9, 0.5, 80)
-  private readonly people: Person[] = []
-  private readonly line = new THREE.Group()
-  private readonly tape: THREE.Mesh
-  private readonly sign: { ctx: CanvasRenderingContext2D; texture: THREE.CanvasTexture }
-  private readonly flying: THREE.InstancedMesh
-  private readonly pile: THREE.InstancedMesh
-  private readonly pileSpots: { pos: THREE.Vector3; rot: THREE.Euler; delay: number }[] = []
-  private strands: Strand[] = []
-  private tosses: Toss[] = []
-  private tossTime = -1
-  private poured = -1
-  private pourTime = 0
-  private lineHeight = 100
-  private lineShown = false
-  private wobble = 0
+/** One guest's place: a tablecloth in their colour, a plate and a prep bowl. */
+class Place {
+  readonly group = new THREE.Group()
+  private readonly boxes: THREE.InstancedMesh
+  private readonly balls: THREE.InstancedMesh
+  private readonly sticks: THREE.Group[] = []
+  private pieces: Piece[] = []
+  private heaps = 0
+  private bowled = 0
   private time = 0
-  private shot: Shot = 'lobby'
-  private readonly eye = new THREE.Vector4(-3.4, 3.7, 18.5, 3)
-  private readonly dummy = new THREE.Object3D()
+  private busyUntil = 0
+  private mixed = 0
+  force = 0
+  private energy = 0
+  /** On screen, in pixels from the top left. */
+  readonly rect: Rect = { x: 0, y: 0, w: 0, h: 0 }
+  placed = false
 
-  onCross?: (seat: number) => void
-  onSplat?: (seat: number) => void
+  constructor(color: string) {
+    const add = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => {
+      const o = new THREE.Mesh(g, m)
+      o.position.set(x, y, z)
+      o.castShadow = o.receiveShadow = true
+      this.group.add(o)
+      return o
+    }
+    const cloth = add(new THREE.PlaneGeometry(60, 60), lambert(color))
+    cloth.rotation.x = -Math.PI / 2
+    cloth.castShadow = false
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-    this.renderer.shadowMap.enabled = true
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-    this.scene.background = new THREE.Color(0xcfe6e4)
+    const white = lambert(0xffffff)
+    const blue = lambert(0x2e6fae)
+    const profile = (points: [number, number][]) => points.map(([x, y]) => new THREE.Vector2(x, y))
+    add(new THREE.LatheGeometry(profile([[0, 0.02], [1.2, 0.02], [PLATE_R, 0.2], [PLATE_R, 0.25], [1.25, 0.12], [0, 0.12]]), 64), white)
+    add(new THREE.TorusGeometry(PLATE_R - 0.05, 0.028, 8, 72).rotateX(Math.PI / 2), blue, 0, 0.245)
+    add(new THREE.TorusGeometry(1.32, 0.012, 6, 64).rotateX(Math.PI / 2), blue, 0, 0.135)
+    const bowl = add(new THREE.LatheGeometry(profile([[0, 0.02], [0.4, 0.02], [0.72, 0.2], [BOWL.r, 0.55], [BOWL.r - 0.07, 0.55], [0.64, 0.24], [0.3, 0.12], [0, 0.12]]), 48),
+      new THREE.MeshLambertMaterial({ color: 0xfff8e9, side: THREE.DoubleSide }), BOWL.x, 0, BOWL.z)
+    bowl.receiveShadow = false
+    add(new THREE.TorusGeometry(BOWL.r - 0.03, 0.035, 8, 48).rotateX(Math.PI / 2), lambert(0xd7232b), BOWL.x, 0.55, BOWL.z)
 
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd8c3a5, 1.9))
-    const sun = new THREE.DirectionalLight(0xfff3dc, 2.1)
-    sun.position.set(-5, 11, 9)
-    sun.castShadow = true
-    sun.shadow.mapSize.set(2048, 2048)
-    Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 9, bottom: -6, near: 1, far: 34 })
-    sun.shadow.bias = -0.0006
-    sun.shadow.normalBias = 0.03
-    this.scene.add(sun)
+    const stick = new THREE.CylinderGeometry(0.045, 0.03, 3.1, 8).translate(0, 1.55, 0)
+    for (const side of [-1, 1]) {
+      const pair = new THREE.Group()
+      for (const gap of [-0.09, 0.09]) {
+        const s = new THREE.Mesh(stick, lambert(0x8f1d22))
+        s.position.set(gap, 0, 0)
+        s.rotation.z = -gap * 0.8
+        s.castShadow = true
+        pair.add(s)
+      }
+      pair.visible = false
+      this.sticks.push(pair)
+      pair.userData.side = side
+      this.group.add(pair)
+    }
 
-    this.buildEstate()
-    this.buildTable()
-
-    const strand = box(0.44, 0.05, 0.05)
-    const white = new THREE.MeshLambertMaterial({ color: 0xffffff })
-    this.flying = new THREE.InstancedMesh(strand, white, MAX_SEATS * PER_TOSS)
-    this.pile = new THREE.InstancedMesh(strand, white, ROUNDS * PER_POUR)
-    for (const m of [this.flying, this.pile]) {
-      m.castShadow = true
+    const material = new THREE.MeshLambertMaterial({ color: 0xffffff })
+    this.boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, MAX_PIECES)
+    this.balls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, MAX_PIECES)
+    for (const m of [this.boxes, this.balls]) {
+      m.castShadow = m.receiveShadow = true
       m.frustumCulled = false
       m.count = 0
-      this.scene.add(m)
+      // Set up front, so that the shader includes instance colours from the start.
+      m.setColorAt(0, new THREE.Color())
+      this.group.add(m)
     }
-    const color = new THREE.Color()
-    for (let i = 0; i < ROUNDS * PER_POUR; i++) {
-      const round = Math.floor(i / PER_POUR)
+  }
+
+  clear() {
+    this.pieces = []
+    this.heaps = this.bowled = 0
+    this.force = this.energy = 0
+    this.busyUntil = this.time + 0.1
+  }
+
+  add(id: IngredientId, where: 'bowl' | 'plate') {
+    const { pieces: look } = ingredient(id)
+    const angle = this.heaps * ((Math.PI * 2) / HEAPS) - Math.PI / 2
+    const count = where === 'plate' ? Math.round(look.count * 1.6) : look.count
+    for (let i = 0; i < count && this.pieces.length < MAX_PIECES; i++) {
+      const r = Math.sqrt(Math.random())
+      const a = rand(0, Math.PI * 2)
+      const to = where === 'bowl'
+        ? new THREE.Vector3(BOWL.x + Math.cos(a) * r * 0.62, BOWL.y + 0.1 + Math.min(0.75, this.bowled * 0.0042) * (1.15 - r * 0.7) + rand(0, 0.06), BOWL.z + Math.sin(a) * r * 0.62)
+        : new THREE.Vector3(Math.cos(angle) * 1.05 + Math.cos(a) * r * 0.46, PLATE_Y + (1 - r) * 0.3 + rand(0, 0.05), Math.sin(angle) * 1.05 + Math.sin(a) * r * 0.46)
+      if (where === 'bowl') this.bowled++
+      this.pieces.push({
+        ball: look.shape === 'ball',
+        size: new THREE.Vector3(...look.size).multiplyScalar(rand(0.85, 1.15)),
+        color: new THREE.Color(look.colors[i % look.colors.length]),
+        from: new THREE.Vector3(to.x + rand(-0.3, 0.3), 4.6 + rand(0, 0.8), to.z + rand(-0.3, 0.3)),
+        to,
+        turn: new THREE.Euler(rand(-0.3, 0.3), rand(0, 6.3), rand(-0.3, 0.3)),
+        start: this.time + rand(0, 0.12),
+        seconds: 0.32,
+        arc: 0,
+        bowl: where === 'bowl',
+        beat: rand(5.5, 8.5),
+        leap: rand(0.35, 1),
+      })
+    }
+    if (where === 'plate') this.heaps++
+    this.busyUntil = Math.max(this.busyUntil, this.time + 0.6)
+  }
+
+  /** Tips everything that was prepared onto the plate. */
+  emptyBowl() {
+    for (const p of this.pieces) {
+      if (!p.bowl) continue
       const a = rand(0, Math.PI * 2)
       const r = Math.sqrt(Math.random())
-      this.pileSpots.push({
-        pos: new THREE.Vector3(
-          Math.cos(a) * r * 3.3,
-          TABLE_TOP + 0.16 + (1 - r) * (0.16 + round * 0.055) + rand(0, 0.05),
-          Math.sin(a) * r * 0.8 + TOSS_Z),
-        rot: new THREE.Euler(rand(-0.3, 0.3), rand(0, 6.3), rand(-0.3, 0.3)),
-        delay: rand(0, 0.6),
-      })
-      this.pile.setColorAt(i, color.set(BLESSINGS[round].color).multiplyScalar(rand(0.88, 1.06)))
+      p.bowl = false
+      p.from = p.to
+      p.to = new THREE.Vector3(Math.cos(a) * r * 1.35, PLATE_Y + 0.05 + (1 - r) * 0.75 + rand(0, 0.1), Math.sin(a) * r * 1.35)
+      p.start = this.time + rand(0, 0.45)
+      p.seconds = 0.55
+      p.arc = rand(1.3, 2.1)
     }
-
-    // The red line: hazard tape strung between two posts, with a height-limit sign.
-    const stripes = document.createElement('canvas')
-    stripes.width = 64
-    stripes.height = 32
-    const c = stripes.getContext('2d')!
-    c.fillStyle = '#d7232b'
-    c.fillRect(0, 0, 64, 32)
-    c.fillStyle = '#fff'
-    c.beginPath()
-    c.moveTo(8, 32); c.lineTo(24, 0); c.lineTo(36, 0); c.lineTo(20, 32)
-    c.fill()
-    const tapeTexture = new THREE.CanvasTexture(stripes)
-    tapeTexture.wrapS = THREE.RepeatWrapping
-    tapeTexture.repeat.set(26, 1)
-    tapeTexture.colorSpace = THREE.SRGBColorSpace
-    this.tape = new THREE.Mesh(
-      new THREE.PlaneGeometry(12.6, 0.15, 60, 1),
-      new THREE.MeshBasicMaterial({ map: tapeTexture, side: THREE.DoubleSide }))
-    this.tape.castShadow = true
-    this.line.add(this.tape)
-
-    const signCanvas = document.createElement('canvas')
-    signCanvas.width = 256
-    signCanvas.height = 256
-    const texture = new THREE.CanvasTexture(signCanvas)
-    texture.colorSpace = THREE.SRGBColorSpace
-    this.sign = { ctx: signCanvas.getContext('2d')!, texture }
-    const plate = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 1.15), new THREE.MeshBasicMaterial({ map: texture, transparent: true }))
-    plate.position.set(6.3, 0, 0.12)
-    this.line.add(plate)
-    this.line.position.set(0, worldY(100), TOSS_Z)
-    this.line.visible = false
-    this.scene.add(this.line)
-  }
-
-  private add(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number, shadow = true) {
-    const o = new THREE.Mesh(g, m)
-    o.position.set(x, y, z)
-    o.castShadow = shadow
-    o.receiveShadow = true
-    this.scene.add(o)
-    return o
-  }
-
-  /** The block is far outside the area the sun casts shadows for. */
-  private far(g: THREE.BufferGeometry, m: THREE.Material, x: number, y: number, z: number) {
-    this.add(g, m, x, y, z, false).receiveShadow = false
-  }
-
-  /** An HDB block with its corridors, laundry and void deck. */
-  private buildEstate() {
-    const wall = lambert(0xfff6e4)
-    const recess = lambert(0xf0e3cb)
-    const band = lambert(0xf6bda4)
-    const door = lambert(0x86a9a4)
-    const glass = lambert(0xa9c6c8)
-    const z = -9
-    this.add(new THREE.PlaneGeometry(80, 60), lambert(0xd5cdbd), 0, 0, 0).rotation.x = -Math.PI / 2
-    this.far(box(60, 0.3, 5), lambert(0xc3bbab), 0, 0.02, z - 1.6)
-    this.far(box(60, 3, 0.3), lambert(0xb4aa98), 0, 1.5, z - 4)
-    for (let x = -24; x <= 24; x += 4) this.far(box(0.7, 3, 0.7), wall, x, 1.5, z - 0.4)
-
-    const laundry = [0xe7c34c, 0x7fb0c9, 0xffffff, 0xd98b8b, 0x9cc08a, 0xb7a3cf]
-    for (let floor = 0; floor < 5; floor++) {
-      const y = 3 + floor * 2.5
-      this.far(box(60, 0.25, 2.4), wall, 0, y, z - 1)
-      this.far(box(60, 0.95, 0.2), floor % 2 ? wall : band, 0, y + 0.55, z + 0.1)
-      this.far(box(60, 2.5, 0.2), recess, 0, y + 1.25, z - 2)
-      for (let x = -22; x <= 22; x += 4) {
-        this.far(box(0.95, 1.9, 0.1), door, x - 0.8, y + 1.1, z - 1.88)
-        this.far(box(1.3, 0.9, 0.1), glass, x + 0.9, y + 1.55, z - 1.88)
-      }
-      for (let i = 0; i < 6; i++) {
-        const x = -21 + ((i * 7.3 + floor * 3.1) % 42)
-        this.far(new THREE.CylinderGeometry(0.03, 0.03, 2.2, 6).rotateX(Math.PI / 2), wall, x, y + 1.05, z + 1.1)
-        for (let k = 0; k < 3; k++)
-          this.far(box(0.05, 0.65, 0.5), lambert(laundry[(i + k + floor) % 6]), x, y + 0.7, z + 0.55 + k * 0.62)
-      }
-    }
-
-    const label = document.createElement('canvas')
-    label.width = label.height = 256
-    const c = label.getContext('2d')!
-    c.fillStyle = '#d7232b'
-    c.font = '900 230px "Archivo Variable"'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.fillText('88', 128, 140, 250)
-    const map = new THREE.CanvasTexture(label)
-    map.colorSpace = THREE.SRGBColorSpace
-    this.far(box(3.6, 14, 0.4), wall, -9.2, 9.8, z + 0.3)
-    this.far(new THREE.PlaneGeometry(2.7, 2.7), new THREE.MeshBasicMaterial({ map, transparent: true }), -9.2, 5.4, z + 0.52)
-  }
-
-  private buildTable() {
-    const cloth = lambert(0xc9202a)
-    const top = this.add(new THREE.CylinderGeometry(1, 1, 0.08, 64), cloth, 0, TABLE_TOP - 0.04, 0)
-    top.scale.set(5.9, 1, 1.55)
-    const skirt = this.add(new THREE.CylinderGeometry(1, 1.02, TABLE_TOP, 72, 1, true), lambert(0xb51a24), 0, TABLE_TOP / 2 - 0.03, 0)
-    skirt.scale.set(5.88, 1, 1.53)
-    const susan = this.add(new THREE.CylinderGeometry(1, 1, 0.06, 64), lambert(0xe9dcc0), 0, TABLE_TOP + 0.03, TOSS_Z)
-    susan.scale.set(4.3, 1, 1.12)
-    const plate = this.add(new THREE.CylinderGeometry(1, 0.86, 0.13, 64), lambert(0xffffff), 0, TABLE_TOP + 0.12, TOSS_Z)
-    plate.scale.set(3.9, 1, 0.98)
-    const rim = this.add(new THREE.TorusGeometry(1, 0.016, 8, 72).rotateX(Math.PI / 2), lambert(0x2e6fae), 0, TABLE_TOP + 0.19, TOSS_Z)
-    rim.scale.set(3.8, 1, 0.94)
-    const post = new THREE.CylinderGeometry(0.06, 0.06, 6.6, 12)
-    const base = new THREE.CylinderGeometry(0.34, 0.42, 0.16, 20)
-    for (const x of [-6.3, 6.3]) {
-      this.add(post, lambert(0x33343a), x, 3.3, TOSS_Z)
-      this.add(base, lambert(0x33343a), x, 0.08, TOSS_Z)
-    }
-  }
-
-  setSeats(seats: { color: string; variant: number }[]) {
-    for (const p of this.people) {
-      this.scene.remove(p.group)
-      p.dispose()
-    }
-    this.people.length = 0
-    seats.forEach((s) => this.addSeat(s))
-  }
-
-  addSeat(seat: { color: string; variant: number }) {
-    const p = new Person(seat.color, seat.variant)
-    p.group.position.z = SEAT_Z
-    this.people.push(p)
-    this.scene.add(p.group)
-    this.people.forEach((q, i) => (q.group.position.x = this.seatX(i)))
-  }
-
-  private seatX(i: number) {
-    const n = this.people.length
-    return (i - (n - 1) / 2) * Math.min(2.4, 10.6 / Math.max(1, n))
-  }
-
-  setShot(shot: Shot) {
-    this.shot = shot
-    this.people.forEach((p, i) => (p.cheering = typeof shot === 'object' && shot.winner === i))
-  }
-
-  clearTable() {
-    this.poured = -1
-    this.pile.count = 0
-    this.flying.count = 0
-    this.tossTime = -1
-    this.lineShown = false
-    this.people.forEach((p) => p.clean())
-  }
-
-  pour(round: number) {
-    this.poured = round
-    this.pourTime = 0
-    this.flying.count = 0
-    this.tossTime = -1
-    this.people.forEach((p) => p.clean())
-  }
-
-  setLine(height: number) {
-    this.lineShown = true
-    this.lineHeight = height
-    const { ctx: c, texture } = this.sign
-    c.clearRect(0, 0, 256, 256)
-    c.beginPath()
-    c.arc(128, 128, 126, 0, 7)
-    c.fillStyle = '#d7232b'
-    c.fill()
-    c.beginPath()
-    c.arc(128, 128, 98, 0, 7)
-    c.fillStyle = '#fff'
-    c.fill()
-    c.fillStyle = '#1c1a1f'
-    c.textAlign = 'center'
-    c.textBaseline = 'middle'
-    c.font = '900 122px "Archivo Variable"'
-    c.fillText(String(height), 128, 136)
-    texture.needsUpdate = true
-  }
-
-  setShaking(on: boolean) {
-    this.people.forEach((p) => (p.shaking = on))
-  }
-
-  toss(tosses: { height: number; over: boolean }[], round: number) {
-    this.tosses = tosses.map((t) => ({ ...t, crossed: false, landed: false }))
-    this.tossTime = 0
-    this.strands = []
-    this.flying.count = tosses.length * PER_TOSS
-    const color = new THREE.Color()
-    tosses.forEach((t, seat) => {
-      for (let i = 0; i < PER_TOSS; i++) {
-        const onHead = t.over && i % 3 !== 0
-        const onFloor = t.over && !onHead
-        this.strands.push({
-          dx: rand(-0.42, 0.42), dy: rand(-0.6, 0), dz: rand(-0.25, 0.25),
-          lag: Math.random() ** 2 * 0.35,
-          spin: new THREE.Vector3(rand(-7, 7), rand(-7, 7), rand(-7, 7)),
-          toX: rand(-0.55, 0.55),
-          toY: onHead ? rand(2, 2.8) : onFloor ? 0.04 : TABLE_TOP + rand(0.25, 0.5),
-          toZ: onHead ? SEAT_Z + rand(-0.4, 0.4) : onFloor ? rand(2, 3.2) : TOSS_Z + rand(-0.6, 0.6),
-        })
-        const from = Math.floor(Math.random() * (round + 1))
-        this.flying.setColorAt(seat * PER_TOSS + i, color.set(BLESSINGS[from].color))
-      }
-    })
-    if (this.flying.instanceColor) this.flying.instanceColor.needsUpdate = true
-  }
-
-  /** How high a seat's toss is right now, for the number that rides on it. */
-  liveHeight(seat: number): number {
-    const t = this.tosses[seat]
-    if (!t || this.tossTime < 0) return 0
-    // Everyone climbs at the same speed, so the biggest tosses are settled last.
-    const p = Math.min(1, this.tossTime / RISE_SECONDS)
-    return Math.min(t.height, 100 * (1 - (1 - p) ** 1.8))
-  }
-
-  /** Canvas position, in CSS pixels, of a point above a seat's place. */
-  project(seat: number, height: number | 'plate' | 'cloth') {
-    const y = height === 'cloth' ? 0.42 : height === 'plate' ? TABLE_TOP + 0.3 : worldY(height)
-    const v = new THREE.Vector3(this.seatX(seat), y, height === 'cloth' ? 1.5 : TOSS_Z).project(this.camera)
-    const el = this.renderer.domElement
-    return { x: ((v.x + 1) / 2) * el.clientWidth, y: ((1 - v.y) / 2) * el.clientHeight }
+    this.busyUntil = this.time + 1.4
   }
 
   update(dt: number) {
     this.time += dt
-    this.updatePile(dt)
-    this.updateToss(dt)
-    this.updateLine(dt)
-    for (const p of this.people) p.update(dt, this.time)
-    this.updateCamera(dt)
-    this.renderer.render(this.scene, this.camera)
-  }
+    this.energy = damp(this.energy, this.force, this.force > this.energy ? 9 : 3.2, dt)
+    const tossing = this.energy > 0.01
+    this.updateSticks(tossing)
+    if (tossing) this.mix(dt)
+    if (!tossing && this.time > this.busyUntil) return
+    if (tossing) this.busyUntil = this.time + 0.3
 
-  private updatePile(dt: number) {
-    if (this.poured < 0) return
-    this.pourTime += dt
-    this.pile.count = (this.poured + 1) * PER_POUR
-    const first = this.pourTime < 2 ? this.poured * PER_POUR : this.pile.count
-    for (let i = first; i < this.pile.count; i++) {
-      const s = this.pileSpots[i]
-      const t = Math.max(0, Math.min(1, (this.pourTime - s.delay) / 0.55))
-      this.dummy.position.copy(s.pos)
-      this.dummy.position.y += (1 - t * t) * 6.5
-      this.dummy.rotation.set(s.rot.x + (1 - t) * 5, s.rot.y, s.rot.z + (1 - t) * 4)
-      this.dummy.updateMatrix()
-      this.pile.setMatrixAt(i, this.dummy.matrix)
+    let boxes = 0
+    let balls = 0
+    for (const p of this.pieces) {
+      const t = Math.max(0, Math.min(1, (this.time - p.start) / p.seconds))
+      const fall = p.arc ? t : t * t
+      dummy.position.lerpVectors(p.from, p.to, fall)
+      dummy.position.y += Math.sin(t * Math.PI) * p.arc
+      const hop = this.energy * p.leap * Math.abs(Math.sin(this.time * p.beat * 0.75 + p.beat * 40))
+      dummy.position.y += hop * 2.5
+      dummy.position.x += hop * Math.sin(p.beat * 90) * 0.5
+      dummy.position.z += hop * Math.cos(p.beat * 90) * 0.5
+      const spin = (1 - t) * 5 + hop * 6
+      dummy.rotation.set(p.turn.x + spin, p.turn.y, p.turn.z + spin * 0.7)
+      dummy.scale.copy(p.size)
+      if (this.time < p.start) dummy.scale.setScalar(p.arc ? 1 : 0).multiply(p.size)
+      dummy.updateMatrix()
+      const mesh = p.ball ? this.balls : this.boxes
+      const i = p.ball ? balls++ : boxes++
+      mesh.setMatrixAt(i, dummy.matrix)
+      mesh.setColorAt(i, p.color)
     }
-    this.pile.instanceMatrix.needsUpdate = true
+    this.boxes.count = boxes
+    this.balls.count = balls
+    for (const m of [this.boxes, this.balls]) {
+      m.instanceMatrix.needsUpdate = true
+      m.instanceColor!.needsUpdate = true
+    }
   }
 
-  private updateToss(dt: number) {
-    if (this.tossTime < 0) return
-    this.tossTime += dt
-    const t = this.tossTime
-    const fall = Math.max(0, Math.min(1, (t - RISE_SECONDS - HANG_SECONDS) / FALL_SECONDS))
-    this.tosses.forEach((toss, seat) => {
-      const height = this.liveHeight(seat)
-      if (toss.over && !toss.crossed && height > this.lineHeight) {
-        toss.crossed = true
-        this.wobble = 1
-        this.onCross?.(seat)
-      }
-      if (toss.over && !toss.landed && fall > 0.9) {
-        toss.landed = true
-        this.people[seat].splat()
-        this.onSplat?.(seat)
-      }
-      this.people[seat].lift = Math.sin(Math.min(1, t / 0.7) * Math.PI)
-      const x = this.seatX(seat)
-      const y = worldY(height)
-      const open = 0.45 + 0.55 * Math.min(1, t / 0.5) + (toss.crossed ? 0.5 : 0)
-      const amount = toss.height > 0 ? 1 : 0
-      for (let i = 0; i < PER_TOSS; i++) {
-        const s = this.strands[seat * PER_TOSS + i]
-        const lag = s.lag * (y - worldY(0)) * (1 - Math.min(1, t / RISE_SECONDS))
-        const topY = y + s.dy * open - lag
-        const d = this.dummy
-        d.position.set(
-          x + s.dx * open + (s.toX - s.dx * open) * fall,
-          topY + (s.toY - topY) * fall * fall,
-          TOSS_Z + s.dz * open + (s.toZ - TOSS_Z - s.dz * open) * fall)
-        const turn = fall < 1 ? t : TOSS_SECONDS
-        d.rotation.set(s.spin.x * turn, s.spin.y * turn, s.spin.z * turn)
-        // Strands that hit a head are replaced by the ones that stay on it.
-        const gone = toss.landed && s.toY > 1.9
-        d.scale.setScalar(gone ? 0 : amount)
-        d.updateMatrix()
-        this.flying.setMatrixAt(seat * PER_TOSS + i, d.matrix)
-        d.scale.setScalar(1)
-      }
+  /** The harder it is tossed, the sooner the heaps turn into one. */
+  private mix(dt: number) {
+    this.mixed += dt * this.energy * this.pieces.length * 0.9
+    for (; this.mixed > 1; this.mixed--) {
+      const p = this.pieces[Math.floor(Math.random() * this.pieces.length)]
+      if (this.time < p.start + p.seconds) continue
+      const a = rand(0, Math.PI * 2)
+      const r = Math.sqrt(Math.random())
+      p.from = p.to
+      p.to = new THREE.Vector3(Math.cos(a) * r * 1.4, PLATE_Y + 0.04 + (1 - r) * 0.7 + rand(0, 0.1), Math.sin(a) * r * 1.4)
+      p.start = this.time
+      p.seconds = 0.5
+      p.arc = 0.01
+    }
+  }
+
+  private updateSticks(on: boolean) {
+    for (const s of this.sticks) {
+      s.visible = on
+      const side = s.userData.side as number
+      const lift = Math.abs(Math.sin(this.time * 7 + side)) * this.energy
+      s.position.set(side * 0.75, 0.3 + lift * 1.3, 0.35)
+      s.rotation.set(0.35, 0, -side * (0.6 - lift * 0.3))
+    }
+  }
+
+  dispose() {
+    this.group.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.geometry.dispose()
     })
-    this.flying.instanceMatrix.needsUpdate = true
+    this.boxes.dispose()
+    this.balls.dispose()
+  }
+}
+
+const dummy = new THREE.Object3D()
+
+/** How many places go in each row. */
+const ROWS: Record<number, number[]> = {
+  1: [1], 2: [2], 3: [2, 1], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [4, 3], 8: [4, 4],
+}
+
+/** Draws every place in its own part of the screen. */
+export class LoHeiScene {
+  readonly renderer: THREE.WebGLRenderer
+  private readonly scene = new THREE.Scene()
+  private readonly camera = new THREE.PerspectiveCamera(28, 1, 0.5, 90)
+  private places: Place[] = []
+  private area: Rect = { x: 0, y: 0, w: 1, h: 1 }
+  private winner = -1
+  private centreGap = 0
+  private gap = 0
+  private tall = 0
+  private spin = 0
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
+    this.renderer.shadowMap.enabled = true
+    this.renderer.autoClear = false
+    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+    this.renderer.setClearColor(0xfff8e9)
+    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9c9b4, 2.1))
+    const sun = new THREE.DirectionalLight(0xfff3dc, 1.9)
+    sun.position.set(-4.5, 9, 4)
+    sun.castShadow = true
+    sun.shadow.mapSize.set(1024, 1024)
+    Object.assign(sun.shadow.camera, { left: -5.5, right: 5.5, top: 5.5, bottom: -5.5, near: 1, far: 22 })
+    sun.shadow.normalBias = 0.03
+    this.scene.add(sun)
   }
 
-  private updateLine(dt: number) {
-    this.line.visible = this.lineShown
-    this.line.position.y = damp(this.line.position.y, worldY(this.lineHeight), 7, dt)
-    this.wobble = damp(this.wobble, 0, 3, dt)
-    const p = this.tape.geometry.attributes.position
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i)
-      const shape = Math.cos((x / 12.6) * Math.PI)
-      p.setZ(i, Math.sin(this.time * 26 + x * 2.2) * 0.22 * this.wobble * shape)
+  setPlaces(colors: string[]) {
+    for (const p of this.places) {
+      this.scene.remove(p.group)
+      p.dispose()
     }
-    p.needsUpdate = true
+    this.places = []
+    this.winner = -1
+    this.centreGap = 0
+    colors.forEach((c) => this.addPlace(c))
   }
 
-  private updateCamera(dt: number) {
-    const el = this.renderer.domElement
-    const w = el.clientWidth
-    const h = el.clientHeight
-    const size = this.renderer.getSize(new THREE.Vector2())
-    if (size.x !== w || size.y !== h) this.renderer.setSize(w, h, false)
+  addPlace(color: string) {
+    const p = new Place(color)
+    this.places.push(p)
+    this.scene.add(p.group)
+  }
 
-    // x, y and distance of the camera, then the height it looks at.
-    const to = this.shot === 'lobby' ? [-3.6, 4.1, 19, 2.9]
-      : this.shot === 'table' ? [0, 3.9, 15.6, 3.15]
-      : [this.seatX(this.shot.winner) - 1.9, 3, 8.6, 2.35]
-    const e = this.eye
-    e.set(damp(e.x, to[0], 3, dt), damp(e.y, to[1], 3, dt), damp(e.z, to[2], 3, dt), damp(e.w, to[3], 3, dt))
-    this.camera.aspect = w / h
-    // Keep both posts in view when the screen is narrower than 16:9.
-    const half = Math.tan(THREE.MathUtils.degToRad(15)) * Math.max(1, 16 / 9 / this.camera.aspect)
-    this.camera.fov = THREE.MathUtils.radToDeg(Math.atan(half)) * 2
-    this.camera.position.set(e.x, e.y, e.z)
-    this.camera.lookAt(e.x, e.w, 0)
+  /** The part of the screen that the places share, in CSS pixels. */
+  setArea(area: Rect) {
+    this.area = area
+  }
+
+  /** Moves the plates away from the middle, by a fraction of a place's height. */
+  setCentreGap(gap: number) {
+    this.centreGap = gap
+  }
+
+  /** Leaves room above the plates for what is in the air. */
+  setTossing(on: boolean) {
+    this.tall = on ? 1 : 0
+  }
+
+  setForce(i: number, force: number) {
+    this.places[i].force = force
+  }
+
+  add(i: number, id: IngredientId, where: 'bowl' | 'plate') {
+    this.places[i].add(id, where)
+  }
+
+  emptyBowls() {
+    this.places.forEach((p) => p.emptyBowl())
+  }
+
+  showWinner(i: number) {
+    this.winner = i
+    this.spin = 0
+  }
+
+  /** Where a place is on the screen right now. */
+  rect(i: number): Rect {
+    return this.places[i].rect
+  }
+
+  /** Whether a place is in the lower of two rows. */
+  isLower(i: number) {
+    return this.target(i).row > 0
+  }
+
+  private target(i: number): Rect & { row: number; rows: number; side: number } {
+    const a = this.area
+    const rows = ROWS[this.places.length] ?? [1]
+    let row = 0
+    let col = i
+    while (col >= rows[row]) col -= rows[row++]
+    const w = a.w / rows[row]
+    const h = a.h / rows.length
+    // 1 for a place right above or below the middle, 0.5 for one beside it.
+    const centre = col + 0.5 - rows[row] / 2
+    return { x: a.x + col * w, y: a.y + row * h, w, h, row, rows: rows.length, side: Math.max(0, 1 - Math.abs(centre)) }
+  }
+
+  private tallness = 0
+
+  update(dt: number) {
+    const el = this.renderer.domElement
+    const W = el.clientWidth
+    const H = el.clientHeight
+    const size = this.renderer.getSize(new THREE.Vector2())
+    if (size.x !== W || size.y !== H) this.renderer.setSize(W, H, false)
+
+    this.gap = damp(this.gap, this.centreGap, 5, dt)
+    this.tallness = damp(this.tallness, this.tall, 4, dt)
+    this.spin += dt
+    this.renderer.setScissorTest(false)
+    this.renderer.clear()
+    this.renderer.setScissorTest(true)
+
+    // The winner is drawn last, so that it grows over the others.
+    const order = this.places.map((_, i) => i).sort((a, b) => Number(a === this.winner) - Number(b === this.winner))
+    for (const i of order) {
+      const p = this.places[i]
+      const cell = this.target(i)
+      const won = i === this.winner
+      const to = won ? { x: 0, y: 0, w: W, h: H } : cell
+      const rate = p.placed ? 6 : 1e6
+      for (const k of ['x', 'y', 'w', 'h'] as const) p.rect[k] = damp(p.rect[k], to[k], rate, dt)
+      p.placed = true
+      p.update(dt)
+
+      for (const q of this.places) q.group.visible = q === p
+      const shift = !won && cell.rows > 1 ? (cell.row ? -1 : 1) * this.gap * cell.side : 0
+      this.draw(p.rect, H, shift, won)
+    }
+  }
+
+  private draw(r: Rect, screenH: number, shift: number, won: boolean) {
+    const x = Math.round(r.x)
+    const y = Math.round(r.y)
+    const w = Math.max(1, Math.round(r.x + r.w) - x)
+    const h = Math.max(1, Math.round(r.y + r.h) - y)
+    this.renderer.setViewport(x, screenH - y - h, w, h)
+    this.renderer.setScissor(x, screenH - y - h, w, h)
+
+    const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
+    const aspect = w / h
+    // Far enough back to fit the plate and bowl both ways.
+    const tall = this.tallness
+    const distance = Math.max((3.05 + tall * 0.4) / (tan * aspect), (2.35 + tall * 0.95) / tan) * (1 + Math.abs(shift) * 1.3)
+    const pitch = won ? 0.72 : 0.92 - tall * 0.12
+    const yaw = won ? Math.sin(this.spin * 0.35) * 0.5 : 0
+    const at = new THREE.Vector3(won ? -1.75 * Math.min(1, aspect / 1.7) : 0.25, 0.2 + tall * 0.7, won ? 0 : -0.45)
+    const d = won ? distance * 1.08 : distance
+    this.camera.aspect = aspect
+    this.camera.position.set(
+      at.x + Math.sin(yaw) * Math.cos(pitch) * d,
+      at.y + Math.sin(pitch) * d,
+      at.z + Math.cos(yaw) * Math.cos(pitch) * d)
+    this.camera.lookAt(at)
+    if (shift) this.camera.setViewOffset(w, h, 0, shift * h, w, h)
+    else this.camera.clearViewOffset()
     this.camera.updateProjectionMatrix()
-    this.camera.updateMatrixWorld()
+    this.renderer.clearDepth()
+    this.renderer.render(this.scene, this.camera)
   }
 }

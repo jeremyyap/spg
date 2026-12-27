@@ -1,8 +1,10 @@
 import { el } from '../../shared/dom'
-import type { TvMsg } from '../../shared/protocol'
-import type { Sound } from '../../tv/audio'
-import { BLESSINGS, botToss, lineFor, ROUNDS, scoreToss } from './rules'
-import { TOSS_SECONDS, type LoHeiScene } from './scene'
+import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
+import type { Sound } from '../../tv/sound'
+import { picture } from './art'
+import { ingredient, type IngredientId } from './ingredients'
+import { PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, TOSS_SECONDS, type Tally } from './rules'
+import type { LoHeiScene } from './scene'
 
 export interface Seat {
   id: string
@@ -12,192 +14,304 @@ export interface Seat {
   bot: boolean
 }
 
-export interface SeatResult {
-  score: number
-  /** The best single toss. */
-  tieBreak: number
-}
+type Phase = 'ready' | 'prep' | 'tray' | 'plate' | 'tip' | 'toss' | 'settle' | 'done'
 
-type Phase = 'pour' | 'hush' | 'go' | 'toss' | 'tally' | 'done'
+const READY_SECONDS = 4
+const TRAY_SECONDS = 3.5
+const TIP_SECONDS = 1.8
+const SETTLE_SECONDS = 1.6
+/** How late a phone's message may arrive and still count. */
+const GRACE_MS = 600
+/** Nobody is this quick, so anything faster is a mistake or a cheat. */
+const FASTEST_PREP_MS = 250
 
-const POUR_SECONDS = 3.1
-const SHAKE_SECONDS = 1.7
-/** Extra time for the last tosses to arrive from slow phones. */
-const GRACE_SECONDS = 0.8
-const TALLY_SECONDS = 1.3
+const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
 
 export class LoHei {
-  private round = 0
-  private phase: Phase = 'pour'
-  private clock = 0
-  private hush = 0
-  private line = 0
-  private readonly heights: (number | undefined)[]
-  private readonly results: SeatResult[]
-  private readonly plates: { root: HTMLElement; total: HTMLElement }[] = []
-  private readonly tags: HTMLElement[] = []
-  private readonly card = el('div', { class: 'blessing' })
-  private readonly shout = el('div', { class: 'shout' }, el('span', { lang: 'zh', class: 'hanzi' }, '发啊'), el('b', {}, 'Huat ah!'))
-  private readonly progress = el('ol', { class: 'progress', 'aria-label': 'Tosses' })
-  private readonly hud = el('div', { class: 'hud' }, this.progress, this.card, this.shout)
+  private phase: Phase = 'ready'
+  private since = 0
+  private beeped = 0
+  private readonly list = prepList()
+  private readonly plating = platingRound()
+  private readonly tallies: Tally[]
+  private readonly platedPrompts: Set<number>[]
+  private readonly bots: { next: number; tap: number }[]
+  private prompt = -1
+  private promptAt = 0
+
+  private readonly labels: { root: HTMLElement; score: HTMLElement; now: HTMLElement }[] = []
+  private readonly title = el('b', { class: 'phase' })
+  private readonly clock = el('b', { class: 'clock' })
+  private readonly card = el('div', { class: 'prompt' })
+  private readonly notice = el('div', { class: 'call' })
+  private readonly bar = el('header', { class: 'bar' }, this.title, this.clock)
+  private readonly hud = el('div', { class: 'hud' }, this.bar, this.card, this.notice)
 
   constructor(
     private readonly seats: Seat[],
     private readonly scene: LoHeiScene,
     private readonly sound: Sound,
     root: HTMLElement,
-    private readonly send: (id: string, msg: TvMsg) => void,
-    private readonly onDone: (results: SeatResult[]) => void,
+    private readonly send: (id: string, msg: LoHeiTvMsg) => void,
+    private readonly onDone: (results: { score: number; tieBreak: number }[]) => void,
   ) {
-    this.heights = seats.map(() => undefined)
-    this.results = seats.map(() => ({ score: 0, tieBreak: 0 }))
+    this.tallies = seats.map(() => ({ prepared: 0, plated: 0, tapMs: 0 }))
+    this.platedPrompts = seats.map(() => new Set())
+    this.bots = seats.map(() => ({ next: 1500 + Math.random() * 1200, tap: 0 }))
     for (const s of seats) {
-      const total = el('b', {}, '0')
-      const plate = el('div', { class: 'plate', style: `--c:${s.color};--ink:${s.ink}` }, el('span', {}, s.name), total)
-      const tag = el('div', { class: 'tag' })
-      this.plates.push({ root: plate, total })
-      this.tags.push(tag)
-      this.hud.append(tag, plate)
+      const score = el('b', {}, '0')
+      const now = el('div', { class: 'making' })
+      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, el('span', {}, s.name), score), now)
+      this.labels.push({ root: label, score, now })
+      this.hud.prepend(label)
     }
-    this.hud.classList.toggle('crowded', seats.length > 6)
-    for (let i = 0; i < ROUNDS; i++) this.progress.append(el('li'))
     root.append(this.hud)
-    scene.onCross = (i) => {
-      this.sound.cross()
-      this.tags[i].classList.add('over')
-    }
-    scene.onSplat = () => this.sound.splat()
-    scene.clearTable()
-    scene.setShot('table')
-    this.startRound()
+    this.enter('ready')
   }
 
   destroy() {
     this.hud.remove()
-    this.scene.setShaking(false)
   }
 
-  /** Heights come from the phones, so check them before they count. */
-  toss(id: string, round: number, height: number) {
+  private get age() {
+    return performance.now() - this.since
+  }
+
+  // ---- Phones ----
+
+  /** Counts come from the phones, so check them before they score. */
+  onPhone(id: string, m: LoHeiPhoneMsg) {
     const i = this.seats.findIndex((s) => s.id === id)
-    if (i < 0 || this.phase !== 'go' || round !== this.round || this.heights[i] !== undefined) return
-    if (!Number.isFinite(height)) return
-    this.heights[i] = Math.round(Math.max(0, Math.min(100, height)))
+    if (i < 0) return
+    const tally = this.tallies[i]
+    if (m.t === 'prepared') {
+      const open = this.phase === 'prep' || (this.phase === 'tray' && this.age < GRACE_MS)
+      const elapsed = this.phase === 'prep' ? this.age : PREP_SECONDS * 1000
+      if (!open || !Number.isInteger(m.count) || m.count > elapsed / FASTEST_PREP_MS) return
+      while (tally.prepared < m.count) this.prepared(i)
+    } else if (m.t === 'plated') {
+      const late = m.prompt === this.prompt - 1 && performance.now() - this.promptAt < GRACE_MS
+      const last = this.phase === 'tip' && m.prompt === this.prompt && this.age < GRACE_MS
+      if (!(this.phase === 'plate' && (m.prompt === this.prompt || late)) && !last) return
+      if (!Number.isFinite(m.ms) || m.ms < 0) return
+      this.plated(i, m.prompt, m.ms)
+    } else if (m.t === 'mix' && this.phase === 'toss') {
+      if (Number.isFinite(m.force)) this.scene.setForce(i, Math.max(0, Math.min(1, m.force)))
+    }
   }
 
-  /** What a phone that has just reconnected should be showing. */
+  private prepared(i: number) {
+    this.scene.add(i, this.list[this.tallies[i].prepared % this.list.length], 'bowl')
+    this.tallies[i].prepared++
+    this.sound.drop(i)
+    this.showScore(i)
+    this.showMaking(i)
+  }
+
+  private plated(i: number, prompt: number, ms: number) {
+    if (this.platedPrompts[i].has(prompt)) return
+    this.platedPrompts[i].add(prompt)
+    this.tallies[i].plated++
+    this.tallies[i].tapMs += ms
+    this.scene.add(i, this.plating.prompts[prompt], 'plate')
+    this.sound.drop(i)
+    this.showScore(i)
+  }
+
+  private showScore(i: number) {
+    const { score } = this.labels[i]
+    score.textContent = String(this.tallies[i].prepared + this.tallies[i].plated)
+    score.animate([{ transform: 'scale(1.6)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
+  }
+
+  /** The small picture of what this guest is working on. */
+  private showMaking(i: number) {
+    this.labels[i].now.replaceChildren(picture(this.list[this.tallies[i].prepared % this.list.length]))
+  }
+
+  /** Brings a phone that has just reconnected back into the game. */
   resume(id: string) {
-    const s = this.seats.find((seat) => seat.id === id)
-    if (s) this.send(id, { t: 'wait', name: s.name, color: s.color, ink: s.ink })
+    const i = this.seats.findIndex((s) => s.id === id)
+    if (i < 0) return
+    const { name, color, ink } = this.seats[i]
+    this.send(id, { t: 'ready', name, color, ink })
+    if (this.phase === 'prep') this.sendPrep(i)
+    else if (this.phase === 'tray' || this.phase === 'plate') this.send(id, { t: 'tray', tray: this.plating.tray })
+    else if (this.phase === 'toss') this.send(id, { t: 'mix', ms: Math.max(0, TOSS_SECONDS * 1000 - this.age) })
+    else if (this.phase !== 'ready') this.send(id, { t: 'look-up' })
+    if (this.phase === 'plate') this.sendPrompt(id)
   }
 
-  update(dt: number) {
-    this.clock += dt
+  private sendPrep(i: number) {
+    this.send(this.seats[i].id, { t: 'prep', list: this.list, done: this.tallies[i].prepared, ms: Math.max(0, PREP_SECONDS * 1000 - this.age) })
+  }
+
+  private sendPrompt(id: string) {
+    const ms = PLATE_SECONDS[this.prompt] * 1000 - (performance.now() - this.promptAt)
+    this.send(id, { t: 'prompt', prompt: this.prompt, item: this.plating.prompts[this.prompt], ms })
+  }
+
+  private toPhones(make: (seat: Seat, i: number) => void) {
+    this.seats.forEach((s, i) => s.bot || make(s, i))
+  }
+
+  // ---- Clock ----
+
+  /**
+   * Runs on real time and not on frames, so that a slow TV and the phones
+   * still agree on when a round ends.
+   */
+  update() {
+    const s = this.age / 1000
     switch (this.phase) {
-      case 'pour':
-        if (this.clock > POUR_SECONDS) {
-          this.card.classList.add('small')
-          this.enter('hush')
-          this.sound.drum(0, 0.4)
+      case 'ready':
+        this.count(READY_SECONDS - s)
+        if (s > READY_SECONDS) this.enter('prep')
+        break
+      case 'prep':
+        this.count(PREP_SECONDS - s, 5)
+        this.playBots()
+        if (s > PREP_SECONDS) this.enter('tray')
+        break
+      case 'tray':
+        this.count(TRAY_SECONDS - s)
+        if (s > TRAY_SECONDS) this.enter('plate')
+        break
+      case 'plate':
+        this.count(sum(PLATE_SECONDS) - s, 0)
+        this.playBots()
+        if (performance.now() - this.promptAt > PLATE_SECONDS[this.prompt] * 1000) {
+          if (this.prompt + 1 < PLATE_SECONDS.length) this.nextPrompt()
+          else this.enter('tip')
         }
         break
-      case 'hush':
-        if (this.clock > this.hush) this.startShake()
+      case 'tip':
+        if (s > TIP_SECONDS) this.enter('toss')
         break
-      case 'go': {
-        const all = this.heights.every((h) => h !== undefined)
-        if (this.clock > SHAKE_SECONDS + (all ? 0 : GRACE_SECONDS)) this.startToss()
-        break
-      }
       case 'toss':
-        this.tags.forEach((tag, i) => (tag.textContent = String(Math.round(this.scene.liveHeight(i)))))
-        if (this.clock > TOSS_SECONDS) this.tally()
+        this.count(TOSS_SECONDS - s, 0)
+        this.playBots()
+        if (s > TOSS_SECONDS) this.enter('settle')
         break
-      case 'tally':
-        if (this.clock > TALLY_SECONDS) {
-          if (++this.round < ROUNDS) this.startRound()
-          else {
-            this.enter('done')
-            this.onDone(this.results)
-          }
+      case 'settle':
+        if (s > SETTLE_SECONDS) {
+          this.enter('done')
+          this.onDone(this.tallies.map(result))
         }
         break
     }
     this.layout()
   }
 
+  private count(left: number, beepFrom = 3) {
+    const n = Math.max(0, Math.ceil(left))
+    this.clock.textContent = String(n)
+    if (n !== this.beeped && n > 0 && n <= beepFrom) this.sound.tick()
+    this.beeped = n
+  }
+
   private enter(phase: Phase) {
     this.phase = phase
-    this.clock = 0
+    this.since = performance.now()
     this.hud.dataset.phase = phase
+    this.clock.textContent = ''
+    const title = (text: string) => (this.title.textContent = text)
+    switch (phase) {
+      case 'ready':
+        title('Lo Hei')
+        this.call('Prepare your ingredients', 'Copy the hand on your phone.')
+        this.toPhones(({ id, name, color, ink }) => this.send(id, { t: 'ready', name, color, ink }))
+        this.sound.drum()
+        this.sound.drum(0.18, 0.6)
+        break
+      case 'prep':
+        title('Prepare')
+        this.call()
+        this.toPhones((_, i) => this.sendPrep(i))
+        this.seats.forEach((_, i) => this.showMaking(i))
+        this.sound.gong()
+        break
+      case 'tray':
+        title('Plate')
+        this.labels.forEach((l) => l.now.replaceChildren())
+        this.call('Now plate them', 'Tap what you see here.')
+        this.scene.setCentreGap(0.15)
+        this.toPhones((s) => this.send(s.id, { t: 'tray', tray: this.plating.tray }))
+        this.sound.drum()
+        break
+      case 'plate':
+        this.call()
+        this.nextPrompt()
+        break
+      case 'tip':
+        title('Toss')
+        this.call('Lo hei!', 'Shake!')
+        this.scene.setCentreGap(0)
+        this.scene.setTossing(true)
+        this.scene.emptyBowls()
+        this.sound.drum()
+        this.sound.drum(0.18, 0.6)
+        this.sound.say('捞起捞起')
+        this.toPhones((s) => this.send(s.id, { t: 'look-up' }))
+        break
+      case 'toss':
+        this.call()
+        this.toPhones((s) => this.send(s.id, { t: 'mix', ms: TOSS_SECONDS * 1000 }))
+        this.sound.gong()
+        this.sound.say('发啊', 1.2)
+        this.bots.forEach((b) => (b.next = 0))
+        break
+      case 'settle':
+        this.seats.forEach((_, i) => this.scene.setForce(i, 0))
+        this.scene.setTossing(false)
+        break
+    }
   }
 
-  private startRound() {
-    const b = BLESSINGS[this.round]
-    this.enter('pour')
-    this.line = lineFor(this.round)
-    this.hush = 0.7 + Math.random() * 1.9
-    this.heights.fill(undefined)
-    this.scene.pour(this.round)
-    this.scene.setLine(this.line)
-    this.sound.drum()
-    this.sound.drum(0.18, 0.6)
-    this.sound.pour()
-    this.sound.say(b.hanzi)
-    ;[...this.progress.children].forEach((li, i) => {
-      li.className = i < this.round ? 'done' : i === this.round ? 'now' : ''
-    })
-    this.tags.forEach((t) => (t.className = 'tag'))
-    this.card.className = 'blessing'
-    this.card.replaceChildren(
-      el('span', { lang: 'zh', class: 'hanzi' }, b.hanzi),
-      el('div', {}, el('i', {}, b.pinyin), el('b', {}, b.means), el('span', { class: 'add' }, `Add ${b.add.toLowerCase()}`)),
-    )
-    for (const s of this.seats) this.resume(s.id)
+  private call(text = '', detail = '') {
+    this.notice.replaceChildren(...(text ? [el('b', {}, text), el('span', {}, detail)] : []))
   }
 
-  private startShake() {
-    this.enter('go')
-    this.scene.setShaking(true)
-    this.sound.gong()
-    this.sound.say('发啊', 1.2)
+  private nextPrompt() {
+    this.prompt++
+    this.promptAt = performance.now()
+    const id: IngredientId = this.plating.prompts[this.prompt]
+    const { name, blessing } = ingredient(id)
+    this.card.replaceChildren(picture(id), el('b', {}, name), el('span', { lang: 'zh', class: 'hanzi' }, blessing ?? ''))
+    this.card.animate([{ transform: 'translate(-50%, -50%) scale(.6)' }, { transform: 'translate(-50%, -50%)' }], { duration: 160, easing: 'ease-out' })
+    this.toPhones((s) => this.sendPrompt(s.id))
+    // About one time in five, a bot taps the wrong thing or nothing.
+    this.bots.forEach((b) => (b.tap = Math.random() < 0.2 ? Infinity : 480 + Math.random() * 500))
+    this.sound.prompt()
+  }
+
+  private playBots() {
     this.seats.forEach((s, i) => {
-      if (s.bot) this.heights[i] = botToss(this.line)
-      else this.send(s.id, { t: 'go', round: this.round, ms: SHAKE_SECONDS * 1000 })
-    })
-  }
-
-  private startToss() {
-    this.enter('toss')
-    this.scene.setShaking(false)
-    this.sound.rise()
-    this.scene.toss(
-      this.heights.map((h = 0) => ({ height: h, over: scoreToss(h, this.line).over })),
-      this.round)
-    this.tags.forEach((t) => t.classList.add('on'))
-  }
-
-  private tally() {
-    this.enter('tally')
-    this.sound.score()
-    this.seats.forEach((s, i) => {
-      const { score, over } = scoreToss(this.heights[i] ?? 0, this.line)
-      const r = this.results[i]
-      r.score += score
-      r.tieBreak = Math.max(r.tieBreak, score)
-      this.plates[i].total.textContent = String(r.score)
-      this.tags[i].textContent = over ? '0' : `+${score}`
-      if (!s.bot) this.send(s.id, { t: 'result', score, over })
+      if (!s.bot) return
+      const b = this.bots[i]
+      if (this.phase === 'prep' && this.age > b.next) {
+        this.prepared(i)
+        b.next = this.age + 1300 + Math.random() * 1100
+      } else if (this.phase === 'plate' && performance.now() - this.promptAt > b.tap) this.plated(i, this.prompt, b.tap)
+      else if (this.phase === 'toss' && this.age > b.next) {
+        this.scene.setForce(i, 0.3 + Math.random() * 0.7)
+        b.next = this.age + 400
+      }
     })
   }
 
   private layout() {
-    this.seats.forEach((_, i) => {
-      const at = (e: HTMLElement, p: { x: number; y: number }) =>
-        (e.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`)
-      at(this.plates[i].root, this.scene.project(i, 'cloth'))
-      if (this.phase === 'toss' || this.phase === 'tally')
-        at(this.tags[i], this.scene.project(i, this.scene.liveHeight(i) - 26))
+    const bar = this.bar.offsetHeight
+    this.scene.setArea({ x: 0, y: bar, w: innerWidth, h: innerHeight - bar })
+    this.labels.forEach(({ root }, i) => {
+      const r = this.scene.rect(i)
+      root.style.transform = `translate(${r.x}px, ${r.y}px)`
+      root.style.width = `${r.w}px`
+      root.style.height = `${r.h}px`
+      root.classList.toggle('lower', this.scene.isLower(i))
     })
+    // The question sits where the places meet.
+    const middle = `${bar + (innerHeight - bar) / 2}px`
+    this.card.style.top = this.notice.style.top = middle
   }
 }

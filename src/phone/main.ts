@@ -4,20 +4,29 @@ import { el } from '../shared/dom'
 import { RoomSocket } from '../shared/net'
 import { isRoomCode, randomId, type TvMsg } from '../shared/protocol'
 import { ordinal } from '../shared/ranking'
-import { Shaker } from './motion'
-import { onSwipeUp } from './swipe'
+import { Synth } from '../shared/synth'
+import { LoHeiPhone } from '../games/lo-hei/phone'
+import { prepList } from '../games/lo-hei/rules'
+import { Sensors, watchFingers } from './sensors'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
 const code = (new URLSearchParams(location.search).get('r') ?? '').toUpperCase()
-const shaker = new Shaker()
+const sensors = new Sensors()
+const sound = new Synth()
 let socket: RoomSocket
-let control: 'shake' | 'swipe' = 'swipe'
-let screen = ''
-/** The toss being made right now, if there is one. */
-let toss: { round: number; timer: number } | undefined
+/** Without motion, every shake or tilt has a touch version instead. */
+let canMove = false
+
+const game = new LoHeiPhone({
+  show,
+  send: (m) => socket.send(m),
+  canMove: () => canMove,
+  sound,
+})
+sensors.onMotion = (m) => game.motion(m)
+watchFingers((t) => game.touch(t))
 
 function show(name: string, ...children: (Node | string)[]) {
-  screen = name
   document.body.dataset.screen = name
   ui.replaceChildren(...children)
 }
@@ -53,11 +62,12 @@ function askToJoin() {
   const join = button('Sit down', async () => {
     join.setAttribute('disabled', '')
     join.textContent = 'Finding your seat'
-    control = (await shaker.start()) ? 'shake' : 'swipe'
+    sound.unlock()
+    canMove = await sensors.start()
     connect()
     void keepAwake()
   })
-  show('join', big('Lo Hei'), small(`Room ${code}`), join, small('Your phone may ask to use motion. Allow it so you can shake.'))
+  show('join', big('Lo Hei'), small(`Room ${code}`), join, small('Your phone may ask to use motion. Allow it so you can grate, pound and pour.'))
 }
 
 function connect() {
@@ -66,7 +76,7 @@ function connect() {
   socket = new RoomSocket(RoomSocket.url(code, 'phone', id))
   socket.onMessage = (m: TvMsg) => onTv(m)
   socket.onLost = () => {
-    endToss()
+    game.stop()
     show('lost', big('Reconnecting'))
   }
   socket.onRefused = (reason) => {
@@ -94,7 +104,7 @@ function onTv(m: TvMsg) {
     case 'tv-here':
       return socket.send({ t: 'hello' })
     case 'tv-gone':
-      endToss()
+      game.stop()
       return show('lost', big('Waiting for the TV'), small(`Is room ${code} open there?`))
     case 'full':
       return show('lost', big('Table’s full'), button('Try again', () => socket.send({ t: 'hello' })))
@@ -103,80 +113,37 @@ function onTv(m: TvMsg) {
       return showLobby(m.name, m.lead)
     case 'next-game':
       return show('lost', big('You’re in the next one'), small('A game is on. Your seat is saved.'))
-    case 'wait':
-      wear(m)
-      endToss()
-      return show('wait', small(m.name), big('Wait for the shout'))
-    case 'go':
-      return startToss(m.round, m.ms)
-    case 'result':
-      return m.over
-        ? show('over', big('0'), small('Over the line'))
-        : show('scored', big(`+${m.score}`), ...(m.score ? [] : [small('No toss')]))
     case 'final':
-      return show('final', big(ordinal(m.rank)), small(`${m.total} in Lo Hei, +${m.points} party ${m.points === 1 ? 'point' : 'points'}`),
+      game.stop()
+      return show('final', big(ordinal(m.rank)), small(`${m.score} in Lo Hei, +${m.points} party ${m.points === 1 ? 'point' : 'points'}`),
         ...(m.lead ? [button('Play again', () => socket.send({ t: 'start' }))] : []))
+    case 'ready':
+      wear(m)
+      return game.on(m)
+    default:
+      return game.on(m)
   }
 }
 
+const practice = prepList()
+
 function showLobby(name: string, lead: boolean) {
-  const meter = el('div', { class: 'meter' }, el('i', {}), el('b', {}, '0'))
-  const change = button('Change name', () => socket.send({ t: 'rename' }), 'plain')
-  const how = control === 'shake' ? 'Try a shake. Hold on tight.' : 'Try it: swipe up to toss.'
-  const parts: Node[] = [el('div', {}, big(name), change), el('div', { class: 'try' }, small(how), meter)]
-  if (control === 'shake')
-    parts.push(button('Swipe instead of shaking', () => {
-      control = 'swipe'
-      shaker.stop()
+  const parts: Node[] = [
+    el('div', { class: 'who' }, el('b', {}, name), button('Change name', () => socket.send({ t: 'rename' }), 'plain')),
+    el('div', { class: 'try' }, small('Practise here'), game.practise(practice)),
+  ]
+  if (canMove)
+    parts.push(button('Motion not working? Use touch', () => {
+      canMove = false
+      sensors.stop()
+      game.resetStation()
       showLobby(name, lead)
     }, 'plain'))
   parts.push(lead ? button('Start', () => socket.send({ t: 'start' })) : small('The first guest starts the game.'))
   show('lobby', ...parts)
 }
 
-/** The practice meter holds the best recent try for a moment. */
-let practice = { best: 0, until: 0 }
-function practise(height: number) {
-  const now = performance.now()
-  if (height >= practice.best || now > practice.until) practice = { best: height, until: now + 1200 }
-  const bar = document.querySelector<HTMLElement>('.meter i')
-  if (!bar) return
-  bar.style.transform = `scaleX(${practice.best / 100})`
-  document.querySelector('.meter b')!.textContent = String(practice.best)
-}
-
-function startToss(round: number, ms: number) {
-  endToss()
-  shaker.reset()
-  show('go', big(control === 'shake' ? 'Shake!' : 'Swipe up!'))
-  navigator.vibrate?.(60)
-  toss = {
-    round,
-    timer: window.setTimeout(() => sendToss(control === 'shake' ? shaker.height : 0), ms),
-  }
-}
-
-function sendToss(height: number) {
-  if (!toss) return
-  socket.send({ t: 'toss', round: toss.round, height })
-  endToss()
-  show('sent', big('Look up'))
-}
-
-function endToss() {
-  window.clearTimeout(toss?.timer)
-  toss = undefined
-}
-
-shaker.onLevel = (height) => {
-  if (screen === 'lobby') practise(height)
-}
-onSwipeUp((height) => {
-  if (control !== 'swipe') return
-  if (screen === 'lobby') practise(height)
-  else if (toss) sendToss(height)
-})
-// Double taps and long presses do nothing useful here.
+// A long press shouldn't bring up a menu.
 document.addEventListener('contextmenu', (e) => e.preventDefault())
 
 if (isRoomCode(code)) askToJoin()

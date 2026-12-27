@@ -4,12 +4,26 @@ A 3D party game for a TV or laptop, with phones as the controllers. The first mi
 
 ## Lo Hei
 
-- Shake when they shout.
-- The higher your toss, the more points you get, up to 100.
-- Cross the red line and that toss scores zero. The line moves every toss.
-- The highest total after 8 tosses wins. A tie goes to the best single toss.
+Everyone makes their own plate of yusheng. The TV shows all the plates side by side.
 
-Anyone whose phone can't share motion swipes up instead. It seats up to 8, and bots fill the table to 4.
+1. **Prepare, 20 seconds.** Everyone gets the same ingredients in the same order. Copy the hand on your phone to prepare each one, for a point each.
+2. **Plate, 10 seconds.** Tap the ingredient that the TV shows, for a point each. A wrong tap locks you out for half a second.
+3. **Toss, 5 seconds.** Shake! No points, just luck.
+
+The most points wins, and a tie goes to the faster plater.
+
+| Ingredient | Action | On a phone without motion |
+| --- | --- | --- |
+| Carrot, radish, cucumber | Grate: move the phone side to side | Rub side to side |
+| Peanuts | Pound: move the phone up and down | Rub up and down |
+| Plum sauce, oil | Pour: tip the phone over | Press and hold |
+| Raw fish | Slice: swipe across | |
+| Lime | Squeeze: pinch | |
+| Golden crackers | Open: pull two fingers apart | |
+| Pomelo, grapefruit | Peel: draw a circle | |
+| Coriander | Chop: tap fast | |
+
+Five-spice and sesame come ready to use, so they only appear when plating. It seats up to 8. Someone playing alone gets a bot.
 
 ## Run it at home
 
@@ -20,7 +34,7 @@ npm install
 npm run dev
 ```
 
-Open the address marked "Local" on the big screen, then scan the QR code with phones on the same Wi-Fi. Over plain http, phone browsers don't share motion, so everyone swipes. To shake, deploy it.
+Open the address marked "Local" on the big screen, then scan the QR code with phones on the same Wi-Fi. Over plain http, phone browsers don't share motion, so everyone gets the touch versions. To use motion, deploy it.
 
 ## Put it online
 
@@ -39,8 +53,10 @@ You only need to sign in once. The deploy prints the https address to open on th
 | --- | --- |
 | `worker/` | The relay. It passes messages between the TV and the phones and knows nothing about the games. |
 | `src/tv/` | The big screen: room, lobby, results and sound. |
-| `src/phone/` | The controller: joining, shaking and swiping. |
-| `src/games/lo-hei/` | The minigame. `rules.ts` holds every number worth tuning. |
+| `src/phone/` | The controller: joining, motion sensors and fingers. |
+| `src/games/lo-hei/` | The minigame. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
-`npm test` checks the rules and `npm run build` checks the types.
+To tune Lo Hei, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`.
+
+`npm test` checks the rules and the actions, and `npm run build` checks the types.
