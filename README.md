@@ -27,10 +27,11 @@ Open the address marked "Local" on the big screen, then scan the QR code with ph
 It runs on Cloudflare's free plan as one Worker, with one Durable Object per room.
 
 ```
+npx cf auth login
 npm run deploy
 ```
 
-The first time, this asks you to sign in to Cloudflare. It then prints the https address to open on the TV.
+You only need to sign in once. The deploy prints the https address to open on the TV.
 
 ## Where things are
 
