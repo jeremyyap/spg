@@ -1,0 +1,18 @@
+@import '@fontsource-variable/archivo/wdth.css';
+@font-face {
+  font-family: 'Hanzi';
+  src: url('../fonts/hanzi.woff2') format('woff2');
+  font-weight: 900;
+}
+:root {
+  --red: #d7232b;
+  --paper: #fff8e9;
+  --ink: #1c1a1f;
+  --quiet: #6a6158;
+  font-family: 'Archivo Variable', sans-serif;
+  color: var(--ink);
+}
+* { box-sizing: border-box; margin: 0; }
+html, body { height: 100%; overflow: hidden; }
+button { font: inherit; color: inherit; border: 0; cursor: pointer; }
+.hanzi { font-family: 'Hanzi', 'Noto Sans SC', 'PingFang SC', sans-serif; font-weight: 900; }

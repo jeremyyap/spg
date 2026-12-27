@@ -1,0 +1,30 @@
+{
+  "name": "spg",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && tsc -p worker && vite build",
+    "test": "vitest run",
+    "deploy": "npm run build && cf deploy --prebuilt"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.1",
+    "qrcode": "^1.5.4",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.0",
+    "@cloudflare/workers-types": "^5.20261223.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/three": "^0.188.0",
+    "cf": "^1.4.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.19"
+  }
+}

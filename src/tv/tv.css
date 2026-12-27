@@ -1,0 +1,98 @@
+:root {
+  /* One unit that follows the screen, so a TV and a laptop look the same. */
+  --u: min(1vw, 1.78vh);
+  font-size: calc(var(--u) * 1.5);
+}
+#stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#ui { position: fixed; inset: 0; }
+#ui.offline::after {
+  content: 'Connection lost. Reconnecting.';
+  position: absolute; top: 0; left: 0; right: 0; padding: .5em; text-align: center;
+  background: var(--ink); color: #fff; font-weight: 600;
+}
+.moved { display: grid; place-items: center; height: 100%; background: var(--paper); font-size: 2rem; }
+
+/* Notices: a printed sheet pinned to the left of the scene. */
+.notice {
+  position: absolute; left: calc(var(--u) * 3.2); top: 50%; transform: translateY(-50%);
+  width: calc(var(--u) * 29); padding: calc(var(--u) * 2.2);
+  background: var(--paper); border-top: calc(var(--u) * 1.1) solid var(--red);
+}
+.notice h1 {
+  font-size: calc(var(--u) * 5.4); line-height: .95; font-weight: 900; font-stretch: 115%;
+  letter-spacing: -.03em; color: var(--red); text-wrap: balance;
+}
+.title h1 { font-size: calc(var(--u) * 9.6); line-height: .85; }
+.title .full { font-size: calc(var(--u) * 2.1); font-weight: 800; margin-top: calc(var(--u) * 1); white-space: nowrap; }
+.title .say { margin: calc(var(--u) * 1.4) 0 calc(var(--u) * 2.4); line-height: 1.45; }
+.cta {
+  display: block; width: 100%; padding: .7em 1em; background: var(--red); color: #fff;
+  font-size: calc(var(--u) * 2); font-weight: 800;
+}
+.cta:hover { background: #b81820; }
+.cta:focus-visible, .plain:focus-visible { outline: calc(var(--u) * .3) solid var(--ink); outline-offset: 3px; }
+.plain { display: block; margin: .9em auto 0; background: none; text-decoration: underline; text-underline-offset: .2em; }
+
+.lobby { padding-block: calc(var(--u) * 1.8); }
+.lobby .qr { display: block; width: calc(var(--u) * 17); height: calc(var(--u) * 17); margin: calc(var(--u) * 1.2) auto calc(var(--u) * .8); }
+.lobby .where { text-align: center; line-height: 1.4; }
+.lobby .code { font-size: 1.35em; letter-spacing: .1em; }
+.lobby .rules { list-style: none; padding: calc(var(--u) * .9) 0; margin: calc(var(--u) * .9) 0; border-block: 2px solid var(--ink); font-weight: 700; font-size: calc(var(--u) * 1.75); line-height: 1.4; }
+.lobby .warn { color: var(--red); }
+.lobby .hint { margin-top: .8em; text-align: center; color: var(--quiet); }
+
+.names { position: absolute; right: calc(var(--u) * 3); bottom: calc(var(--u) * 3); left: calc(var(--u) * 36); display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * .8); }
+.plate { background: var(--c); color: var(--ink, #fff); font-weight: 700; text-align: center; padding: .4em .8em; white-space: nowrap; }
+
+.results { width: calc(var(--u) * 34); }
+.results h1 { font-size: calc(var(--u) * 4); }
+.results table { width: 100%; border-collapse: collapse; margin: calc(var(--u) * 1.6) 0; }
+.results th { text-align: left; font-weight: 600; font-size: .8em; color: var(--quiet); padding-bottom: .4em; }
+.results td { padding: .42em 0; white-space: nowrap; border-top: 1px solid #1c1a1f33; font-weight: 600; font-variant-numeric: tabular-nums; }
+.results .n { text-align: right; }
+.results .first td { font-weight: 900; font-size: 1.15em; }
+.dot { display: inline-block; width: .8em; height: .8em; border-radius: 50%; margin-right: .5em; }
+
+/* In play */
+.hud .plate { position: absolute; left: 0; top: 0; width: calc(var(--u) * 10.4); padding: calc(var(--u) * .55) calc(var(--u) * .3); white-space: normal; }
+.hud .plate span { display: block; font-size: calc(var(--u) * 1.15); line-height: 1.15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hud .plate b { display: block; font-size: calc(var(--u) * 2.9); line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+.crowded .plate { width: calc(var(--u) * 9.2); }
+.crowded .plate span { font-size: calc(var(--u) * 1.02); }
+.tag {
+  position: absolute; left: 0; top: 0; visibility: hidden; padding: .02em .3em;
+  background: #fff; color: var(--ink); font-size: calc(var(--u) * 2.5); font-weight: 900; font-variant-numeric: tabular-nums;
+}
+.tag.on { visibility: visible; }
+.tag.over { background: var(--red); color: #fff; }
+
+.progress { position: absolute; top: calc(var(--u) * 2.2); right: calc(var(--u) * 2.6); display: flex; gap: calc(var(--u) * .5); list-style: none; padding: calc(var(--u) * .6); background: var(--paper); }
+.progress li { width: calc(var(--u) * 1.3); height: calc(var(--u) * 1.3); border-radius: 50%; border: calc(var(--u) * .2) solid var(--red); }
+.progress .done { background: var(--red); }
+.progress .now { background: linear-gradient(90deg, var(--red) 50%, transparent 50%); }
+
+.blessing {
+  position: absolute; left: calc(var(--u) * 2.6); top: calc(var(--u) * 2.2); transform-origin: 0 0;
+  display: flex; align-items: center; gap: calc(var(--u) * 2); padding: calc(var(--u) * 1.3) calc(var(--u) * 2);
+  background: var(--paper); border-left: calc(var(--u) * 1) solid var(--red);
+  transition: scale .3s cubic-bezier(.2, .8, .2, 1);
+  animation: in .35s cubic-bezier(.2, .8, .2, 1);
+}
+.blessing.small { scale: .55; }
+.blessing .hanzi { font-size: calc(var(--u) * 6.4); line-height: 1.05; color: var(--red); white-space: nowrap; }
+.blessing i, .blessing b, .blessing .add { display: block; font-style: normal; line-height: 1.35; }
+.blessing b { font-size: calc(var(--u) * 1.9); font-weight: 800; }
+.blessing .add { color: var(--quiet); }
+@keyframes in { from { transform: translateX(calc(var(--u) * -60)); } }
+
+.shout {
+  position: absolute; left: 50%; top: 40%; visibility: hidden; display: flex; align-items: center; gap: .25em;
+  padding: .1em .4em; background: var(--red); color: #fff; font-size: calc(var(--u) * 9); font-weight: 900; font-stretch: 115%;
+  letter-spacing: -.03em; white-space: nowrap; transform: translate(-50%, -50%) rotate(-3deg);
+}
+.shout .hanzi { font-size: .9em; letter-spacing: 0; }
+[data-phase='go'] .shout { visibility: visible; animation: slam .18s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes slam { from { transform: translate(-50%, -50%) rotate(-3deg) scale(1.7); } }
+@media (prefers-reduced-motion: reduce) {
+  .blessing, .shout { animation: none !important; transition: none; }
+}
