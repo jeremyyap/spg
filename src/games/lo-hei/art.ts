@@ -29,7 +29,7 @@ const ART: Record<IngredientId, string> = {
     ${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d="M50 48L40 24c6-4 14-4 20 0z" transform="rotate(${a} 50 52)" fill="#f2647a" stroke="none"/>`).join('')}`,
   coriander: `<path d="M50 96C50 74 48 60 50 44M50 70C40 62 32 56 26 50M50 66c10-6 18-12 24-18" fill="none" stroke="#2f7a33" stroke-width="5"/>
     ${[[50, 27], [24, 44], [77, 42]].map(([x, y]) => {
-      const lobes = [[0, -11], [-11, -2], [11, -2], [-6, 9], [6, 9]].map(([a, b]) => `<circle cx="${x + a}" cy="${y + b}" r="9"/>`).join('')
+      const lobes = [[0, 0], [0, -11], [-11, -2], [11, -2], [-6, 9], [6, 9]].map(([a, b]) => `<circle cx="${x + a}" cy="${y + b}" r="9"/>`).join('')
       return `<g fill="#3f9a42">${lobes}<g stroke="none">${lobes}</g></g>`
     }).join('')}`,
   spice: `<path d="M16 12h68l-6 78c0 3-3 5-6 5H28c-3 0-6-2-6-5z" fill="#d7232b"/><path d="M16 12h68l-2 16H18z" fill="#fff8e9"/>
