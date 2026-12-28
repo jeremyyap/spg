@@ -134,12 +134,12 @@ abstract class Grilling {
     this.scene.grill(i).holding = ms !== undefined
   }
 
-  /** Decent, but not a machine. */
+  /** A beginner: often late, and sometimes the wrong way. It gets about 28 points in a minute. */
   private planBot(i: number) {
     const { perfect, late } = this.timing(i)
     this.cooks[i].plan = {
-      move: Math.random() < 0.08 ? MOVES[Math.floor(Math.random() * MOVES.length)] : this.wanted(i),
-      at: perfect + (late - perfect) * (0.5 + (Math.random() + Math.random() - 1) * 1.3),
+      move: Math.random() < 0.19 ? MOVES[Math.floor(Math.random() * MOVES.length)] : this.wanted(i),
+      at: Math.max(0, perfect + (late - perfect) * (1 + (Math.random() + Math.random() - 1) * 1.8)),
     }
   }
 
