@@ -38,6 +38,7 @@ const BURNT = color(0x17110f)
 /** What a side looks like before the glow, after no, one or two changes. */
 const BEFORE_GLOW = [RAW, PINK, DEEP]
 const PERFECT_SIDE: Cooked = { stage: 2, changes: 0 }
+const RAW_SIDE: Cooked = { stage: 0, changes: 0 }
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
@@ -48,6 +49,21 @@ function cookedColor({ stage, changes }: Cooked, out = new THREE.Color()) {
   // Perfect stays the same all the way through, then it turns quickly.
   if (stage < 3) return out.copy(PERFECT)
   return out.lerpColors(LATE, BURNT, smooth(clamp(stage - 3)))
+}
+
+/** The middle of a finished side. From perfect on, the picture has its own colours, and this only darkens them. */
+const TOASTED = color(0xffffff)
+const DARK = color(0x7d5f58)
+const CHARRED = color(0x2b2524)
+function finish(m: THREE.MeshPhongMaterial, side: Cooked) {
+  const { stage } = side
+  const done = stage >= 2
+  m.map = done ? shared().cooked : shared().meat
+  m.bumpMap = shared().cooked
+  m.bumpScale = done ? 2.5 : 0
+  if (!done) cookedColor(side, m.color)
+  else if (stage < 3) m.color.copy(TOASTED)
+  else m.color.lerpColors(DARK, CHARRED, smooth(clamp(stage - 3)))
 }
 
 /**
@@ -90,6 +106,38 @@ const meatTexture = () => paint(512, (c, n) => {
     c.fillStyle = '#2a0f0a38'
     c.fillRect(0, (i + 0.42) * (n / 6), n, n / 26)
   }
+})
+
+/** A cooked side in its own colours: glossy red, with bubbles, bits of fat and char where it touched the bars. */
+const cookedTexture = () => paint(512, (c, n) => {
+  c.fillStyle = '#a81a10'
+  c.fillRect(0, 0, n, n)
+  const spots = (count: number, colors: string[], long: number, wide: number) => {
+    for (let i = 0; i < count; i++) {
+      c.fillStyle = colors[i % colors.length]
+      c.beginPath()
+      c.ellipse(rand(0, n), rand(0, n), rand(long * 0.3, long), rand(wide * 0.3, wide), rand(0, 3), 0, 7)
+      c.fill()
+    }
+  }
+  spots(420, ['#d8351a66', '#7a0f0a66', '#c9281677', '#8c120b66'], 30, 18)
+  c.filter = 'blur(5px)'
+  for (let i = 0; i < 6; i++) {
+    // Each bar left a broken line.
+    for (let x = rand(-40, 20); x < n; x += rand(50, 120)) {
+      c.fillStyle = '#2a0806b0'
+      c.fillRect(x, (i + 0.4) * (n / 6) + rand(-3, 3), rand(30, 95), n / 24)
+    }
+  }
+  spots(26, ['#1e060499', '#33090688'], 26, 15)
+  c.filter = 'none'
+  spots(520, ['#4d0a0799', '#ef6a2c88', '#5e0d0899', '#ff9a5277'], 8, 4)
+  spots(110, ['#ffc48a99', '#ffdcae88'], 6, 2.5)
+  // Darker towards the edge.
+  c.filter = 'blur(16px)'
+  c.strokeStyle = '#2a0705aa'
+  c.lineWidth = 34
+  c.strokeRect(0, 0, n, n)
 })
 
 const coalTexture = () => paint(512, (c, n) => {
@@ -156,6 +204,12 @@ function flat(shape: THREE.Shape) {
   return g.rotateX(-Math.PI / 2)
 }
 
+/** Spreads the picture once over the top of a slice on the plate. */
+const onTop: THREE.UVGenerator = {
+  generateTopUV: (_, at, ...corners) => corners.map((i) => new THREE.Vector2(at[i * 3] / 1.12 + 0.5, at[i * 3 + 1] / 1.12 + 0.5)),
+  generateSideWallUV: () => Array.from({ length: 4 }, () => new THREE.Vector2(0.5, 0.5)),
+}
+
 function build() {
   const ring = sliceShape(1)
   ring.holes.push(new THREE.Path(sliceShape(0.84).getPoints()))
@@ -167,9 +221,10 @@ function build() {
     crumb: new THREE.IcosahedronGeometry(0.026, 0),
     plane: new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2),
     bar: new THREE.CylinderGeometry(0.035, 0.035, 2.72, 8).rotateX(Math.PI / 2),
-    stacked: new THREE.ExtrudeGeometry(sliceShape(0.56), { depth: 0.075, bevelEnabled: false }).rotateX(-Math.PI / 2),
+    stacked: new THREE.ExtrudeGeometry(sliceShape(0.56), { depth: 0.075, bevelEnabled: false, UVGenerator: onTop }).rotateX(-Math.PI / 2),
     plate: new THREE.LatheGeometry([[0, 0.02], [0.6, 0.02], [0.98, 0.14], [0.98, 0.18], [0.62, 0.08], [0, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)), 48),
     meat: meatTexture(),
+    cooked: cookedTexture(),
     coal: coalTexture(),
     glow: softTexture([[0, '#ffd64a'], [0.6, '#ffb000'], [0.78, '#ff900066'], [1, '#ff800000']]),
     smoke: softTexture([[0, '#ffffffcc'], [0.5, '#ffffff55'], [1, '#ffffff00']]),
@@ -227,7 +282,7 @@ class Meat {
     this.wall = new THREE.Mesh(s.wall, this.edge)
     this.body.add(this.wall)
     for (const side of [1, -1]) {
-      const m = new THREE.MeshPhongMaterial({ map: s.meat, specular: 0x664444 })
+      const m = new THREE.MeshPhongMaterial({ map: s.meat, bumpMap: s.cooked, bumpScale: 0, specular: 0x664444 })
       this.faces.push(m)
       const cap = new THREE.Group()
       cap.add(new THREE.Mesh(s.face, m), new THREE.Mesh(s.rim, this.edge))
@@ -250,7 +305,7 @@ class Meat {
     this.edge.shininess = look.shine
     for (const c of this.body.children) if (c.userData.side) c.position.y = c.userData.side * (look.thick / 2 + 0.004)
     for (const f of this.faces) {
-      f.color.copy(RAW)
+      finish(f, RAW_SIDE)
       f.shininess = look.shine
     }
     this.lying.identity()
@@ -266,7 +321,7 @@ class Meat {
   /** The side underneath is done, so its middle takes the colour it reached. */
   bake(side: Cooked) {
     probe.copy(UP).applyQuaternion(this.lying)
-    cookedColor(side, this.faces[probe.y > 0 ? 1 : 0].color)
+    finish(this.faces[probe.y > 0 ? 1 : 0], side)
     if (Math.abs(side.stage - 2.4) > Math.abs(this.worst.stage - 2.4)) this.worst = side
   }
 
@@ -431,12 +486,17 @@ class Grill {
   /** Adds this slice to the plate. */
   pile() {
     if (this.stack.length >= MAX_STACK) return
-    const m = new THREE.MeshPhongMaterial({ color: cookedColor(this.meat.worst).multiplyScalar(0.7 + (this.stack.length % 2) * 0.12), shininess: 60, specular: 0x664444 })
-    const o = new THREE.Mesh(shared().stacked, m)
+    const shade = 0.78 + (this.stack.length % 2) * 0.16
+    const top = new THREE.MeshPhongMaterial({ shininess: 60, specular: 0x664444 })
+    finish(top, this.meat.worst)
+    top.color.multiplyScalar(shade)
+    const side = new THREE.MeshPhongMaterial({ color: cookedColor(this.meat.worst).multiplyScalar(shade * 0.8), shininess: 60, specular: 0x664444 })
+    const o = new THREE.Mesh(shared().stacked, [top, side])
     o.position.copy(PLATE).add(new THREE.Vector3(rand(-0.05, 0.05), 0.09 + this.stack.length * 0.082, rand(-0.05, 0.05)))
-    o.rotation.y = rand(-0.35, 0.35)
+    // A quarter turn or more, so that no two look the same.
+    o.rotation.y = rand(-0.35, 0.35) + Math.floor(rand(0, 4)) * (Math.PI / 2)
     o.castShadow = o.receiveShadow = true
-    this.own.push(m)
+    this.own.push(top, side)
     this.stack.push(o)
     this.group.add(o)
   }
