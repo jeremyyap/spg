@@ -153,7 +153,7 @@ class Slice implements Gesture {
   }
 }
 
-/** Two fingers moving together or apart. */
+/** Two fingers moving together or apart. A thumb and finger of one hand reach far enough. */
 class Pinch implements Gesture {
   progress = 0
   private readonly fingers = new Map<number, { x: number; y: number }>()
@@ -168,8 +168,10 @@ class Pinch implements Gesture {
     }
     if (e.kind === 'move' && !this.fingers.has(e.id)) return
     this.fingers.set(e.id, { x: e.x, y: e.y })
-    if (this.fingers.size !== 2) return
-    const [a, b] = [...this.fingers.values()]
+    if (e.kind === 'down') this.from = 0
+    if (this.fingers.size < 2) return
+    // The last two, because the hand holding the phone may rest a thumb on the screen.
+    const [a, b] = [...this.fingers.values()].slice(-2)
     const gap = Math.hypot(a.x - b.x, a.y - b.y)
     if (!this.from) this.from = gap
     const done = this.apart ? gap > this.from * 1.4 && gap > this.from + 0.14 : gap < this.from * 0.72

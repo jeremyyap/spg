@@ -9,6 +9,7 @@
 .hand.finger { translate: -50% -6%; }
 .grate.phone { animation: side .34s ease-in-out infinite alternate; }
 .pound.phone { animation: upright .3s cubic-bezier(.6, 0, .9, .5) infinite alternate; }
+/* A right hand turns to the left most easily. A turn to either side counts. */
 .pour.phone { transform-origin: 50% 40%; animation: tip 1s ease-in-out infinite; }
 .grate.finger { animation: side .34s ease-in-out infinite alternate; }
 .pound.finger { animation: upright .34s ease-in-out infinite alternate; }
@@ -16,12 +17,18 @@
 .slice { animation: slice .62s ease-in infinite; }
 .peel { animation: circle .95s linear infinite; }
 .chop { animation: tap .24s ease-in infinite alternate; }
-.squeeze svg, .open svg { transform-origin: 50% 6%; animation: left .7s ease-in-out infinite; }
-.squeeze svg + svg, .open svg + svg { animation-name: right; }
-.squeeze svg { animation-direction: reverse; }
+/* One way only, with a break before it starts again. Going there and back would show both directions. */
+.hand.pinch { inset: 0; width: auto; aspect-ratio: auto; }
+.pinch .point { transform-origin: 128px 114px; }
+.pinch .thumb { transform-origin: 112px 140px; }
+.squeeze .point { animation: point-in 1.2s ease-in-out infinite; }
+.squeeze .thumb { animation: thumb-in 1.2s ease-in-out infinite; }
+.open .point { animation: point-out 1.2s ease-in-out infinite; }
+.open .thumb { animation: thumb-out 1.2s ease-in-out infinite; }
+.pinching { animation: again 1.2s linear infinite; }
 @keyframes side { from { transform: translateX(-62%); } to { transform: translateX(62%); } }
 @keyframes upright { from { transform: translateY(-50%); } to { transform: translateY(38%); } }
-@keyframes tip { 0%, 15% { transform: rotate(0); } 50%, 85% { transform: rotate(118deg); } 100% { transform: rotate(0); } }
+@keyframes tip { 0%, 15% { transform: rotate(0); } 50%, 85% { transform: rotate(-118deg); } 100% { transform: rotate(0); } }
 @keyframes hold { 0%, 100% { transform: translateY(-30%); } 25%, 80% { transform: none; } }
 @keyframes slice { 0% { transform: translateX(-95%); opacity: 0; } 15%, 80% { opacity: 1; } 100% { transform: translateX(95%); opacity: 0; } }
 @keyframes tap { from { transform: translateY(-26%); } to { transform: none; } }
@@ -30,5 +37,8 @@
   37.5% { transform: translate(44%, 44%); } 50% { transform: translate(0, 62%); } 62.5% { transform: translate(-44%, 44%); }
   75% { transform: translate(-62%, 0); } 87.5% { transform: translate(-44%, -44%); }
 }
-@keyframes left { from { transform: translateX(-10%) rotate(-14deg); } 70%, to { transform: translateX(-85%) rotate(-34deg); } }
-@keyframes right { from { transform: translateX(10%) rotate(14deg); } 70%, to { transform: translateX(85%) rotate(34deg); } }
+@keyframes point-in { 0%, 15% { transform: none; } 65%, 100% { transform: rotate(-40deg); } }
+@keyframes thumb-in { 0%, 15% { transform: none; } 65%, 100% { transform: rotate(44deg); } }
+@keyframes point-out { 0%, 15% { transform: rotate(-40deg); } 65%, 100% { transform: none; } }
+@keyframes thumb-out { 0%, 15% { transform: rotate(44deg); } 65%, 100% { transform: none; } }
+@keyframes again { 0%, 100% { opacity: 0; } 10%, 88% { opacity: 1; } }

@@ -19,10 +19,10 @@ The most points wins, and a tie goes to the faster plater.
 | --- | --- | --- |
 | Carrot, white radish, green radish, cucumber | Grate: move the phone side to side | Rub side to side |
 | Peanuts | Pound: move the phone up and down | Rub up and down |
-| Plum sauce, oil | Pour: tip the phone over | Press and hold |
+| Plum sauce, oil | Pour: tip the phone over, to either side | Press and hold |
 | Raw fish | Slice: swipe across | |
-| Lime | Squeeze: pinch | |
-| Golden crackers | Open: pull two fingers apart | |
+| Lime | Squeeze: pinch with one hand | |
+| Golden crackers | Open: spread a thumb and finger | |
 | Pomelo, grapefruit | Peel: draw a circle | |
 | Coriander | Chop: tap fast | |
 

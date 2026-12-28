@@ -35,7 +35,7 @@ describe('motion', () => {
     expect(shake(gestureFor('pound', true), SIDE)).toBeNull()
     expect(shake(gestureFor('grate', true), SIDE, 3)).toBeNull()
   })
-  it('pours when the phone is tipped over and not when it is level', () => {
+  it.each([-1, 1])('pours when the phone is tipped over to either side and not when it is level (%i)', (side) => {
     const g = gestureFor('pour', true)
     const at = (t: number, degrees: number) => {
       const a = (degrees * Math.PI) / 180
@@ -43,7 +43,7 @@ describe('motion', () => {
     }
     for (let t = 0; t < 1000; t += 16) at(t, 20 * Math.sin(t))
     expect(g.progress).toBe(0)
-    for (let t = 1000; t < 1600; t += 16) at(t, 90)
+    for (let t = 1000; t < 1600; t += 16) at(t, 90 * side)
     expect(isDone(g)).toBe(true)
   })
 })
@@ -76,6 +76,20 @@ describe('touch', () => {
       move(pack, apart)
     }
     expect([isDone(lime), isDone(pack)]).toEqual([true, true])
+  })
+  it('needs no more than one thumb and finger, even with the other thumb resting on the screen', () => {
+    // On a phone 71 mm wide, from 45 mm apart to 20 mm, and the other way.
+    for (const [action, from, to] of [['squeeze', 45, 20], ['open', 20, 45]] as const) {
+      const g = gestureFor(action, true)
+      g.touch!({ t: 0, id: 9, kind: 'down', x: 0.02, y: 1.2 })
+      for (let n = 0; n < 2; n++) {
+        for (let i = 0; i <= 10; i++)
+          for (const id of [1, 2])
+            g.touch!({ t: i, id, kind: i ? 'move' : 'down', x: 0.5 + ((id === 1 ? -1 : 1) * (from + ((to - from) * i) / 10)) / 71 / 2, y: 0.8 })
+        for (const id of [1, 2]) g.touch!({ t: 11, id, kind: 'up', x: 0, y: 0 })
+      }
+      expect(isDone(g)).toBe(true)
+    }
   })
   it('peels with circles in either direction, and not with a straight line', () => {
     for (const way of [1, -1]) {

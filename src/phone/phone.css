@@ -13,6 +13,8 @@ body {
 .big { font-size: clamp(2.6rem, 17vmin, 7rem); line-height: .98; font-weight: 900; font-stretch: 110%; letter-spacing: -.03em; text-wrap: balance; }
 .small { font-weight: 600; line-height: 1.4; max-width: 22em; text-wrap: balance; }
 button { touch-action: manipulation; }
+/* Lets two fingers zoom back out, if the page ever zooms in. */
+.zoomed body, .zoomed body * { touch-action: auto !important; }
 button.main { width: 100%; max-width: 20rem; min-height: 4rem; padding: .5rem 1rem; background: var(--paper); color: var(--ink); font-size: 1.5rem; font-weight: 800; }
 button.main:active { background: #fff; }
 button.main:disabled { opacity: .75; }

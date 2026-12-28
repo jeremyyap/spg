@@ -57,16 +57,40 @@ export const picture = (id: IngredientId) => svg(ART[id])
 const SKIN = '#ffe2c4'
 /** A pointing hand whose fingertip is at 50, 6. */
 const FINGER = `<path d="M43 14c0-11 14-11 14 0v32c3-5 12-4 12 3 4-4 11-2 11 4 5-2 9 1 9 6v17c0 15-10 24-24 24h-8c-9 0-14-4-19-12L22 64c-4-8 5-13 10-7l11 11z" fill="${SKIN}"/><path d="M57 46v12M69 50v10M80 54v8" fill="none"/>`
-const PHONE = `<rect x="27" y="4" width="46" height="84" rx="8" fill="${INK}"/><rect x="32" y="13" width="36" height="64" fill="#fff8e9" stroke="none"/>
-  <path d="M27 48c-12-1-14 10-10 20l8 26c1 4 4 6 8 6h26c5 0 9-4 9-9" fill="${SKIN}"/>${[46, 57, 68, 79].map((y) => `<rect x="63" y="${y}" width="17" height="10" rx="5" fill="${SKIN}"/>`).join('')}`
+/** In a right hand, seen from the front: the palm is on the right and the fingers come round the left. */
+const PHONE = `<g transform="translate(100 0) scale(-1 1)"><rect x="27" y="4" width="46" height="84" rx="8" fill="${INK}"/><rect x="32" y="13" width="36" height="64" fill="#fff8e9" stroke="none"/>
+  <path d="M27 48c-12-1-14 10-10 20l8 26c1 4 4 6 8 6h26c5 0 9-4 9-9" fill="${SKIN}"/>${[46, 57, 68, 79].map((y) => `<rect x="63" y="${y}" width="17" height="10" rx="5" fill="${SKIN}"/>`).join('')}</g>`
+
+// One hand, with a thumb and finger that turn at the knuckle. The outlines go
+// under all of the skin, so that the parts join up.
+const FINGER_BONE = 'M128 114L118 46'
+const THUMB_BONE = 'M112 140L50 130'
+const PALM = 'M128 118C150 112 168 132 176 172L138 178C118 170 104 152 112 134Z'
+const limb = (name: string, d: string, width: number, color: string) => `<path class="${name}" d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`
+const PINCH = [[INK, 6], [SKIN, 0]].map(([color, edge]) =>
+  limb('point', FINGER_BONE, 18 + +edge, `${color}`) + limb('thumb', THUMB_BONE, 20 + +edge, `${color}`) +
+  `<path d="${PALM}" fill="${color}" stroke="${color}" stroke-width="${10 + +edge}"/>`).join('') +
+  '<path d="M136 136c8-2 15 2 19 9M133 150c8-3 16 1 21 8" fill="none"/>'
+
+/** Two arrows beside the fingers, towards each other or away from each other. */
+const arrows = (apart: boolean) => {
+  const one = apart ? 'M12 0H46M34-13L47 0L34 13' : 'M50 0H16M28-13L15 0L28 13'
+  const both = (color: string, width: number) =>
+    [0, 180].map((turn) => `<path d="${one}" transform="rotate(${turn})" fill="none" stroke="${color}" stroke-width="${width}"/>`).join('')
+  return `<g class="arrows" transform="translate(46 53) rotate(-50)">${both('#fff', 19)}${both('#d7232b', 10)}</g>`
+}
 
 /** The hand that shows an action. The page's CSS moves it, by action. */
 export function handFor(action: Action, canMove: boolean): HTMLElement {
   const hand = document.createElement('div')
+  if (action === 'squeeze' || action === 'open') {
+    hand.className = `hand pinch ${action}`
+    hand.append(svg(arrows(action === 'open') + `<g class="pinching"><g transform="translate(5 -5) scale(.88)">${PINCH}</g></g>`, '0 0 160 160'))
+    return hand
+  }
   const holdsPhone = canMove && ['grate', 'pound', 'pour'].includes(action)
   hand.className = `hand ${holdsPhone ? 'phone' : 'finger'} ${action}`
   hand.append(svg(holdsPhone ? PHONE : FINGER, '0 0 100 104'))
-  if (action === 'squeeze' || action === 'open') hand.append(svg(FINGER, '0 0 100 104'))
   return hand
 }
 

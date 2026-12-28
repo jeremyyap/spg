@@ -70,7 +70,4 @@ export function watchFingers(on: (e: { t: number; kind: 'down' | 'move' | 'up'; 
   window.addEventListener('pointermove', send('move'))
   window.addEventListener('pointerup', send('up'))
   window.addEventListener('pointercancel', send('up'))
-  // Stops iPhones from zooming the page when two fingers pinch.
-  document.addEventListener('gesturestart', (e) => e.preventDefault())
-  document.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false })
 }

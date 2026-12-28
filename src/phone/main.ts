@@ -12,6 +12,7 @@ import { LoHeiPhone } from '../games/lo-hei/phone'
 import { prepList } from '../games/lo-hei/rules'
 import { Sensors, watchFingers } from './sensors'
 import { PhoneTutorial } from './tutorial'
+import { preventZoom } from './zoom'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
 const code = (new URLSearchParams(location.search).get('r') ?? '').toUpperCase()
@@ -40,6 +41,7 @@ sensors.onMotion = (m) => {
   loHei.motion(m)
   bakKwa.motion(m)
 }
+preventZoom()
 watchFingers((t) => {
   loHei.touch(t)
   bakKwa.touch(t)
