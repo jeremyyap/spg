@@ -26,7 +26,7 @@ The most points wins, and a tie goes to the faster plater.
 | Pomelo, grapefruit | Peel: draw a circle | |
 | Coriander | Chop: swipe down or up, three times | |
 
-Five-spice, pepper, pickled ginger and sesame come ready to use, so they only appear when plating. It seats up to 8. Someone playing alone gets a bot.
+Five-spice, pepper, pickled ginger and sesame come ready to use, so they only appear when plating. It seats up to 8. Someone playing alone gets a bot. To see a full table on your own, open the TV page with `/?seats=8` and bots take the empty places.
 
 ## Bak Kwa Grill
 

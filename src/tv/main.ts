@@ -18,9 +18,12 @@ import { Sound } from './sound'
 import { createRenderer } from './stage'
 import { Tutorial } from './tutorial'
 
-/** Someone playing alone still gets an opponent. */
-const MIN_SEATS = 2
 const MAX_SEATS = SEAT_COLORS.length
+/**
+ * Bots fill the table up to here, so someone playing alone still gets an opponent.
+ * For trying out a full table alone, open the TV page with `/?seats=8`.
+ */
+const MIN_SEATS = Math.max(2, Math.min(MAX_SEATS, Math.floor(Number(new URLSearchParams(location.search).get('seats'))) || 0))
 
 interface Guest extends Seat {
   slot: number
@@ -252,7 +255,7 @@ function renderSeats() {
   const hint = document.querySelector('#seats-hint')
   if (hint)
     hint.textContent = !guests.length ? 'Nobody is seated yet. Bots will play if you start now.'
-      : bots ? 'You’ll play against a bot unless someone joins.'
+      : bots ? `You’ll play against ${bots > 1 ? `${bots} bots` : 'a bot'} unless someone joins.`
       : `${guests.length} seated. The table takes ${MAX_SEATS}.`
 }
 
