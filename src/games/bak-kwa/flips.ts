@@ -23,7 +23,7 @@ const LIFT_TILT = 25 // degrees; tilting more than this is a flip
 const CALM = 35 // degrees per second
 const CALM_MS = 220
 const CLEAR_TIP = 0.22 // from 0 for level to 1 for upright
-const CLEAR_TIP_LATER = 0.42 // Once it knows, only an obvious tip may change its mind
+const TRUST_MS = 120_000 // How long following the phone's turns stays exact enough
 const FLAT = 0.6 // how much of "up" goes through the screen, from 0 to 1
 
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -52,11 +52,10 @@ export class FlipReader {
   private long: Vec = [0, 1, 0]
   /** True until the first move, while the player can still read the screen. */
   private fresh = true
-  /** Whether the text on the page is upside down for this player. Known once they have made a move. */
-  private textOver?: boolean
   private lifts = true
-  /** It has read moves before, so it already knows left from right. */
+  /** It has just read moves, so it knows left from right, and only has to follow the phone. */
   private proven = false
+  private movedAt = 0
   private placed = false
   /** 1 or -1: some phones report gravity upside down. */
   private sign = 0
@@ -97,7 +96,6 @@ export class FlipReader {
   /** The player's moves keep coming out exactly the wrong way round. */
   swapSides() {
     this.right = times(this.right, -1)
-    if (this.textOver !== undefined) this.textOver = !this.textOver
   }
 
   /** Without `lifts`, raising the phone does nothing, so hands may still be getting into place. */
@@ -113,7 +111,7 @@ export class FlipReader {
 
   motion({ t, move, gravity, turn }: Motion) {
     // After a gap, such as a locked phone, it may be held in any way.
-    if (t - this.last > 1000) this.proven = false
+    if (t - this.last > 1000 || t - this.movedAt > TRUST_MS) this.proven = false
     const dt = Math.max(0, Math.min(0.25, (t - this.last) / 1000))
     this.last = t
     const pull = size(gravity)
@@ -128,7 +126,7 @@ export class FlipReader {
     const trust = rate > 90 ? 0.01 : 0.1
     this.up = unit(plus(times(this.up, 1 - trust), times(felt, trust)))
     this.square()
-    if (this.fresh && !this.tipping && rate < CALM) this.learn(felt)
+    if (this.fresh && !this.proven && !this.tipping && rate < CALM) this.learn(felt)
 
     this.findRest(t, rate)
     if (!this.rest) return
@@ -165,6 +163,7 @@ export class FlipReader {
     this.disarm()
     this.fresh = false
     this.proven = true
+    this.movedAt = this.last
     if (move !== 'lift') this.rest = undefined
     this.calmSince = this.flatSince = this.last
     this.on.move(move, from, clear)
@@ -194,29 +193,23 @@ export class FlipReader {
    * People tip a screen towards themselves to read it, so its far side is the
    * higher one. That shows which way round the phone is, even upright. The page
    * can't: with rotation locked, or held flat, it doesn't turn with the phone.
-   * When there is no clear tip, following every turn has to do.
+   * When there is no clear tip, following every turn has to do. Once it
+   * knows, it only follows, because a tap on a button can tip the phone any way.
    */
   private learn(up: Vec) {
-    if (up[2] < FLAT || Math.hypot(up[0], up[1]) < (this.proven ? CLEAR_TIP_LATER : CLEAR_TIP)) return
+    if (up[2] < FLAT || Math.hypot(up[0], up[1]) < CLEAR_TIP) return
     this.right = cross(unit([up[0], up[1], 0]), up)
     this.square()
   }
 
   /**
-   * The first move is starting, so the hands are on the two ends by now. Tips and
-   * turns while they got there can mislead, so go by the words on the screen, which
-   * the player has just read, unless this player holds them upside down.
+   * The first move is starting, so the hands are on the two ends by now. If tips on
+   * the way there left it unsure, go by the words that say how to hold the phone.
    */
   private settleSides() {
-    const { text } = this.screenRight()
     const along = dot(this.right, this.long)
-    const sure = Math.abs(along) > 0.8
-    let right = times(this.long, along < 0 ? -1 : 1)
-    if (this.up[2] > 0) {
-      if (this.textOver === false || !sure) right = times(text, this.textOver ? -1 : 1)
-      this.textOver = dot(right, text) < 0
-    }
-    this.right = right
+    const sure = Math.abs(along) > (this.proven ? 0.35 : 0.8)
+    this.right = sure || this.up[2] < 0 ? times(this.long, along < 0 ? -1 : 1) : this.screenRight().text
     this.square()
   }
 
@@ -232,9 +225,9 @@ export class FlipReader {
     const settled = t - this.calmSince > CALM_MS || (!this.rest && t - this.flatSince > 700)
     if (!settled) return
     this.rest = this.up
-    // The long side goes from hand to hand, which removes any drift. Before the
-    // first move the phone may still be upright, so then only if it is close.
-    if (!this.fresh || Math.abs(dot(this.right, this.long)) > 0.8) {
+    // The long side goes from hand to hand, which removes any drift. Between moves the
+    // phone may also be upright, to tap a button, so only when it is close.
+    if (Math.abs(dot(this.right, this.long)) > 0.8) {
       this.right = times(this.long, dot(this.right, this.long) < 0 ? -1 : 1)
       this.square()
     }

@@ -218,6 +218,34 @@ describe('which way round', () => {
     }
   })
 
+  it('keeps its bearings from one game to the next, whatever the hands do in between', () => {
+    for (let n = 0; n < 60; n++) {
+      const h = new Hands({ topLeft: n % 2 > 0, iphone: n % 4 > 1, tilt: 15, over: n % 8 > 3 })
+      const some = Array.from({ length: 7 }, () => FLIPS[Math.floor(Math.random() * 4)])
+      for (const round of [FLIPS, some, FLIPS, some]) {
+        const before = h.got.length
+        for (const f of round) {
+          h.next()
+          h.turn(f)
+        }
+        expect(h.got.slice(before).map((g) => g.move)).toEqual(round)
+        // Turn it upright, tip it to read, tap a button, and take it by both ends again.
+        const side = Math.random() < 0.5 ? 1 : -1
+        const way = Math.random() * 2 * Math.PI
+        const axis: Vec = [Math.cos(way), Math.sin(way), 0]
+        h.hold(500)
+        h.twist([0, 0, 1], 90 * side, 500)
+        h.twist(axis, 40, 300)
+        h.hold(Math.random() * 2000)
+        h.reader.calibrate()
+        h.hold(Math.random() * 1000)
+        h.twist(axis, -40, 300)
+        h.twist([0, 0, 1], (Math.random() < 0.5 ? 90 : -90) * side, 500)
+        h.reader.calibrate()
+      }
+    }
+  })
+
   it('does not take raising the phone into place for a lift', () => {
     const h = new Hands({ topLeft: true, iphone: true })
     h.hold(1000)

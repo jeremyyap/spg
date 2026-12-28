@@ -18,15 +18,13 @@ export interface PhoneScreen {
  * side, seen from the phone: x is right and y is up when it is held upright.
  */
 function screenRight(): { right: Vec; long: Vec; text: Vec } {
-  const old = (window as { orientation?: number }).orientation
-  const angle = ((screen.orientation?.angle ?? old ?? 0) + 360) % 360
-  const at = Math.round(angle / 90) % 4
-  const right = ([[1, 0, 0], [0, -1, 0], [-1, 0, 0], [0, 1, 0]] as Vec[])[at]
-  const across: Vec = right[0] ? [1, 0, 0] : [0, 1, 0]
-  const other: Vec = right[0] ? [0, 1, 0] : [1, 0, 0]
-  const wide = innerWidth > innerHeight
+  // Some iPhones have `screen.orientation.angle` the other way round. The older one is the same everywhere.
+  const angle = ((window as { orientation?: number }).orientation ?? screen.orientation?.angle ?? 0) + 360
+  const right = ([[1, 0, 0], [0, -1, 0], [-1, 0, 0], [0, 1, 0]] as Vec[])[Math.round(angle / 90) % 4]
+  // The page and its angle don't change at the same moment, so only believe a wide page that is on its side.
+  const wide = innerWidth > innerHeight && right[1] !== 0
   // An upright page turns its text a quarter to the right. See `.turned`.
-  return { right, long: wide ? across : other, text: wide ? right : [right[1], -right[0], 0] }
+  return { right, long: [0, 1, 0], text: wide ? right : [0, -1, 0] }
 }
 
 /** Bak Kwa Grill on the phone. It only says which moves were made, and when. */
