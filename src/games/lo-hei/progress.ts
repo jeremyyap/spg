@@ -76,13 +76,13 @@ function peel(food: keyof typeof FRUITS): Progress {
 
 const KNIFE = `<g class="knife" stroke-width="2.5"><path d="M-4-36H4V-7L-1 0H-4z" fill="#dfe6e8"/><rect x="-5" y="-54" width="10" height="19" rx="3" fill="#7a4a24"/></g>`
 
-/** Four chops along the coriander turn it into a heap of small bits. */
+/** Three chops along the coriander turn it into a heap of small bits. */
 function chop(): Progress {
   const id = `chop${ids++}`
-  const CUTS = 4
+  const CUTS = 3
   const STEP = 100 / CUTS
   // The leaves lie on the left, so those bits are darker and there are more of them.
-  const bits = Array.from({ length: CUTS }, (_, cut) => Array.from({ length: cut < 2 ? 15 : 8 }, (_, i) => {
+  const bits = Array.from({ length: CUTS }, (_, cut) => Array.from({ length: cut < 2 ? 18 : 10 }, (_, i) => {
     const n = cut * 20 + i
     const x = 50 + (cut * STEP + scatter(n) * STEP - 50) * 0.92
     const tall = cut < 2 ? 60 : 26

@@ -41,11 +41,10 @@ const POUR_ANGLE = 55 // degrees from where the phone was
 const POUR_MS = 500
 const HOLD_MS = 900
 const RUB = 0.16
-const SLICES = 3
+const CUTS = 3 // For fish and coriander alike
 const SWIPE = 0.22
 const PINCHES = 3
 const PEEL_TURNS = 1.5
-const CHOPS = 4
 
 /** Counts changes of direction, whichever way the phone is held. */
 class Strokes implements Gesture {
@@ -147,7 +146,7 @@ class Hold implements Gesture {
 class Swipes implements Gesture {
   progress = 0
   private readonly from = new Map<number, { at: number; way: number }>()
-  constructor(private readonly axis: 'x' | 'y', private readonly cuts: number) {}
+  constructor(private readonly axis: 'x' | 'y') {}
 
   touch(e: Touch) {
     const p = e[this.axis]
@@ -159,7 +158,7 @@ class Swipes implements Gesture {
     else if (Math.abs(d) >= SWIPE) {
       f.way = Math.sign(d)
       f.at = p
-      this.progress = Math.min(1, this.progress + 1 / this.cuts)
+      this.progress = Math.min(1, this.progress + 1 / CUTS)
     }
     if (e.kind === 'up') this.from.delete(e.id)
   }
@@ -244,11 +243,11 @@ export function gestureFor(action: Action, canMove: boolean): Gesture {
     case 'grate': return canMove ? new Strokes(false) : new Rub('x')
     case 'pound': return canMove ? new Strokes(true) : new Rub('y')
     case 'pour': return canMove ? new Pour() : new Hold()
-    case 'slice': return new Swipes('x', SLICES)
+    case 'slice': return new Swipes('x')
     case 'squeeze': return new Pinch(false)
     case 'open': return new Pinch(true)
     case 'peel': return new Circle()
-    case 'chop': return new Swipes('y', CHOPS)
+    case 'chop': return new Swipes('y')
   }
 }
 

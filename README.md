@@ -24,7 +24,7 @@ The most points wins, and a tie goes to the faster plater.
 | Lime | Squeeze: pinch three times with one hand | |
 | Golden crackers | Open: spread a thumb and finger three times | |
 | Pomelo, grapefruit | Peel: draw a circle | |
-| Coriander | Chop: swipe down or up, four times | |
+| Coriander | Chop: swipe down or up, three times | |
 
 Five-spice, pepper, pickled ginger and sesame come ready to use, so they only appear when plating. It seats up to 8. Someone playing alone gets a bot.
 
