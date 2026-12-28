@@ -26,12 +26,12 @@ const rat = (): Layer[] => {
   const cheese = blob([[-26, 82], [-22, 60], [0, 54], [26, 62], [28, 80], [0, 86]])
   return [
     bed('cucumber', outward(), [head, ...ears, cheese]),
-    { of: 'pepper', in: ears, gap: 5.4, size: 2, up: 0.06, colors: [1, 2, 2] },
+    { of: 'radish', in: ears.map((e, i) => ({ ...e, flow: around(i ? -40 : 40, -38) })), gap: 4.6, size: 0.6, up: 0.06 },
     { of: 'grapefruit', in: both((s) => oval(s * 41, -38, 15)), gap: 6, size: 0.9, up: 0.16 },
-    { of: 'pepper', in: [head], gap: 5.2, size: 2, up: 0.16, colors: [2, 2, 1] },
-    { of: 'radish', in: [oval(0, 30, 16, 14, 0, () => Math.PI / 2)], gap: 5, size: 0.5, up: 0.28 },
-    { of: 'ginger', at: [[0, 40, 0], [0, 43, 0], [0, 37, 0]], size: 0.32, up: 0.42 },
-    whiskers('radish', 30, 32),
+    { of: 'radish', in: [{ ...head, flow: outward(0, 34) }], gap: 4.8, size: 0.75, up: 0.14 },
+    { of: 'pomelo', in: [oval(0, 33, 15, 11)], gap: 6, size: 0.8, up: 0.26 },
+    { of: 'ginger', at: [[0, 40, 0], [0, 43, 0], [0, 37, 0]], size: 0.36, up: 0.42 },
+    whiskers('carrot', 30, 32),
     { of: 'crackers', in: [cheese], gap: 6, size: 1.05, up: 0.06, colors: [1] },
     { of: 'plum', at: [[-10, 72], [10, 66], [16, 78]], size: 0.4, up: 0.26 },
     ...eyes(pair(15, 2), 2.8),
@@ -45,14 +45,14 @@ const ox = (): Layer[] => {
   const ears = both((s) => oval(s * 48, -16, 20, 10, s * 0.35))
   return [
     bed('greenRadish', outward(), [face, muzzle, ...horns, ...ears]),
-    { of: 'spice', in: ears, gap: 5.4, size: 1.9, up: 0.08 },
+    { of: 'crackers', in: ears, gap: 6, up: 0.08 },
     { of: 'grapefruit', in: both((s) => oval(s * 48, -15, 12, 5, s * 0.35)), gap: 6, size: 0.7, up: 0.2 },
     { of: 'radish', in: horns, gap: 4.4, size: 0.75, up: 0.16, stray: 0.12 },
-    { of: 'spice', in: [face], gap: 5.2, size: 1.9, up: 0.14 },
+    { of: 'crackers', in: [face], gap: 6, up: 0.14 },
     { of: 'radish', in: [blob([[-9, -42], [9, -42], [5, -14], [0, 6], [-5, -14]], () => Math.PI / 2)], gap: 4, size: 0.6, up: 0.28 },
     { of: 'pomelo', in: [muzzle], gap: 6, up: 0.22 },
     ink([[-12, 32], [12, 32]], 0.42, 2),
-    { of: 'oil', at: line([[-12, 38], [-13, 52], [0, 60], [13, 52], [12, 38]], 4.6), size: 0.3, up: 0.42 },
+    { of: 'plum', at: line([[-12, 38], [-13, 52], [0, 60], [13, 52], [12, 38]], 4.6), size: 0.3, up: 0.42 },
     ...eyes(pair(17, -8), 3),
   ]
 }
@@ -113,7 +113,7 @@ const dragon = (): Layer[] => {
     { of: 'ginger', at: line(back, 8).map(([x, y, a = 0]): Spot => [x, y, a + 1]), size: 0.6, up: 0.14 },
     { of: 'crackers', in: [body], gap: 6.6, size: 1.05, up: 0.1, stray: 0.15 },
     { of: 'ginger', in: [mane], gap: 5, size: 0.9, up: 0.16, stray: 0.15 },
-    { of: 'peanuts', in: horns, gap: 4, size: 1.1, up: 0.28 },
+    { of: 'radish', in: horns, gap: 3, size: 0.45, up: 0.28, stray: 0.1 },
     { of: 'crackers', in: [head], gap: 6, size: 0.95, up: 0.26 },
     { of: 'radish', at: [[-2, -28, 1.4], [6, -29, 1.4], [14, -31, 1.4]], size: 0.3, up: 0.44 },
     { of: 'carrot', at: [...line([[18, -52], [32, -62], [48, -62]], 9), ...line([[8, -14], [16, -2], [30, 0]], 9)], size: 0.6, up: 0.4 },
@@ -133,12 +133,13 @@ const snake = (): Layer[] => {
   const head = blob([[-14, 6], [-24, -14], [-20, -36], [0, -48], [20, -36], [24, -14], [14, 6]])
   return [
     { of: 'carrot', in: [oval(0, 0, 82, 82, 0, outward())], not: [oval(0, 2, 70)], gap: 5.4, size: 0.9, stray: 0.1 },
-    { of: 'coriander', in: [coil], gap: 5.4, size: 1.1, up: 0.1 },
+    { of: 'radish', in: [oval(0, 2, 70, 70, 0, around(0, 2))], not: [coil, head], gap: 5.6, size: 0.8 },
+    { of: 'cucumber', in: [coil], gap: 4.6, size: 0.65, up: 0.1, stray: 0.14 },
     { of: 'oil', at: line(coil.outline.slice(24, coil.outline.length / 2).map(([x, y], i): Point => {
       const [u, v] = coil.outline[coil.outline.length - 25 - i]
       return [(x + u) / 2, (y + v) / 2]
     }), 17), size: 0.5, up: 0.2 },
-    { of: 'coriander', in: [head], gap: 5, size: 1.1, up: 0.34, colors: [1] },
+    { of: 'greenRadish', in: [{ ...head, flow: outward(0, -34) }], gap: 4, size: 0.6, up: 0.36, stray: 0.15 },
     { of: 'lime', in: [oval(0, -34, 11, 7)], gap: 6, size: 0.8, up: 0.42 },
     { of: 'ginger', at: [[0, -56, 1.57], [-4, -68, 1.1], [4, -68, 2.04]], size: 0.6, up: 0.36 },
     ink([[-4, -40], [4, -40]], 0.54, 0.9),
@@ -149,16 +150,18 @@ const snake = (): Layer[] => {
 const horse = (): Layer[] => {
   const head = blob([[14, -72], [6, -52], [-12, -42], [-34, -10], [-56, 18], [-56, 34], [-42, 42], [-26, 34], [-6, 22], [2, 44], [-10, 90], [62, 78], [60, 30], [44, -16], [28, -50]])
   const mane = ribbon([[4, -58, 7], [26, -58, 10], [46, -34, 13], [60, 0, 14], [68, 40, 13], [66, 74, 10]])
+  // Down the nose, then down the neck.
+  const coat = (x: number, y: number) => (x < 0 && y < 44 ? 2.3 : 1.75)
   const strands: Shape = { ...mane, flow: (x, y) => mane.flow!(x, y) - 0.7 }
   return [
     bed('cucumber', outward(), [head, mane]),
-    { of: 'peanuts', in: [head], gap: 5.4, size: 1.45, up: 0.12 },
+    { of: 'carrot', in: [{ ...head, flow: coat }], gap: 4.8, size: 0.8, up: 0.12, stray: 0.18 },
     { of: 'radish', in: [strands], gap: 4.6, size: 0.95, up: 0.26, stray: 0.2 },
     { of: 'radish', in: [ribbon([[-8, -36, 3], [-28, -10, 5], [-44, 10, 4]])], gap: 4, size: 0.5, up: 0.28, stray: 0.1 },
-    { of: 'peanuts', in: [blob([[14, -82], [22, -62], [14, -50], [6, -60]])], gap: 4, size: 1.2, up: 0.38 },
+    { of: 'carrot', in: [blob([[14, -84], [22, -62], [14, -50], [6, -60]], () => 1.5)], gap: 3, size: 0.6, up: 0.38, stray: 0.1 },
     ink([[-50, 22]], 0.34, 1.7),
     ink(line([[-50, 36], [-40, 32], [-32, 32]], 3), 0.34),
-    { of: 'carrot', at: [...line([[-34, 34], [-26, 14], [-20, -14]], 9), ...line([[-26, 14], [0, 14], [26, -8]], 9)], size: 0.42, up: 0.34 },
+    { of: 'ginger', at: [...line([[-34, 34], [-26, 14], [-20, -14]], 9), ...line([[-26, 14], [0, 14], [26, -8]], 9)], size: 0.6, up: 0.34 },
     ...eyes([[-8, -18]], 3.2, 0.34),
   ]
 }
@@ -177,7 +180,7 @@ const goat = (): Layer[] => {
     { of: 'radish', in: wool, not: [face], gap: 6.4, size: 0.75, up: 0.08, stray: 0.4 },
     { of: 'radish', in: [blob([[-9, 34], [9, 34], [6, 56], [0, 66], [-6, 56]], () => Math.PI / 2)], gap: 3.6, size: 0.7, up: 0.38, stray: 0.15 },
     { of: 'pomelo', in: [face], gap: 5.6, size: 0.95, up: 0.2 },
-    { of: 'peanuts', in: horns, gap: 4.8, size: 1.3, up: 0.26 },
+    { of: 'carrot', in: horns, gap: 4, size: 0.6, up: 0.26, stray: 0.14 },
     { of: 'pomelo', in: both((s) => ear(s, 1)), gap: 5.4, size: 0.9, up: 0.2 },
     { of: 'fish', in: both((s) => ear(s, 0.62)), gap: 6, size: 0.5, up: 0.32, scales: true },
     { of: 'grapefruit', in: both((s) => oval(s * 17, 11, 6)), gap: 5, size: 0.7, up: 0.36 },
@@ -193,10 +196,10 @@ const monkey = (): Layer[] => {
   const banana = ribbon([[-34, 62, 3], [-18, 76, 8], [8, 80, 9], [32, 70, 7], [42, 58, 3]])
   return [
     bed('greenRadish', outward(), [head, ...ears, banana]),
-    { of: 'peanuts', in: ears, gap: 5.4, size: 1.45, up: 0.06 },
+    { of: 'carrot', in: ears.map((e, i) => ({ ...e, flow: outward(i ? -56 : 56, 0) })), gap: 4.6, size: 0.6, up: 0.06 },
     { of: 'grapefruit', in: both((s) => oval(s * 57, 0, 10, 12)), gap: 6, size: 0.8, up: 0.18 },
-    { of: 'peanuts', in: [head], not: [mask], gap: 5.2, size: 1.45, up: 0.14 },
-    { of: 'peanuts', at: [[-5, -56, 2], [2, -60, 1.6], [7, -55, 1.2]], size: 1.5, up: 0.16 },
+    { of: 'carrot', in: [{ ...head, flow: outward(0, 6) }], not: [mask], gap: 4.4, size: 0.7, up: 0.12 },
+    { of: 'carrot', at: [[-6, -56, 1], [0, -58, 1.57], [6, -56, 2.1]], size: 0.8, up: 0.2 },
     { of: 'pomelo', in: [mask], gap: 5.8, up: 0.18 },
     ink([[-4, 12], [4, 12]], 0.38, 1.1),
     { of: 'plum', at: line([[-18, 24], [-9, 32], [0, 34], [9, 32], [18, 24]], 4), size: 0.26, up: 0.38 },
@@ -220,7 +223,7 @@ const rooster = (): Layer[] => {
     bed('cucumber', outward(), [body, ...plumes.map((p) => p[1])]),
     ...plumes.map(([of, shape]): Layer => ({ of, in: [shape], gap: of === 'oil' ? 6 : 4.4, size: of === 'oil' ? 0.55 : 0.9, up: 0.12, stray: 0.1 })),
     { of: 'radish', in: [body], gap: 5, size: 0.75, up: 0.18, stray: 0.15 },
-    { of: 'peanuts', in: [blob([[-10, 2], [14, 2], [36, 12], [22, 28], [2, 28], [-12, 16]])], gap: 5.4, size: 1.4, up: 0.32 },
+    { of: 'fish', in: [blob([[-10, 2], [14, 2], [36, 12], [22, 28], [2, 28], [-12, 16]], () => Math.PI)], gap: 7.5, size: 0.6, up: 0.3, scales: true },
     { of: 'grapefruit', in: [oval(-42, -64, 6, 7), oval(-31, -70, 7, 8), oval(-20, -65, 6, 7), oval(-45, -30, 5, 9)], gap: 5, size: 0.8, up: 0.26 },
     { of: 'crackers', at: [[-51, -47, 0.3], [-57, -45, 0.2]], size: 0.9, up: 0.28 },
     { of: 'carrot', at: legs.flat(), size: 0.8, up: 0.16 },
@@ -236,8 +239,8 @@ const dog = (): Layer[] => {
   return [
     bed('cucumber', outward(), [head, ...ears]),
     { of: 'radish', in: [head], not: [patch], gap: 4.8, size: 0.75, up: 0.12 },
-    { of: 'peanuts', in: ears, gap: 5.2, size: 1.45, up: 0.24 },
-    { of: 'peanuts', in: [patch], gap: 5, size: 1.4, up: 0.16 },
+    { of: 'carrot', in: ears.map((e, i) => ({ ...e, flow: () => (i ? 1.75 : 1.4) })), gap: 4.2, size: 0.7, up: 0.24, stray: 0.16 },
+    { of: 'carrot', in: [{ ...patch, flow: outward(0, 6) }], gap: 4, size: 0.5, up: 0.16 },
     { of: 'grapefruit', in: [blob([[-9, 34], [9, 34], [9, 50], [0, 58], [-9, 50]])], gap: 5, size: 0.8, up: 0.26 },
     ink([[0, 12]], 0.36, 3.4),
     ink(line([[-18, 26], [-10, 32], [0, 24], [10, 32], [18, 26]], 3), 0.38, 1.2),
@@ -286,7 +289,7 @@ const peacock = (): Layer[] => {
     { of: 'crackers', in: rings, gap: 6.4, size: 0.9, up: 0.12 },
     { of: 'pepper', at: dots, size: 2, up: 0.27, colors: [0] },
     { of: 'fish', in: [blob([[-74, 62], [-40, 60], [0, 66], [40, 60], [74, 62], [50, 82], [0, 92], [-50, 82]])], gap: 9, size: 0.75, up: 0.08, scales: true },
-    { of: 'coriander', in: [body, oval(0, 0, 10)], gap: 4.4, up: 0.28 },
+    { of: 'cucumber', in: [body, oval(0, 0, 10, 10, 0, () => Math.PI / 2)], gap: 3.8, size: 0.55, up: 0.28, stray: 0.14, colors: [0] },
     { of: 'coriander', at: line([[-7, -16], [0, -20], [7, -16]], 6), size: 0.7, up: 0.3 },
     { of: 'oil', at: [[0, 8]], size: 0.35, up: 0.44 },
     { of: 'radish', at: pair(5, 0), size: 0.16, up: 0.38 },
@@ -309,7 +312,7 @@ const merlion = (): Layer[] => {
     { of: 'fish', at: [[16, -58, -1], [19, -54, -1]], size: 0.45, up: 0.52 },
     ink([[-35, -43]], 0.5, 1.9),
     ink(line([[-18, -53], [-10, -55], [-1, -52]], 3), 0.52),
-    { of: 'coriander', in: [oval(66, 26, 13), oval(50, 40, 9), oval(78, 8, 7)], gap: 5, up: 0.2 },
+    { of: 'coriander', in: [oval(68, 26, 11)], gap: 5, up: 0.2 },
     ...eyes([[-9, -44]], 2.6, 0.5),
   ]
 }
@@ -321,15 +324,15 @@ const otter = (): Layer[] => {
   const muzzle = blob([[-14, -30], [0, -34], [14, -30], [15, -20], [0, -13], [-15, -20]])
   return [
     bed('greenRadish', waves, [body, head, tail]),
-    { of: 'peanuts', in: [body, tail], gap: 5.2, size: 1.4, up: 0.12 },
-    { of: 'peanuts', in: [head, ...both((s) => oval(s * 27, -58, 8))], gap: 5, size: 1.4, up: 0.2 },
+    { of: 'carrot', in: [{ ...body, flow: (x) => Math.PI / 2 - x * 0.012 }, tail], gap: 5, size: 0.75, up: 0.12, stray: 0.16 },
+    { of: 'carrot', in: [{ ...head, flow: outward(0, -26) }, ...both((s) => oval(s * 27, -58, 8))], gap: 4.6, size: 0.55, up: 0.2 },
     { of: 'sesame', in: [blob([[-15, 0], [15, 0], [19, 26], [12, 50], [-12, 50], [-19, 26]])], gap: 4, size: 1.7, up: 0.28 },
     { of: 'sesame', in: [muzzle], gap: 3.6, size: 1.6, up: 0.36 },
     { of: 'fish', in: [{ ...ribbon([[-40, 14, 3], [-28, 14, 9], [-6, 14, 12], [14, 14, 8], [25, 14, 3], [40, 14, 13]]), flow: () => Math.PI }], gap: 6.5, size: 0.5, up: 0.38, scales: true },
-    { of: 'peanuts', in: both((s) => oval(s * 12, 23, 6)), gap: 4.4, size: 1.3, up: 0.5 },
+    { of: 'carrot', in: both((s) => oval(s * 12, 23, 7, 6, 0, () => Math.PI / 2)), gap: 3, size: 0.4, up: 0.48 },
     ink([[0, -30]], 0.5, 2.4),
     ink([[-29, 11]], 0.52, 1.1),
-    whiskers('carrot', 25, -22, 0.7, 0.48),
+    whiskers('radish', 25, -22, 0.7, 0.48),
     { of: 'coriander', in: [oval(-62, -38, 11), oval(62, -44, 10), oval(-66, 40, 12)], gap: 5, up: 0.12 },
     ...eyes(pair(13, -42), 2.6, 0.42),
   ]
