@@ -1,9 +1,9 @@
 import { ACTIONS, ALL_INGREDIENTS, ingredient, type Action, type IngredientId } from './ingredients'
 
 /** These add up to the minute that every minigame gets. */
-export const PREP_SECONDS = 29.5
-/** Then nothing new starts, but guests can still finish what they were in the middle of. */
-export const LAST_SECONDS = 0.5
+export const PREP_SECONDS = 30
+/** With less time left than this, a phone doesn't bring up another ingredient. */
+export const LAST_MS = 500
 /** How long someone preparing can go without progress before the phone shows them the move. */
 export const GUIDE_MS = 2000
 /** A moment to find the ingredients on the phone before the TV asks for one. */
