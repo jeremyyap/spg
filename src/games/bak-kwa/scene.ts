@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
-import { FLIP_MS, SERVE_MS, type Kind, type Move } from './rules'
+import { FLIP_MS, SERVE_MS, TIMING, type Kind, type Move } from './rules'
 
 /** Where the meat lies, on top of the bars. */
 const GRILL_Y = 0.62
@@ -19,18 +19,35 @@ const LOOK: Record<Kind, { size: number; thick: number; shine: number }> = {
   sugary: { size: 0.98, thick: 0.2, shine: 160 },
 }
 
-/** The colour of the meat at each stage: raw, early, perfect, late and burnt. */
-const COOKED = [0xf5aca4, 0xdf6a58, 0xc4170f, 0x5a1c12, 0x17110f].map((c) => new THREE.Color(c))
+const color = (hex: number) => new THREE.Color(hex)
+const RAW = color(0xf5aca4)
+const PINK = color(0xdf6a58)
+const DEEP = color(0xd23f30)
+const PERFECT = color(0xc4170f)
+const LATE = color(0x5a1c12)
+const BURNT = color(0x17110f)
+
+/**
+ * The colours a side takes before the glow, and from which stage. The number of
+ * changes differs, so that nobody can count on the glow coming after one.
+ */
+const BEFORE_GLOW: Record<Kind, { from: number; color: THREE.Color }[]> = {
+  thin: [],
+  plain: [{ from: 1, color: PINK }],
+  sugary: [{ from: 1, color: PINK }],
+  // The first change comes just when a plain slice has its only one.
+  thick: [{ from: TIMING.plain.early / TIMING.thick.early, color: PINK }, { from: 1, color: DEEP }],
+}
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const smooth = (t: number) => t * t * (3 - 2 * t)
 
-function cookedColor(stage: number, out = new THREE.Color()) {
-  if (stage < 2) return out.lerpColors(COOKED[Math.floor(stage)], COOKED[Math.floor(stage) + 1], stage % 1 * 0.75)
+function cookedColor(kind: Kind, stage: number, out = new THREE.Color()) {
+  if (stage < 2) return out.copy(BEFORE_GLOW[kind].findLast((c) => stage >= c.from)?.color ?? RAW)
   // Perfect stays the same all the way through, then it turns quickly.
-  if (stage < 3) return out.copy(COOKED[2])
-  return out.lerpColors(COOKED[3], COOKED[4], smooth(clamp(stage - 3)))
+  if (stage < 3) return out.copy(PERFECT)
+  return out.lerpColors(LATE, BURNT, smooth(clamp(stage - 3)))
 }
 
 /**
@@ -41,9 +58,9 @@ function cookedColor(stage: number, out = new THREE.Color()) {
 const DARK_FROM = 3.5
 const DARK_BY = 3.75
 const fading = (stage: number) => clamp((stage - 3) / (DARK_FROM - 3))
-function grillColor(stage: number, out: THREE.Color) {
-  if (stage < 3) return cookedColor(stage, out)
-  return cookedColor(stage, out).lerp(COOKED[2], 1 - smooth(clamp((stage - DARK_FROM) / (DARK_BY - DARK_FROM))))
+function grillColor(kind: Kind, stage: number, out: THREE.Color) {
+  if (stage < 3) return cookedColor(kind, stage, out)
+  return cookedColor(kind, stage, out).lerp(PERFECT, 1 - smooth(clamp((stage - DARK_FROM) / (DARK_BY - DARK_FROM))))
 }
 
 // ---- Shapes and pictures that every grill shares ----
@@ -196,13 +213,14 @@ class Meat {
   readonly group = new THREE.Group()
   /** The turning part, kept apart from where the slice is. */
   private readonly body = new THREE.Group()
-  private readonly edge = new THREE.MeshPhongMaterial({ color: COOKED[0], shininess: 60, specular: 0x553333 })
+  private readonly edge = new THREE.MeshPhongMaterial({ color: RAW, shininess: 60, specular: 0x553333 })
   private readonly faces: THREE.MeshPhongMaterial[] = []
   private readonly wall: THREE.Mesh
   private readonly crumbs: THREE.InstancedMesh
   private readonly lying = new THREE.Quaternion()
   thick = 0.2
   worst = 2
+  kind: Kind = 'plain'
 
   constructor() {
     const s = shared()
@@ -225,6 +243,7 @@ class Meat {
 
   reset(kind: Kind) {
     const look = LOOK[kind]
+    this.kind = kind
     this.thick = look.thick
     this.worst = 2
     this.body.scale.set(look.size, 1, look.size)
@@ -232,7 +251,7 @@ class Meat {
     this.edge.shininess = look.shine
     for (const c of this.body.children) if (c.userData.side) c.position.y = c.userData.side * (look.thick / 2 + 0.004)
     for (const f of this.faces) {
-      f.color.copy(COOKED[0])
+      f.color.copy(RAW)
       f.shininess = look.shine
     }
     this.lying.identity()
@@ -248,14 +267,14 @@ class Meat {
   /** The side underneath is done, so its middle takes the colour it reached. */
   bake(stage: number) {
     probe.copy(UP).applyQuaternion(this.lying)
-    cookedColor(stage, this.faces[probe.y > 0 ? 1 : 0].color)
+    cookedColor(this.kind, stage, this.faces[probe.y > 0 ? 1 : 0].color)
     if (Math.abs(stage - 2.4) > Math.abs(this.worst - 2.4)) this.worst = stage
   }
 
   heat(stage: number, glow: number) {
-    grillColor(stage, this.edge.color)
+    grillColor(this.kind, stage, this.edge.color)
     this.edge.emissive.setRGB(1, 0.5, 0.05).multiplyScalar(glow * 0.32)
-    this.edge.specular.setScalar(stage < 1.5 || stage >= DARK_FROM ? 0.12 : 0.5)
+    this.edge.specular.setScalar(stage < 2 || stage >= DARK_FROM ? 0.12 : 0.5)
   }
 
   turnBy(move: Move, t: number) {
@@ -405,7 +424,7 @@ class Grill {
   /** Adds this slice to the plate. */
   pile() {
     if (this.stack.length >= MAX_STACK) return
-    const m = new THREE.MeshPhongMaterial({ color: cookedColor(this.meat.worst).multiplyScalar(0.7 + (this.stack.length % 2) * 0.12), shininess: 60, specular: 0x664444 })
+    const m = new THREE.MeshPhongMaterial({ color: cookedColor(this.meat.kind, this.meat.worst).multiplyScalar(0.7 + (this.stack.length % 2) * 0.12), shininess: 60, specular: 0x664444 })
     const o = new THREE.Mesh(shared().stacked, m)
     o.position.copy(PLATE).add(new THREE.Vector3(rand(-0.05, 0.05), 0.09 + this.stack.length * 0.082, rand(-0.05, 0.05)))
     o.rotation.y = rand(-0.35, 0.35)
@@ -471,8 +490,8 @@ class Grill {
   }
 
   private updateSmoke(cooking: boolean) {
-    // A wisp while it cooks, and a lot once it is overdone.
-    const often = !cooking ? 0 : this.stage >= DARK_FROM ? 9 : this.stage >= 1 ? 1.2 : 0
+    // A wisp all the time it cooks, so that it is no sign of the glow, and a lot once it is overdone.
+    const often = !cooking ? 0 : this.stage >= DARK_FROM ? 9 : 1.2
     const dark = this.stage >= DARK_FROM
     if (often && this.time > this.smokeAt) {
       this.smokeAt = this.time + 1 / often

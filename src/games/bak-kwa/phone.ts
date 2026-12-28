@@ -140,7 +140,6 @@ export class BakKwaPhone {
     const { sound } = this.host
     const sizzle = (this.sizzle = sound.sizzle(0.12))
     const at = (ms: number, run: () => void) => ms > m.elapsed && this.after(ms - m.elapsed, run)
-    at(m.perfect * 0.6, () => sizzle(0.25))
     at(m.perfect, () => {
       sizzle(0.4)
       sound.tone(2093, 2093, 0.5, 0.3, 'triangle')
