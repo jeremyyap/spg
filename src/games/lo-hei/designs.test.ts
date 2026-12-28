@@ -7,9 +7,9 @@ describe('designs', () => {
   const special = ['peacock', 'merlion', 'otter', 'orchid']
 
   it('gives a better score a rarer design', () => {
-    const [none, one, below, zodiac, stillZodiac, top, more] = pickDesigns([0, 1, 19, 20, 29, 30, 38])
-    expect([none, one, below]).toEqual([undefined, 'classic', 'classic'])
-    for (const id of [zodiac, stillZodiac]) expect(['classic', ...special]).not.toContain(id)
+    const [none, one, nine, ten, below, zodiac, stillZodiac, top, more] = pickDesigns([0, 1, 9, 10, 19, 20, 29, 30, 38])
+    expect([none, one, nine, ten, below]).toEqual([undefined, 'classic', 'classic', 'rose', 'rose'])
+    for (const id of [zodiac, stillZodiac]) expect(['classic', 'rose', ...special]).not.toContain(id)
     for (const id of [top, more]) expect(special).toContain(id)
   })
 

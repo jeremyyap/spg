@@ -1,6 +1,6 @@
 import { around, blob, both, line, mirror, outward, oval, ribbon, waves, type Layer, type Point, type Shape, type Spot } from './arrange'
 import type { IngredientId } from './ingredients'
-import { shuffle, SPECIAL_SCORE, ZODIAC_SCORE } from './rules'
+import { ROSE_SCORE, shuffle, SPECIAL_SCORE, ZODIAC_SCORE } from './rules'
 
 const DEG = Math.PI / 180
 
@@ -383,11 +383,44 @@ const classic = (): Layer[] => {
   ]
 }
 
+/** The fancy way to serve it: neat rings around a rose of sliced fish. */
+const rose = (): Layer[] => {
+  const ring = (of: IngredientId, r: number, wide: number, more: Partial<Layer> = {}): Layer =>
+    ({ of, in: [{ ...oval(0, 0, r + wide), flow: outward() }], not: [oval(0, 0, r - wide)], gap: 5, size: 0.8, stray: 0.12, ...more })
+  // Each round of slices leans on the one inside it, and sits between its petals.
+  const petals = (count: number, r: number, size: number, up: number, color: number): Layer => ({
+    of: 'fish',
+    at: Array.from({ length: count }, (_, i): Spot => {
+      const a = ((i + color / 2) / count) * Math.PI * 2
+      return [Math.cos(a) * r, Math.sin(a) * r, a + Math.PI / 2 + 0.2]
+    }),
+    size, up, colors: [color],
+  })
+  const dots = (count: number, r: number) =>
+    Array.from({ length: count }, (_, i): Spot => [Math.cos((i / count) * Math.PI * 2) * r, Math.sin((i / count) * Math.PI * 2) * r, (i / count) * Math.PI * 2])
+  return [
+    ring('cucumber', 77, 8),
+    ring('radish', 63, 8, { up: 0.08 }),
+    ring('carrot', 49, 8, { up: 0.16 }),
+    { of: 'crackers', at: dots(16, 71), up: 0.26 },
+    { of: 'coriander', in: [oval(0, 0, 41)], not: [oval(0, 0, 32)], gap: 5, up: 0.27 },
+    { of: 'fish', in: [{ ...oval(0, 0, 26), flow: around() }], gap: 8, up: 0.2, colors: [0] },
+    petals(9, 28, 1.15, 0.36, 1),
+    petals(8, 20, 0.95, 0.44, 0),
+    petals(6, 12.5, 0.8, 0.52, 1),
+    petals(5, 6, 0.55, 0.6, 0),
+    petals(3, 2, 0.32, 0.67, 1),
+    { of: 'sesame', in: [oval(0, 0, 66)], not: [oval(0, 0, 44)], gap: 12, up: 0.3 },
+  ]
+}
+
 const ZODIAC = { rat, ox, tiger, rabbit, dragon, snake, horse, goat, monkey, rooster, dog, pig }
 const SPECIAL = { peacock, merlion, otter, orchid }
 /** What the plates can turn into. */
-export const DESIGNS = { ...ZODIAC, ...SPECIAL, classic }
+export const DESIGNS = { ...ZODIAC, ...SPECIAL, classic, rose }
 export type DesignId = keyof typeof DESIGNS
+/** Pictures come with sparkles. The plates for lower scores don't. */
+export const isPicture = (id?: DesignId) => !!id && id !== 'classic' && id !== 'rose'
 
 /**
  * The better the score, the rarer the design. A score of 0 gets none. Plates only
@@ -401,6 +434,7 @@ export function pickDesigns(scores: number[], random = Math.random): (DesignId |
   return scores.map((score) => {
     if (score >= SPECIAL_SCORE) return special[s++ % special.length]
     if (score >= ZODIAC_SCORE) return zodiac[z++ % zodiac.length]
+    if (score >= ROSE_SCORE) return 'rose'
     return score ? 'classic' : undefined
   })
 }

@@ -20,7 +20,8 @@ export const TRAY_SIZE = 9
 export const TOO_SOON_MS = 200
 /** How long a wrong tap stops you from tapping again. */
 export const LOCKOUT_MS = 500
-/** From these scores up, a plate turns into a zodiac animal, or into one of the extra-special designs. */
+/** From these scores up, a plate turns into a salmon rose, a zodiac animal, or one of the extra-special designs. */
+export const ROSE_SCORE = 10
 export const ZODIAC_SCORE = 20
 export const SPECIAL_SCORE = 30
 

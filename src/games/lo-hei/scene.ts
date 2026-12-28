@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
 import { arrange } from './arrange'
-import { DESIGNS, type DesignId } from './designs'
+import { DESIGNS, isPicture, type DesignId } from './designs'
 import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
 import { COVERED_SECONDS, Smoke } from './smoke'
 
@@ -237,8 +237,7 @@ class Place {
         leap: randomLeap(),
       }
     })
-    // Only a picture sparkles. The classic plate just comes out of the smoke.
-    if (!id || id === 'classic') return
+    if (!isPicture(id)) return
     this.twinkles = Array.from({ length: SPARKLES }, (_, i) => {
       const a = rand(0, Math.PI * 2)
       const r = Math.sqrt(Math.random())

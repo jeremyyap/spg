@@ -3,7 +3,7 @@ import type { LoHeiTvMsg, PhoneMsg } from '../../shared/protocol'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
-import { pickDesigns } from './designs'
+import { isPicture, pickDesigns } from './designs'
 import { ingredient } from './ingredients'
 import {
   CALL_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS,
@@ -247,7 +247,7 @@ export class LoHei implements Minigame {
         const designs = pickDesigns(this.tallies.map((t) => result(t).score))
         this.scene.reveal(designs)
         this.sound.poof()
-        if (designs.some((d) => d && d !== 'classic')) this.sound.sparkle(0.7)
+        if (designs.some(isPicture)) this.sound.sparkle(0.7)
         break
       }
       case 'call':
