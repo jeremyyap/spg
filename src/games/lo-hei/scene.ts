@@ -6,7 +6,7 @@ import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
 import { COVERED_SECONDS, Smoke } from './smoke'
 
 /** How many prepared and plated pieces a place shows. */
-const MAX_PIECES = 460
+const MAX_PIECES = 1000
 /** How many pieces a design may have. */
 export const MAX_DESIGN_PIECES = 1000
 const PLATE_R = 1.95
