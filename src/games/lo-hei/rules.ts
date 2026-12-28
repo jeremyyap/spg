@@ -1,7 +1,9 @@
 import { ACTIONS, ALL_INGREDIENTS, ingredient, type Action, type IngredientId } from './ingredients'
 
-/** These add up to the minute that every minigame gets. */
+/** These add up to the minute that every minigame gets, apart from LAST_SECONDS. */
 export const PREP_SECONDS = 30
+/** The longest that guests get after that to finish what they had started. */
+export const LAST_SECONDS = 3
 /** How long someone preparing can go without progress before the phone shows them the move. */
 export const GUIDE_MS = 2000
 /** A moment to find the ingredients on the phone before the TV asks for one. */

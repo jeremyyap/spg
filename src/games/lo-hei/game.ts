@@ -6,12 +6,12 @@ import { picture } from './art'
 import { isPicture, pickDesigns } from './designs'
 import { ingredient } from './ingredients'
 import {
-  CALL_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS,
+  CALL_SECONDS, LAST_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS,
   swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, type Tally,
 } from './rules'
 import type { LoHeiScene } from './scene'
 
-type Phase = 'prep' | 'tray' | 'plate' | 'tip' | 'reveal' | 'call' | 'toss' | 'settle' | 'done'
+type Phase = 'prep' | 'last' | 'tray' | 'plate' | 'tip' | 'reveal' | 'call' | 'toss' | 'settle' | 'done'
 
 const SETTLE_SECONDS = 1.6
 /** How late a phone's message may arrive and still count. */
@@ -31,6 +31,8 @@ export class LoHei implements Minigame {
   private readonly tallies: Tally[]
   private readonly platedPrompts: Set<number>[]
   private readonly bots: { next: number; tap: number }[]
+  /** Who has nothing left to finish once time is up. */
+  private readonly finished: boolean[]
   private prompt = -1
   private promptAt = 0
 
@@ -52,6 +54,7 @@ export class LoHei implements Minigame {
   ) {
     this.tallies = seats.map(() => ({ prepared: 0, plated: 0, tapMs: 0 }))
     this.platedPrompts = seats.map(() => new Set())
+    this.finished = seats.map((s) => !!s.bot)
     this.bots = seats.map(() => ({ next: 1500 + Math.random() * 1200, tap: 0 }))
     for (const s of seats) {
       const score = el('b', {}, '0')
@@ -80,10 +83,14 @@ export class LoHei implements Minigame {
     if (i < 0) return
     const tally = this.tallies[i]
     if (m.t === 'prepared') {
-      const open = this.phase === 'prep' || (this.phase === 'tray' && this.age < GRACE_MS)
+      const open = this.phase === 'prep' || this.phase === 'last' || (this.phase === 'tray' && this.age < GRACE_MS)
       const elapsed = this.phase === 'prep' ? this.age : PREP_SECONDS * 1000
       if (!open || !Number.isInteger(m.count) || m.count > elapsed / FASTEST_PREP_MS) return
       while (tally.prepared < m.count) this.prepared(i)
+    } else if (m.t === 'prep-over') {
+      // Their clock can be a little ahead of this one, so any phase will do.
+      this.finished[i] = true
+      if (this.phase === 'last') this.labels[i].now.replaceChildren()
     } else if (m.t === 'plated') {
       const late = m.prompt === this.prompt - 1 && performance.now() - this.promptAt < GRACE_MS
       const last = this.phase === 'tip' && m.prompt === this.prompt && this.age < GRACE_MS
@@ -127,7 +134,7 @@ export class LoHei implements Minigame {
   resume(id: string) {
     const i = this.seats.findIndex((s) => s.id === id)
     if (i < 0) return
-    if (this.phase === 'prep') this.sendPrep(i)
+    if (this.phase === 'prep' || this.phase === 'last') this.sendPrep(i)
     else if (this.phase === 'tray' || this.phase === 'plate') this.send(id, { t: 'tray', tray: this.trayNow() })
     else if (this.phase === 'toss') this.send(id, { t: 'mix', ms: Math.max(0, TOSS_SECONDS * 1000 - this.age) })
     else this.send(id, { t: 'look-up' })
@@ -164,7 +171,11 @@ export class LoHei implements Minigame {
       case 'prep':
         this.count(PREP_SECONDS - s, 5)
         this.playBots()
-        if (s > PREP_SECONDS) this.enter('tray')
+        if (s > PREP_SECONDS) this.enter('last')
+        break
+      case 'last':
+        this.count(LAST_SECONDS - s, 0)
+        if (s > LAST_SECONDS || this.finished.every(Boolean)) this.enter('tray')
         break
       case 'tray':
         this.count(TRAY_SECONDS - s)
@@ -222,6 +233,10 @@ export class LoHei implements Minigame {
         this.toPhones((_, i) => this.sendPrep(i))
         this.seats.forEach((_, i) => this.showMaking(i))
         this.sound.gong()
+        break
+      case 'last':
+        title('Last one!')
+        this.finished.forEach((done, i) => done && this.labels[i].now.replaceChildren())
         break
       case 'tray':
         title('Plate')

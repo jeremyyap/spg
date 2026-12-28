@@ -5,7 +5,7 @@ import { guide, lesson, picture, WORDS } from './art'
 import { progressOf, type Progress } from './progress'
 import { gestureFor, isDone, leaning, type Gesture, type Motion, type Touch } from './gestures'
 import { ingredient, type Action, type IngredientId } from './ingredients'
-import { GUIDE_MS, LOCKOUT_MS, TOO_SOON_MS } from './rules'
+import { GUIDE_MS, LAST_SECONDS, LOCKOUT_MS, TOO_SOON_MS } from './rules'
 
 export interface PhoneScreen {
   show(name: string, ...children: (Node | string)[]): void
@@ -53,6 +53,10 @@ class Station {
     this.root.replaceChildren(
       el('p', { class: 'name' }, name),
       lesson(id, this.guide, this.food.root, el('div', { class: 'next' }, picture(next), el('b', {}, 'Next'))))
+  }
+
+  get started() {
+    return this.shown > 0
   }
 
   motion(m: Motion) {
@@ -144,7 +148,7 @@ function stepSound(s: Synth, a: Action) {
 
 /** Lo Hei on the phone. The TV keeps the time and the score. */
 export class LoHeiPhone {
-  private mode: 'idle' | 'practice' | 'prep' | 'plate' | 'mix' = 'idle'
+  private mode: 'idle' | 'practice' | 'prep' | 'last' | 'plate' | 'mix' = 'idle'
   private list: IngredientId[] = []
   private count = 0
   private readonly station: Station
@@ -232,13 +236,17 @@ export class LoHeiPhone {
 
   // ---- From the player ----
 
+  private get preparing() {
+    return this.mode === 'practice' || this.mode === 'prep' || this.mode === 'last'
+  }
+
   motion(m: Motion) {
-    if (this.mode === 'practice' || this.mode === 'prep') this.station.motion(m)
+    if (this.preparing) this.station.motion(m)
     else if (this.mode === 'mix') this.push(Math.hypot(...m.move) / 22)
   }
 
   touch(t: Touch) {
-    if (this.mode === 'practice' || this.mode === 'prep') this.station.touch(t)
+    if (this.preparing) this.station.touch(t)
     else if (this.mode === 'mix' && !this.host.canMove() && t.kind === 'move' && this.lastTouch) {
       const d = Math.hypot(t.x - this.lastTouch.x, t.y - this.lastTouch.y)
       this.push(d / Math.max(4, t.t - this.lastTouch.t) / 0.004)
@@ -252,12 +260,29 @@ export class LoHeiPhone {
 
   private finished() {
     this.count++
-    if (this.mode === 'prep') {
+    if (this.mode === 'prep' || this.mode === 'last') {
       this.counter.textContent = String(this.count)
       this.counter.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 200 })
       this.host.send({ t: 'prepared', count: this.count })
     }
+    // Time was already up, so the next one doesn't start.
+    if (this.mode === 'last') this.stopAt = 0
     this.next()
+  }
+
+  /** What has been started may still be finished. A finger on the screen is a start. */
+  private timeUp(now: number) {
+    const busy = this.station.started || (this.lastTouch && this.lastTouch.kind !== 'up')
+    if (this.mode === 'prep' && busy) {
+      this.mode = 'last'
+      this.stopAt = now + LAST_SECONDS * 1000
+      this.counter.textContent = 'Last one!'
+      this.station.root.querySelector('.next')?.remove()
+      return
+    }
+    this.mode = 'idle'
+    this.host.send({ t: 'prep-over' })
+    this.host.show('look', el('p', { class: 'big' }, String(this.count)), el('p', { class: 'small' }, 'prepared. Now look at the TV.'))
   }
 
   private next() {
@@ -267,11 +292,9 @@ export class LoHeiPhone {
 
   private tick(now: number) {
     if (this.mode === 'practice') this.station.tick(now)
-    else if (this.mode === 'prep') {
-      if (now > this.stopAt) {
-        this.mode = 'idle'
-        this.host.show('look', el('p', { class: 'big' }, String(this.count)), el('p', { class: 'small' }, 'prepared. Now look at the TV.'))
-      } else this.station.tick(now)
+    else if (this.mode === 'prep' || this.mode === 'last') {
+      if (now > this.stopAt) this.timeUp(now)
+      else this.station.tick(now)
     } else if (this.mode === 'mix' && now - this.sentAt > 200) {
       this.sentAt = now
       if (now > this.stopAt) return this.on({ t: 'look-up' })
