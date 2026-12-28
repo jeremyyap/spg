@@ -19,8 +19,8 @@ export interface Timing { early: number; perfect: number; late: number; burnt: n
 export const TIMING: Record<Kind, Timing> = {
   plain: { early: 1050, perfect: 1500, late: 2500, burnt: 3100 },
   thin: { early: 800, perfect: 1150, late: 2000, burnt: 2500 },
-  thick: { early: 1700, perfect: 2300, late: 3500, burnt: 4200 },
-  sugary: { early: 1050, perfect: 1500, late: 2150, burnt: 2650 },
+  thick: { early: 1700, perfect: 2300, late: 3300, burnt: 4000 },
+  sugary: { early: 1050, perfect: 1500, late: 2000, burnt: 2500 },
 }
 
 export interface Slice { kind: Kind; flips: Flip[] }
