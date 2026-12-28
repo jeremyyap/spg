@@ -17,8 +17,8 @@ export const SERVE_MS = 1000
  */
 export interface Timing { early: number; perfect: number; late: number; burnt: number }
 export const TIMING: Record<Kind, Timing> = {
-  plain: { early: 1050, perfect: 1500, late: 2500, burnt: 3100 },
-  thin: { early: 800, perfect: 1150, late: 2000, burnt: 2500 },
+  plain: { early: 1050, perfect: 1500, late: 2300, burnt: 2900 },
+  thin: { early: 800, perfect: 1150, late: 1850, burnt: 2350 },
   thick: { early: 1700, perfect: 2300, late: 3300, burnt: 4000 },
   sugary: { early: 1050, perfect: 1500, late: 2000, burnt: 2500 },
 }
