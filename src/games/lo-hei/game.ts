@@ -245,10 +245,13 @@ export class LoHei implements Minigame {
         title('Ta-da!')
         this.scene.setBowls(false)
         this.scene.setAbove(true)
-        const designs = this.tallies.map((t, i) => (result(t).score < PICTURE_SCORE ? 'classic' : this.pictures[i]))
+        const designs = this.tallies.map((t, i) => {
+          const { score } = result(t)
+          return score >= PICTURE_SCORE ? this.pictures[i] : score ? 'classic' : undefined
+        })
         this.scene.reveal(designs)
         this.sound.poof()
-        if (designs.some((d) => d !== 'classic')) this.sound.sparkle(0.7)
+        if (designs.some((d) => d && d !== 'classic')) this.sound.sparkle(0.7)
         break
       }
       case 'call':

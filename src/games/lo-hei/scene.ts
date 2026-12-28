@@ -216,9 +216,10 @@ class Place {
   }
 
   /** Hides the plate in a puff of smoke, and leaves a picture when it clears. */
-  reveal(id: DesignId) {
+  /** Without a design, the smoke clears to an empty plate. */
+  reveal(id?: DesignId) {
     this.revealAt = this.time
-    this.design = arrange(DESIGNS[id]()).map((p) => {
+    this.design = (id ? arrange(DESIGNS[id]()) : []).map((p) => {
       const at = new THREE.Vector3(...p.position)
       return {
         ball: p.ball,
@@ -237,7 +238,7 @@ class Place {
       }
     })
     // Only a picture sparkles. The classic plate just comes out of the smoke.
-    if (id === 'classic') return
+    if (!id || id === 'classic') return
     this.twinkles = Array.from({ length: SPARKLES }, (_, i) => {
       const a = rand(0, Math.PI * 2)
       const r = Math.sqrt(Math.random())
@@ -487,7 +488,7 @@ export class LoHeiScene implements PartyScene {
   }
 
   /** Turns each plate into a picture. */
-  reveal(designs: DesignId[]) {
+  reveal(designs: (DesignId | undefined)[]) {
     this.places.forEach((p, i) => p.reveal(designs[i]))
   }
 
