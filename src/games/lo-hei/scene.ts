@@ -1,12 +1,18 @@
 import * as THREE from 'three'
-import { ingredient, type IngredientId } from './ingredients'
+import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
 const MAX_PIECES = 460
 const PLATE_R = 1.95
 const PLATE_Y = 0.16
-const BOWL = { x: 1.95, z: -2.1, r: 0.86, y: 0.16 }
+/** How tall a guest's name is, in hundredths of the screen's width. See `.name` in tv.css. */
+const NAME_HEIGHT = 4
+/** The bowls stand in a ring around the plate, one for each ingredient that needs preparing. */
+const BOWL_RING = 2.62
+const BOWL_SPOTS = ALL_INGREDIENTS.filter((id) => ingredient(id).action).length
+/** Pieces are drawn smaller in a bowl, so that a pile of shreds fits. */
+const BOWL_SCALE = 0.6
 /** Where each plated ingredient's heap goes: around the edge, like the real thing. */
 const HEAPS = 8
 
@@ -26,12 +32,20 @@ interface Piece {
   /** How high the piece arcs on its way. */
   arc: number
   bowl: boolean
+  /** Its size on the way out and once it lands, next to `size`. */
+  scale: [number, number]
   /** Its own rhythm when the plate is tossed. */
   beat: number
   leap: number
 }
 
-/** One guest's place: a tablecloth in their colour, a plate and a prep bowl. */
+interface Bowl {
+  group: THREE.Group
+  pieces: number
+  born: number
+}
+
+/** One guest's place: a tablecloth in their colour, a plate and its prep bowls. */
 class Place {
   readonly group = new THREE.Group()
   private readonly boxes: THREE.InstancedMesh
@@ -39,7 +53,8 @@ class Place {
   private readonly sticks: THREE.Group[] = []
   private pieces: Piece[] = []
   private heaps = 0
-  private bowled = 0
+  private readonly bowls = new Map<IngredientId, Bowl>()
+  private bowlsGoneAt = Infinity
   private time = 0
   private busyUntil = 0
   private mixed = 0
@@ -67,11 +82,6 @@ class Place {
     add(new THREE.LatheGeometry(profile([[0, 0.02], [1.2, 0.02], [PLATE_R, 0.2], [PLATE_R, 0.25], [1.25, 0.12], [0, 0.12]]), 64), white)
     add(new THREE.TorusGeometry(PLATE_R - 0.05, 0.028, 8, 72).rotateX(Math.PI / 2), blue, 0, 0.245)
     add(new THREE.TorusGeometry(1.32, 0.012, 6, 64).rotateX(Math.PI / 2), blue, 0, 0.135)
-    const bowl = add(new THREE.LatheGeometry(profile([[0, 0.02], [0.4, 0.02], [0.72, 0.2], [BOWL.r, 0.55], [BOWL.r - 0.07, 0.55], [0.64, 0.24], [0.3, 0.12], [0, 0.12]]), 48),
-      new THREE.MeshLambertMaterial({ color: 0xfff8e9, side: THREE.DoubleSide }), BOWL.x, 0, BOWL.z)
-    bowl.receiveShadow = false
-    add(new THREE.TorusGeometry(BOWL.r - 0.03, 0.035, 8, 48).rotateX(Math.PI / 2), lambert(0xd7232b), BOWL.x, 0.55, BOWL.z)
-
     const stick = new THREE.CylinderGeometry(0.045, 0.03, 3.1, 8).translate(0, 1.55, 0)
     for (const side of [-1, 1]) {
       const pair = new THREE.Group()
@@ -101,35 +111,49 @@ class Place {
     }
   }
 
-  clear() {
-    this.pieces = []
-    this.heaps = this.bowled = 0
-    this.force = this.energy = 0
-    this.busyUntil = this.time + 0.1
+  /** The bowl for an ingredient, which appears the first time it is needed. */
+  private bowlFor(id: IngredientId): Bowl {
+    let bowl = this.bowls.get(id)
+    if (!bowl) {
+      const group = new THREE.Group()
+      for (const [g, m] of [[bowlShape, bowlInk], [bowlRim, rimInk]] as const) {
+        const o = new THREE.Mesh(g, m)
+        o.castShadow = true
+        group.add(o)
+      }
+      const angle = (this.bowls.size / BOWL_SPOTS) * Math.PI * 2 - Math.PI / 2
+      group.position.set(Math.cos(angle) * BOWL_RING, 0, Math.sin(angle) * BOWL_RING)
+      this.group.add(group)
+      bowl = { group, pieces: 0, born: this.time }
+      this.bowls.set(id, bowl)
+    }
+    return bowl
   }
 
   add(id: IngredientId, where: 'bowl' | 'plate') {
     const { pieces: look } = ingredient(id)
     const angle = this.heaps * ((Math.PI * 2) / HEAPS) - Math.PI / 2
+    const bowl = where === 'bowl' ? this.bowlFor(id) : undefined
     const count = where === 'plate' ? Math.round(look.count * 1.6) : look.count
     for (let i = 0; i < count && this.pieces.length < MAX_PIECES; i++) {
       const r = Math.sqrt(Math.random())
       const a = rand(0, Math.PI * 2)
-      const to = where === 'bowl'
-        ? new THREE.Vector3(BOWL.x + Math.cos(a) * r * 0.62, BOWL.y + 0.1 + Math.min(0.75, this.bowled * 0.0042) * (1.15 - r * 0.7) + rand(0, 0.06), BOWL.z + Math.sin(a) * r * 0.62)
+      const to = bowl
+        ? new THREE.Vector3(Math.cos(a) * r * 0.31, 0.13 + Math.min(0.42, bowl.pieces * 0.0062) * (1.2 - r * 0.8) + rand(0, 0.05), Math.sin(a) * r * 0.31).add(bowl.group.position)
         : new THREE.Vector3(Math.cos(angle) * 1.05 + Math.cos(a) * r * 0.46, PLATE_Y + (1 - r) * 0.3 + rand(0, 0.05), Math.sin(angle) * 1.05 + Math.sin(a) * r * 0.46)
-      if (where === 'bowl') this.bowled++
+      if (bowl) bowl.pieces++
       this.pieces.push({
         ball: look.shape === 'ball',
         size: new THREE.Vector3(...look.size).multiplyScalar(rand(0.85, 1.15)),
         color: new THREE.Color(look.colors[i % look.colors.length]),
-        from: new THREE.Vector3(to.x + rand(-0.3, 0.3), 4.6 + rand(0, 0.8), to.z + rand(-0.3, 0.3)),
+        from: new THREE.Vector3(to.x + rand(-0.15, 0.15), 4.6 + rand(0, 0.8), to.z + rand(-0.15, 0.15)),
         to,
         turn: new THREE.Euler(rand(-0.3, 0.3), rand(0, 6.3), rand(-0.3, 0.3)),
         start: this.time + rand(0, 0.12),
         seconds: 0.32,
         arc: 0,
-        bowl: where === 'bowl',
+        bowl: !!bowl,
+        scale: bowl ? [BOWL_SCALE, BOWL_SCALE] : [1, 1],
         beat: rand(5.5, 8.5),
         leap: rand(0.35, 1),
       })
@@ -139,12 +163,14 @@ class Place {
   }
 
   /** Tips everything that was prepared onto the plate. */
-  emptyBowl() {
+  emptyBowls() {
+    this.bowlsGoneAt = this.time + 1.1
     for (const p of this.pieces) {
       if (!p.bowl) continue
       const a = rand(0, Math.PI * 2)
       const r = Math.sqrt(Math.random())
       p.bowl = false
+      p.scale = [BOWL_SCALE, 1]
       p.from = p.to
       p.to = new THREE.Vector3(Math.cos(a) * r * 1.35, PLATE_Y + 0.05 + (1 - r) * 0.75 + rand(0, 0.1), Math.sin(a) * r * 1.35)
       p.start = this.time + rand(0, 0.45)
@@ -159,6 +185,7 @@ class Place {
     this.energy = damp(this.energy, this.force, this.force > this.energy ? 9 : 3.2, dt)
     const tossing = this.energy > 0.01
     this.updateSticks(tossing)
+    this.updateBowls()
     if (tossing) this.mix(dt)
     if (!tossing && this.time > this.busyUntil) return
     if (tossing) this.busyUntil = this.time + 0.3
@@ -176,8 +203,9 @@ class Place {
       dummy.position.z += hop * Math.cos(p.beat * 90) * 0.5
       const spin = (1 - t) * 5 + hop * 6
       dummy.rotation.set(p.turn.x + spin, p.turn.y, p.turn.z + spin * 0.7)
-      dummy.scale.copy(p.size)
-      if (this.time < p.start) dummy.scale.setScalar(p.arc ? 1 : 0).multiply(p.size)
+      // A piece that is still to drop from above stays hidden until it does.
+      const hidden = this.time < p.start && !p.arc
+      dummy.scale.copy(p.size).multiplyScalar(hidden ? 0 : p.scale[0] + (p.scale[1] - p.scale[0]) * t)
       dummy.updateMatrix()
       const mesh = p.ball ? this.balls : this.boxes
       const i = p.ball ? balls++ : boxes++
@@ -205,6 +233,17 @@ class Place {
       p.start = this.time
       p.seconds = 0.5
       p.arc = 0.01
+      p.scale = [1, 1]
+    }
+  }
+
+  /** Bowls pop up when they are first used, and leave once they are empty. */
+  private updateBowls() {
+    for (const { group, born } of this.bowls.values()) {
+      const up = Math.min(1, (this.time - born) / 0.18)
+      const down = Math.max(0, Math.min(1, (this.time - this.bowlsGoneAt) / 0.25))
+      group.scale.setScalar(Math.max(0.001, up * (1 - down)))
+      group.visible = down < 1
     }
   }
 
@@ -220,7 +259,8 @@ class Place {
 
   dispose() {
     this.group.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose()
+      // The bowls share theirs with every other place.
+      if (o instanceof THREE.Mesh && o.geometry !== bowlShape && o.geometry !== bowlRim) o.geometry.dispose()
     })
     this.boxes.dispose()
     this.balls.dispose()
@@ -228,6 +268,11 @@ class Place {
 }
 
 const dummy = new THREE.Object3D()
+const bowlShape = new THREE.LatheGeometry(
+  [[0, 0.02], [0.24, 0.02], [0.42, 0.14], [0.52, 0.36], [0.47, 0.36], [0.37, 0.17], [0.2, 0.09], [0, 0.09]].map(([x, y]) => new THREE.Vector2(x, y)), 36)
+const bowlRim = new THREE.TorusGeometry(0.495, 0.026, 8, 40).rotateX(Math.PI / 2).translate(0, 0.36, 0)
+const bowlInk = new THREE.MeshLambertMaterial({ color: 0xfff8e9, side: THREE.DoubleSide })
+const rimInk = lambert(0xd7232b)
 
 /** How many places go in each row. */
 const ROWS: Record<number, number[]> = {
@@ -245,6 +290,8 @@ export class LoHeiScene {
   private centreGap = 0
   private gap = 0
   private tall = 0
+  private ring = 0
+  private wide = 0
   private spin = 0
 
   constructor(canvas: HTMLCanvasElement) {
@@ -270,7 +317,7 @@ export class LoHeiScene {
     }
     this.places = []
     this.winner = -1
-    this.centreGap = 0
+    this.centreGap = this.tall = this.ring = 0
     colors.forEach((c) => this.addPlace(c))
   }
 
@@ -295,6 +342,11 @@ export class LoHeiScene {
     this.tall = on ? 1 : 0
   }
 
+  /** Leaves room around the plates for the bowls. */
+  setBowls(on: boolean) {
+    this.ring = on ? 1 : 0
+  }
+
   setForce(i: number, force: number) {
     this.places[i].force = force
   }
@@ -304,7 +356,7 @@ export class LoHeiScene {
   }
 
   emptyBowls() {
-    this.places.forEach((p) => p.emptyBowl())
+    this.places.forEach((p) => p.emptyBowls())
   }
 
   showWinner(i: number) {
@@ -346,6 +398,7 @@ export class LoHeiScene {
 
     this.gap = damp(this.gap, this.centreGap, 5, dt)
     this.tallness = damp(this.tallness, this.tall, 4, dt)
+    this.wide = damp(this.wide, this.ring, 4, dt)
     this.spin += dt
     this.renderer.setScissorTest(false)
     this.renderer.clear()
@@ -365,11 +418,13 @@ export class LoHeiScene {
 
       for (const q of this.places) q.group.visible = q === p
       const shift = !won && cell.rows > 1 ? (cell.row ? -1 : 1) * this.gap * cell.side : 0
-      this.draw(p.rect, H, shift, won)
+      // Names sit in the top corner of upper places and the bottom corner of lower ones.
+      const name = won ? 0 : Math.min(0.12, (NAME_HEIGHT * Math.min(W / 100, H * 0.0178)) / p.rect.h)
+      this.draw(p.rect, H, shift, won, cell.row ? name : -name)
     }
   }
 
-  private draw(r: Rect, screenH: number, shift: number, won: boolean) {
+  private draw(r: Rect, screenH: number, shift: number, won: boolean, clear: number) {
     const x = Math.round(r.x)
     const y = Math.round(r.y)
     const w = Math.max(1, Math.round(r.x + r.w) - x)
@@ -379,12 +434,13 @@ export class LoHeiScene {
 
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
     const aspect = w / h
-    // Far enough back to fit the plate and bowl both ways.
+    // Far enough back to fit the plate, and the bowls when they are out, both ways.
     const tall = this.tallness
-    const distance = Math.max((3.05 + tall * 0.4) / (tan * aspect), (2.35 + tall * 0.95) / tan) * (1 + Math.abs(shift) * 1.3)
+    const wide = won ? 0.65 : this.wide
+    const distance = Math.max((2.3 + wide * 1.05 + tall * 0.75) / (tan * aspect), (1.95 + wide * 0.85 + tall * 1.35) / tan / (1 - Math.abs(clear) * 0.7)) * (1 + Math.abs(shift) * 1.3)
     const pitch = won ? 0.72 : 0.92 - tall * 0.12
     const yaw = won ? Math.sin(this.spin * 0.35) * 0.5 : 0
-    const at = new THREE.Vector3(won ? -1.75 * Math.min(1, aspect / 1.7) : 0.25, 0.2 + tall * 0.7, won ? 0 : -0.45)
+    const at = new THREE.Vector3(won ? -1.75 * Math.min(1, aspect / 1.7) : 0, 0.2 + tall * 0.7, won ? 0 : wide * 0.24)
     const d = won ? distance * 1.08 : distance
     this.camera.aspect = aspect
     this.camera.position.set(
@@ -392,7 +448,8 @@ export class LoHeiScene {
       at.y + Math.sin(pitch) * d,
       at.z + Math.cos(yaw) * Math.cos(pitch) * d)
     this.camera.lookAt(at)
-    if (shift) this.camera.setViewOffset(w, h, 0, shift * h, w, h)
+    const move = shift + clear * 0.42
+    if (move) this.camera.setViewOffset(w, h, 0, move * h, w, h)
     else this.camera.clearViewOffset()
     this.camera.updateProjectionMatrix()
     this.renderer.clearDepth()

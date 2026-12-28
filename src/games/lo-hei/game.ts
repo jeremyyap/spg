@@ -224,6 +224,7 @@ export class LoHei {
     switch (phase) {
       case 'ready':
         title('Lo Hei')
+        this.scene.setBowls(true)
         this.call('Prepare your ingredients', 'Copy the hand on your phone.')
         this.toPhones(({ id, name, color, ink }) => this.send(id, { t: 'ready', name, color, ink }))
         this.sound.drum()
@@ -260,6 +261,7 @@ export class LoHei {
         break
       case 'toss':
         this.call()
+        this.scene.setBowls(false)
         this.toPhones((s) => this.send(s.id, { t: 'mix', ms: TOSS_SECONDS * 1000 }))
         this.sound.gong()
         this.bots.forEach((b) => (b.next = 0))

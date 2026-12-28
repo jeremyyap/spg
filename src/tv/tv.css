@@ -56,10 +56,11 @@
   position: absolute; left: 0; top: 0; display: flex; align-items: baseline; gap: .5em; max-width: 100%;
   padding: calc(var(--u) * .5) calc(var(--u) * 1); background: var(--paper); font-weight: 700; font-size: calc(var(--u) * 1.6); white-space: nowrap;
 }
-/* Keeps names in the lower row clear of what is in the middle. */
+/* Both rows keep their corners clear of the middle of the screen, and the bowls clear of the corners. */
 .lower .name { top: auto; bottom: 0; }
 .name b { font-size: calc(var(--u) * 3); line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
-.making { position: absolute; right: calc(var(--u) * .9); bottom: calc(var(--u) * .9); width: calc(var(--u) * 6); height: calc(var(--u) * 6); padding: calc(var(--u) * .9); border-radius: 50%; background: var(--paper); }
+.making { position: absolute; right: calc(var(--u) * .5); bottom: calc(var(--u) * .5); width: calc(var(--u) * 4.8); height: calc(var(--u) * 4.8); padding: calc(var(--u) * .7); border-radius: 50%; background: var(--paper); }
+.label:not(.lower) .making { bottom: auto; top: calc(var(--u) * .5); }
 .making:empty { display: none; }
 
 .bar { position: absolute; inset: 0 0 auto; height: calc(var(--u) * 5.4); display: flex; align-items: center; justify-content: space-between; padding: 0 calc(var(--u) * 2.4); background: var(--red); color: #fff;
