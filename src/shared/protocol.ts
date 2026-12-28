@@ -64,6 +64,8 @@ export type BakKwaTvMsg =
    * sensors for `lock` ms, and the other times are for its sounds.
    */
   | { t: 'bk-side'; step: number; elapsed: number; lock: number; perfect: number; late: number; burnt: number }
+  /** This phone's moves keep coming out the wrong way round. */
+  | { t: 'bk-swap' }
   | { t: 'bk-rest' }
 
 export const isRoomCode = (s: string) => /^[A-Z]{4}$/.test(s)

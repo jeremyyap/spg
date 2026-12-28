@@ -47,7 +47,10 @@ export class Sensors {
     }
     this.heard = true
     if (e.rotationRate && e.rotationRate.alpha !== null) this.canTurn = true
-    this.onMotion?.({ t: performance.now(), move, gravity: this.gravity, turn: this.turn(e.rotationRate) })
+    // The event's own time stays right when the page is busy and gets it late.
+    const now = performance.now()
+    const t = Math.abs(now - e.timeStamp) < 1000 ? e.timeStamp : now
+    this.onMotion?.({ t, move, gravity: this.gravity, turn: this.turn(e.rotationRate) })
   }
 }
 

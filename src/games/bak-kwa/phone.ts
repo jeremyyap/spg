@@ -14,17 +14,17 @@ export interface PhoneScreen {
 }
 
 /**
- * Which way the screen's text runs, seen from the phone: x is right and y is
- * up when it is held upright. An upright page is drawn sideways by the CSS, so
- * there the text runs down the page.
+ * The right-hand side of the page, and the phone's long side, seen from the
+ * phone: x is right and y is up when it is held upright.
  */
 function screenRight(): { right: Vec; long: Vec } {
   const old = (window as { orientation?: number }).orientation
   const angle = ((screen.orientation?.angle ?? old ?? 0) + 360) % 360
-  const sideways = innerWidth > innerHeight
-  const at = Math.round((angle + (sideways ? 0 : 90)) / 90) % 4
+  const at = Math.round(angle / 90) % 4
   const right = ([[1, 0, 0], [0, -1, 0], [-1, 0, 0], [0, 1, 0]] as Vec[])[at]
-  return { right, long: right.map(Math.abs) as Vec }
+  const across: Vec = right[0] ? [1, 0, 0] : [0, 1, 0]
+  const other: Vec = right[0] ? [0, 1, 0] : [1, 0, 0]
+  return { right, long: innerWidth > innerHeight ? across : other }
 }
 
 /** Bak Kwa Grill on the phone. It only says which moves were made, and when. */
@@ -97,6 +97,8 @@ export class BakKwaPhone {
         if (!this.practising && document.body.dataset.screen !== 'grill') this.host.show('grill', this.hint())
         return
       }
+      case 'bk-swap':
+        return this.flips.swapSides()
       case 'bk-rest':
         this.rest()
         return this.host.show('look', el('p', { class: 'big' }, 'Look up'))

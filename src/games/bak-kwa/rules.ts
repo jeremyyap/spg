@@ -2,13 +2,14 @@
 export type Flip = 'away' | 'towards' | 'left' | 'right'
 /** A lift takes a finished slice off the grill. */
 export type Move = Flip | 'lift'
+export const OPPOSITE: Partial<Record<Move, Move>> = { away: 'towards', towards: 'away', left: 'right', right: 'left' }
 export type Kind = 'plain' | 'thin' | 'thick' | 'sugary'
 
 /** How long after a move the phone ignores everything, so hands can find their place. */
 export const REGRIP_MS = 1000
 /** How long the meat is in the air after each move. */
 export const FLIP_MS = 550
-export const SERVE_MS = 1350
+export const SERVE_MS = 1150
 
 /**
  * When a side reaches each stage, in ms after it lands on the grill. Before
@@ -16,10 +17,10 @@ export const SERVE_MS = 1350
  */
 export interface Timing { early: number; perfect: number; late: number; burnt: number }
 export const TIMING: Record<Kind, Timing> = {
-  plain: { early: 1700, perfect: 2300, late: 3150, burnt: 3900 },
-  thin: { early: 1200, perfect: 1650, late: 2350, burnt: 2950 },
-  thick: { early: 2900, perfect: 3600, late: 4600, burnt: 5500 },
-  sugary: { early: 1800, perfect: 2350, late: 2850, burnt: 3400 },
+  plain: { early: 1400, perfect: 1950, late: 2950, burnt: 3650 },
+  thin: { early: 1050, perfect: 1450, late: 2300, burnt: 2850 },
+  thick: { early: 2400, perfect: 3050, late: 4250, burnt: 5050 },
+  sugary: { early: 1450, perfect: 1950, late: 2600, burnt: 3150 },
 }
 
 export interface Slice { kind: Kind; flips: Flip[] }

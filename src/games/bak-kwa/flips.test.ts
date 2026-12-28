@@ -16,9 +16,9 @@ class Hands {
   cancels = 0
   readonly reader: FlipReader
 
-  constructor(private readonly o: { topLeft: boolean; iphone: boolean; tilt?: number; wrongScreen?: boolean; noise?: number }) {
-    this.axes = o.topLeft ? [[0, 1, 0], [-1, 0, 0], [0, 0, 1]] : [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
-    const right: Vec = [0, o.topLeft !== !!o.wrongScreen ? -1 : 1, 0]
+  constructor(private readonly o: { topLeft: boolean; iphone: boolean; tilt?: number; wrongScreen?: boolean; noise?: number; upright?: boolean }) {
+    this.axes = o.upright ? [[1, 0, 0], [0, 1, 0], [0, 0, 1]] : o.topLeft ? [[0, 1, 0], [-1, 0, 0], [0, 0, 1]] : [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
+    const right: Vec = o.upright ? [1, 0, 0] : [0, o.topLeft !== !!o.wrongScreen ? -1 : 1, 0]
     this.reader = new FlipReader(
       { start: () => this.starts++, cancel: () => this.cancels++, move: (move, at) => this.got.push({ move, at }) },
       () => ({ right, long: [0, 1, 0] }))
@@ -51,13 +51,24 @@ class Hands {
     this.t += 16
   }
 
+  /** Turns the phone at an even speed around any axis. */
+  twist(axis: Vec, degrees: number, ms: number) {
+    const steps = Math.round(ms / 16)
+    for (let i = 0; i < steps; i++) {
+      this.rotate(axis, degrees / steps)
+      this.sample(axis.map((x) => (x * degrees) / (ms / 1000)) as Vec, [0, 0, 0])
+    }
+  }
+
   hold(ms: number) {
     for (let t = 0; t < ms; t += 16) this.sample([0, 0, 0], [0, 0, 0])
   }
 
   /** Turns smoothly by `degrees`, with a scoop upwards like a real flip. */
-  turn(flip: Flip, ms = 450, degrees = 180, pauseAt = 0) {
-    const axis = ({ away: [-1, 0, 0], towards: [1, 0, 0], right: [0, 1, 0], left: [0, -1, 0] } as Record<Flip, Vec>)[flip]
+  turn(flip: Flip, ms = 450, degrees = 180, pauseAt = 0, crooked = 0) {
+    const straight = ({ away: [-1, 0, 0], towards: [1, 0, 0], right: [0, 1, 0], left: [0, -1, 0] } as Record<Flip, Vec>)[flip]
+    const a = (crooked * Math.PI) / 180
+    const axis: Vec = [straight[0] * Math.cos(a) - straight[1] * Math.sin(a), straight[0] * Math.sin(a) + straight[1] * Math.cos(a), 0]
     const steps = Math.round(ms / 16)
     for (let i = 0; i < steps; i++) {
       if (pauseAt && i === Math.round(steps / 2)) this.hold(pauseAt)
@@ -68,6 +79,17 @@ class Hands {
       const T = ms / 1000
       this.sample([axis[0] * w, axis[1] * w, axis[2] * w], [0, 0, 0.06 * (2 * Math.PI / T) ** 2 / 2 * Math.cos((i / steps) * 2 * Math.PI)])
     }
+  }
+
+  /** Brings the long side back to `off` degrees from straight across, tipped by `lean`. */
+  straighten(off: number, lean: number) {
+    const across = this.axes[1]
+    const now = (Math.atan2(across[1], across[0]) * 180) / Math.PI
+    const near = Math.round(now / 180) * 180
+    this.twist([0, 0, 1], near + off - now, 300)
+    const z = this.axes[2]
+    const tip = (Math.atan2(-z[1] * Math.sign(z[2]), Math.abs(z[2])) * 180) / Math.PI
+    this.twist([1, 0, 0], lean - tip, 300)
   }
 
   /** Raises or lowers the phone by `height` metres. */
@@ -133,6 +155,67 @@ describe.each(holds)('held with top left: $topLeft, iPhone: $iphone', (how) => {
     h.next()
     h.turn('left')
     expect(h.got.at(-1)?.move).toBe('left')
+  })
+})
+
+describe('which way round', () => {
+  // Someone taps Ready with the phone upright, then turns it either way and holds it
+  // flat. An iPhone's page doesn't turn while it is flat, so the screen can't tell.
+  it.each([true, false].flatMap((topLeft) => [true, false].flatMap((iphone) => [0, 8, -8].map((lean) => ({ topLeft, iphone, lean })))))(
+    'follows the phone from upright to sideways: $topLeft $iphone, leaning $lean', ({ topLeft, iphone, lean }) => {
+      const h = new Hands({ topLeft, iphone, upright: true, tilt: 40 })
+      h.twist([1, 0, 0], lean - 40, 300)
+      h.twist([0, 0, 1], topLeft ? 90 : -90, 400)
+      for (const f of ['away', 'left', 'towards', 'right', 'away'] as const) {
+        h.next()
+        h.turn(f)
+      }
+      expect(h.got.map((g) => g.move)).toEqual(['away', 'left', 'towards', 'right', 'away'])
+    })
+
+  it('still knows after practice, a tap on Ready and a second countdown', () => {
+    for (const { topLeft, iphone } of holds) for (const over of [false, true]) {
+      const h = new Hands({ topLeft, iphone, tilt: 5 })
+      h.next()
+      h.turn('left')
+      h.hold(400)
+      // Some leave it face down when the countdown starts.
+      if (!over) h.turn('right')
+      h.reader.calibrate()
+      h.hold(1500)
+      for (const f of FLIPS) {
+        h.next()
+        h.turn(f)
+      }
+      expect(h.got.slice(1).map((g) => g.move)).toEqual(FLIPS)
+    }
+  })
+
+  it('reads long random games with crooked flips and wandering hands', () => {
+    for (let game = 0; game < 40; game++) {
+      const h = new Hands({ topLeft: game % 2 > 0, iphone: game % 4 > 1, tilt: Math.random() * 30 })
+      const asked: Flip[] = []
+      for (let i = 0; i < 40; i++) {
+        const f = FLIPS[Math.floor(Math.random() * 4)]
+        const crooked = (Math.random() - 0.5) * 50
+        asked.push(f)
+        h.next()
+        h.turn(f, 250 + Math.random() * 900, 180, Math.random() < 0.3 ? 400 : 0, crooked)
+        // Hands straighten out again, but never quite.
+        h.straighten(Math.random() * 16 - 8, Math.random() * 30 - 15)
+      }
+      expect(h.got.map((g) => g.move)).toEqual(asked)
+    }
+  })
+
+  it('can be told that it has them the wrong way round', () => {
+    const h = new Hands({ topLeft: true, iphone: true, tilt: 0 })
+    h.reader.swapSides()
+    for (const f of FLIPS) {
+      h.next()
+      h.turn(f)
+    }
+    expect(h.got.map((g) => g.move)).toEqual(['towards', 'away', 'right', 'left'])
   })
 })
 

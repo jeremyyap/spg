@@ -432,7 +432,7 @@ class Grill {
             this.meat.land('lift')
             this.stage = 0
           }
-          const fall = clamp((ms - 800) / 450)
+          const fall = clamp((ms - 700) / 400)
           group.position.y += (1 - fall * fall) * 5
         }
       }

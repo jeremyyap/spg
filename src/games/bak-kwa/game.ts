@@ -5,7 +5,7 @@ import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { cue, WORDS } from './cue'
-import { FLIP_MS, judge, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, TIMING, type Kind, type Move, type Verdict } from './rules'
+import { FLIP_MS, judge, OPPOSITE, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, TIMING, type Kind, type Move, type Verdict } from './rules'
 import type { BakKwaScene } from './scene'
 
 /** Time to read the screen and get a grip before the practice slice starts to cook. */
@@ -33,6 +33,8 @@ interface Cook {
   /** A bot's next move. */
   plan: { move: Move; at: number }
   burnt: boolean
+  /** How many moves in a row were the exact opposite of what was asked. */
+  opposites: number
 }
 
 interface Label { root: HTMLElement; score: HTMLElement; cue: HTMLElement; pop: HTMLElement }
@@ -51,7 +53,7 @@ abstract class Grilling {
     protected readonly sound: Sound,
     protected readonly send: (id: string, msg: BakKwaTvMsg) => void,
   ) {
-    this.cooks = seats.map(() => ({ step: 0, sideAt: Infinity, told: false, plan: { move: 'lift', at: Infinity }, burnt: false }))
+    this.cooks = seats.map(() => ({ step: 0, sideAt: Infinity, told: false, plan: { move: 'lift', at: Infinity }, burnt: false, opposites: 0 }))
     for (const s of seats) {
       const score = el('b', {}, '')
       const cueBox = el('div', { class: 'cue-box' })
@@ -64,6 +66,8 @@ abstract class Grilling {
     scene.setCues(true)
   }
 
+  /** How many opposite moves in a row it takes to blame the phone. */
+  protected abstract readonly patience: number
   protected abstract kind(i: number): Kind
   protected abstract wanted(i: number): Move
   /** A move was made. `ms` is how long the side had been cooking. */
@@ -108,7 +112,23 @@ abstract class Grilling {
     if (m.t === 'bk-moving') this.hold(i, m.on)
     else if (MOVES.includes(m.move) && Number.isFinite(m.ms))
       // Nobody can start a move in the future.
-      this.moved(i, m.move, Math.max(0, Math.min(m.ms, performance.now() - c.sideAt)))
+      this.moved(i, this.straighten(i, m.move), Math.max(0, Math.min(m.ms, performance.now() - c.sideAt)))
+  }
+
+  /**
+   * Someone may flip the wrong way once. If it keeps being the exact opposite,
+   * the phone has its sides swapped, so put that right and count this one.
+   */
+  private straighten(i: number, move: Move): Move {
+    const c = this.cooks[i]
+    const wanted = this.wanted(i)
+    if (OPPOSITE[move] !== wanted) c.opposites = 0
+    else if (++c.opposites >= this.patience) {
+      c.opposites = 0
+      this.send(this.seats[i].id, { t: 'bk-swap' })
+      return wanted
+    }
+    return move
   }
 
   resume(id: string) {
@@ -191,6 +211,7 @@ abstract class Grilling {
 export class BakKwaPractice extends Grilling implements TutorialInfo {
   readonly title = 'Bak Kwa Grill'
   readonly goal = 'Your phone is the meat. Hold it flat with both hands, and flip it when the edges glow.'
+  protected readonly patience = 2
   private readonly learnt: number[]
 
   constructor(...args: ConstructorParameters<typeof Grilling>) {
@@ -243,6 +264,7 @@ export class BakKwaPractice extends Grilling implements TutorialInfo {
 
 /** A minute of grilling. Everyone gets the same slices in the same order. */
 export class BakKwa extends Grilling implements Minigame {
+  protected readonly patience = 3
   private phase: 'cook' | 'last' | 'done' = 'cook'
   private since = performance.now()
   private beeped = 0
