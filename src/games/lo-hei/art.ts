@@ -1,5 +1,5 @@
 import './art.css'
-import type { Action, IngredientId } from './ingredients'
+import { ingredient, type Action, type IngredientId } from './ingredients'
 
 const INK = '#1c1a1f'
 const leaf = (d: string, fill = '#4fa53d') => `<path d="${d}" fill="${fill}"/>`
@@ -54,45 +54,69 @@ const svg = (body: string, box = '0 0 100 100') => {
 
 export const picture = (id: IngredientId) => svg(ART[id])
 
-const SKIN = '#ffe2c4'
-/** A pointing hand whose fingertip is at 50, 6. */
-const FINGER = `<path d="M43 14c0-11 14-11 14 0v32c3-5 12-4 12 3 4-4 11-2 11 4 5-2 9 1 9 6v17c0 15-10 24-24 24h-8c-9 0-14-4-19-12L22 64c-4-8 5-13 10-7l11 11z" fill="${SKIN}"/><path d="M57 46v12M69 50v10M80 54v8" fill="none"/>`
-/** In a right hand, seen from the front: the palm is on the right and the fingers come round the left. */
-const PHONE = `<g transform="translate(100 0) scale(-1 1)"><rect x="27" y="4" width="46" height="84" rx="8" fill="${INK}"/><rect x="32" y="13" width="36" height="64" fill="#fff8e9" stroke="none"/>
-  <path d="M27 48c-12-1-14 10-10 20l8 26c1 4 4 6 8 6h26c5 0 9-4 9-9" fill="${SKIN}"/>${[46, 57, 68, 79].map((y) => `<rect x="63" y="${y}" width="17" height="10" rx="5" fill="${SKIN}"/>`).join('')}</g>`
+// ---- How to do each action ----
+// Three signs only: a dot for a fingertip, a phone, and red arrows for the way
+// they go. Drawn on a 160 by 160 grid with the ingredient in the middle.
 
-// One hand, with a thumb and finger that turn at the knuckle. The outlines go
-// under all of the skin, so that the parts join up.
-const FINGER_BONE = 'M128 114L118 46'
-const THUMB_BONE = 'M112 140L50 130'
-const PALM = 'M128 118C150 112 168 132 176 172L138 178C118 170 104 152 112 134Z'
-const limb = (name: string, d: string, width: number, color: string) => `<path class="${name}" d="${d}" fill="none" stroke="${color}" stroke-width="${width}"/>`
-const PINCH = [[INK, 6], [SKIN, 0]].map(([color, edge]) =>
-  limb('point', FINGER_BONE, 18 + +edge, `${color}`) + limb('thumb', THUMB_BONE, 20 + +edge, `${color}`) +
-  `<path d="${PALM}" fill="${color}" stroke="${color}" stroke-width="${10 + +edge}"/>`).join('') +
-  '<path d="M136 136c8-2 15 2 19 9M133 150c8-3 16 1 21 8" fill="none"/>'
+const RED = '#d7232b'
+const head = (x: number, y: number, turn: number) => `<path d="M-11-11L0 0L-11 11" transform="translate(${x} ${y}) rotate(${turn})"/>`
+/** A red line with a white edge, so that it shows on any ingredient. */
+const arrow = (line: string, ...heads: string[]) =>
+  [['#fff', 17], [RED, 8]].map(([color, width]) => `<g fill="none" stroke="${color}" stroke-width="${width}"><path d="${line}"/>${heads.join('')}</g>`).join('')
+const ACROSS = arrow('M42 142H118', head(118, 142, 0), head(42, 142, 180))
+const UP_DOWN = arrow('M138 42V118', head(138, 118, 90), head(138, 42, -90))
 
-/** Two arrows beside the fingers, towards each other or away from each other. */
-const arrows = (apart: boolean) => {
-  const one = apart ? 'M12 0H46M34-13L47 0L34 13' : 'M50 0H16M28-13L15 0L28 13'
-  const both = (color: string, width: number) =>
-    [0, 180].map((turn) => `<path d="${one}" transform="rotate(${turn})" fill="none" stroke="${color}" stroke-width="${width}"/>`).join('')
-  return `<g class="arrows" transform="translate(46 53) rotate(-50)">${both('#fff', 19)}${both('#d7232b', 10)}</g>`
+const dot = (x: number, y: number, name = 'dot') =>
+  `<g class="${name}"><circle cx="${x}" cy="${y}" r="20" fill="${INK}" fill-opacity=".22" stroke="none"/><circle cx="${x}" cy="${y}" r="12.5" fill="${INK}" stroke="#fff" stroke-width="4"/></g>`
+const food = (id: IngredientId, x = 26, y = 26, size = 108) => `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 100 100">${ART[id]}</svg>`
+/** A phone standing up, with its middle at x, y. */
+const phone = (x: number, y: number, id?: IngredientId) =>
+  `<g class="phone"><rect x="${x - 29}" y="${y - 49}" width="58" height="98" rx="11" fill="${INK}"/><rect x="${x - 23}" y="${y - 41}" width="46" height="82" rx="4" fill="#fff" stroke="none"/>${id ? food(id, x - 21, y - 21, 42) : ''}</g>`
+const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`
+
+/** Two fingertips on a slant, the way a thumb and finger land. */
+const pinch = (apart: boolean) => {
+  const [line, end, turn] = apart ? ['M26 0H58', 58, 0] : ['M62 0H28', 28, 180]
+  const half = arrow(line, head(+end, 0, +turn)) + dot(0, 0)
+  return `<g transform="translate(80 80) rotate(-45)">${half}<g transform="rotate(180)">${half}</g></g>`
 }
 
-/** The hand that shows an action. The page's CSS moves it, by action. */
-export function handFor(action: Action, canMove: boolean): HTMLElement {
-  const hand = document.createElement('div')
-  if (action === 'squeeze' || action === 'open') {
-    hand.className = `hand pinch ${action}`
-    hand.append(svg(arrows(action === 'open') + `<g class="pinching"><g transform="translate(5 -5) scale(.88)">${PINCH}</g></g>`, '0 0 160 160'))
-    return hand
-  }
-  const holdsPhone = canMove && ['grate', 'pound', 'pour'].includes(action)
-  hand.className = `hand ${holdsPhone ? 'phone' : 'finger'} ${action}`
-  hand.append(svg(holdsPhone ? PHONE : FINGER, '0 0 100 104'))
-  return hand
+/** What the moves look like with motion, where the phone itself is the tool. */
+const MOVES: Partial<Record<Action, (id: IngredientId) => string>> = {
+  grate: (id) => phone(80, 70, id) + ACROSS,
+  pound: (id) => phone(72, 80, id) + UP_DOWN,
+  // The phone tips to the left, which is easiest in a right hand. Either side counts.
+  pour: (id) => {
+    const color = hex(ingredient(id).pieces.colors[0])
+    return `<g class="stream"><path d="M58 104V146" fill="none" stroke-width="15"/><ellipse cx="58" cy="149" rx="25" ry="7" fill="${color}"/><path d="M58 104V148" fill="none" stroke="${color}" stroke-width="9"/></g>` +
+      phone(98, 66, id) + arrow('M74 9A62 62 0 0 0 36 52', head(36, 52, 98))
+  },
 }
+const TOUCHES: Record<Action, (id: IngredientId) => string> = {
+  grate: (id) => food(id) + arrow('M36 80H124', head(124, 80, 0), head(36, 80, 180)) + dot(80, 80),
+  pound: (id) => food(id) + arrow('M80 36V124', head(80, 124, 90), head(80, 36, -90)) + dot(80, 80),
+  pour: (id) => food(id) + dot(80, 80) + `<circle class="filling" cx="80" cy="80" r="30" fill="none" stroke="${RED}" stroke-width="8" pathLength="100" stroke-dasharray="100" transform="rotate(-90 80 80)"/>`,
+  slice: (id) => food(id) + arrow('M24 80H136', head(136, 80, 0)) + dot(24, 80),
+  squeeze: (id) => food(id) + pinch(false),
+  open: (id) => food(id) + pinch(true),
+  peel: (id) => food(id, 40, 38, 80) + arrow('M52 27A60 60 0 1 0 104 25', head(104, 25, 198)) + dot(80, 20),
+  chop: (id) => food(id) + `<circle class="ripple" cx="80" cy="80" r="34" fill="none" stroke="${RED}" stroke-width="7"/>` + dot(80, 80),
+}
+
+/** An ingredient with a moving picture of what to do to it. */
+export function demo(id: IngredientId, action: Action, canMove: boolean): HTMLElement {
+  const move = canMove ? MOVES[action] : undefined
+  const root = document.createElement('div')
+  root.className = `howto ${move ? 'moves' : 'touches'} ${action}`
+  root.setAttribute('role', 'img')
+  root.setAttribute('aria-label', ingredient(id).name)
+  root.append(svg((move ?? TOUCHES[action])(id), '0 0 160 160'))
+  return root
+}
+
+/** The same signs on their own, for the tutorial. */
+export const tapDot = () => svg(dot(80, 80), '0 0 160 160')
+export const shakingPhone = () => svg(phone(72, 80) + UP_DOWN, '0 0 160 160')
 
 export const WORDS: Record<Action, string> = {
   grate: 'Grate', pound: 'Pound', pour: 'Pour', slice: 'Slice',

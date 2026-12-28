@@ -1,7 +1,7 @@
 import { el } from '../../shared/dom'
 import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
 import type { Synth } from '../../shared/synth'
-import { handFor, picture, WORDS } from './art'
+import { demo, picture, WORDS } from './art'
 import { gestureFor, isDone, type Gesture, type Motion, type Touch } from './gestures'
 import { ingredient, type Action, type IngredientId } from './ingredients'
 import { LOCKOUT_MS, TOO_SOON_MS } from './rules'
@@ -25,7 +25,7 @@ class Station {
   constructor(private readonly host: PhoneScreen, private readonly onDone: () => void) {}
 
   set(id: IngredientId) {
-    const { action, name, pieces } = ingredient(id)
+    const { action, pieces } = ingredient(id)
     if (!action) return
     this.action = action
     this.gesture = gestureFor(action, this.host.canMove())
@@ -35,7 +35,7 @@ class Station {
       pile.append(el('i', { style: `background:#${pieces.colors[i % pieces.colors.length].toString(16).padStart(6, '0')}` }))
     this.root.replaceChildren(
       el('p', { class: 'big' }, WORDS[action]),
-      el('div', { class: 'board' }, el('div', { class: 'food', role: 'img', 'aria-label': name }, picture(id)), handFor(action, this.host.canMove())),
+      demo(id, action, this.host.canMove()),
       pile)
   }
 
@@ -63,7 +63,7 @@ class Station {
     const filled = Math.round(g.progress * PILE)
     this.root.querySelectorAll('.pile i').forEach((i, n) => i.classList.toggle('on', n < filled))
     if (stepped) {
-      this.root.querySelector('.food')?.animate(
+      this.root.querySelector('.howto')?.animate(
         [{ transform: 'scale(1.12) rotate(4deg)' }, { transform: 'none' }], { duration: 130, easing: 'ease-out' })
       stepSound(this.host.sound, this.action!)
     }

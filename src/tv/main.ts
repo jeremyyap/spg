@@ -37,7 +37,7 @@ const scene = () => scenes[chosen]
 /** What the lobby and the results say about each game. */
 const NOTES: Record<GameId, { rules: string[]; tie: string }> = {
   'lo-hei': {
-    rules: ['Prepare: copy the hand on your phone.', 'Plate: tap what the TV shows.', 'Toss: shake like it’s New Year.'],
+    rules: ['Prepare: copy the moves on your phone.', 'Plate: tap what the TV shows.', 'Toss: shake like it’s New Year.'],
     tie: 'Equal scores go to the faster plater.',
   },
   'bak-kwa': {

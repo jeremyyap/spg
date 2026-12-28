@@ -26,7 +26,7 @@ input::placeholder { color: #1c1a1f40; }
 
 /* Preparing an ingredient: the word, the food with a moving hand, and the pile it turns into. */
 .station { width: 100%; display: grid; justify-items: center; gap: min(1.4rem, 2.4vh); }
-.board { width: min(74vw, 46vh); }
+.howto { width: min(74vw, 46vh); }
 svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .pile { display: flex; gap: .3rem; width: min(74vw, 46vh); }
 .pile i { flex: 1; height: 1.5rem; border: 2px solid var(--ink); opacity: .22; }
@@ -36,7 +36,7 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .count { font-size: 2.6rem; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
 
 [data-screen='tutorial'] #ui { justify-content: space-evenly; gap: .4rem; }
-[data-screen='tutorial'] .board, [data-screen='tutorial'] .pile { width: min(68vw, 40vh); }
+[data-screen='tutorial'] .howto, [data-screen='tutorial'] .pile { width: min(68vw, 40vh); }
 button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font-weight: 700; }
 button[hidden] { display: none; }
 [data-screen='starting'] .big { font-size: clamp(5rem, 38vmin, 15rem); font-variant-numeric: tabular-nums; }
@@ -46,7 +46,7 @@ button[hidden] { display: none; }
 .who .plain { display: block; margin: 0 auto; font-size: 1rem; }
 .try { width: 100%; display: grid; justify-items: center; gap: .3rem; }
 [data-screen='lobby'] .big { font-size: 2.4rem; }
-[data-screen='lobby'] .board, [data-screen='lobby'] .pile { width: min(58vw, 32vh); }
+[data-screen='lobby'] .howto, [data-screen='lobby'] .pile { width: min(58vw, 32vh); }
 
 /* Plating */
 [data-screen='tray'] #ui, [data-screen='plate'] #ui { gap: .7rem; }
@@ -68,11 +68,11 @@ button[hidden] { display: none; }
   #ui { gap: .4rem; }
   [data-screen='prep'] #ui { flex-direction: row; }
   .station { grid-template-columns: 1fr auto; align-items: center; }
-  .station .board { grid-column: 2; grid-row: 1 / 3; width: 66vh; }
+  .station .howto { grid-column: 2; grid-row: 1 / 3; width: 66vh; }
   .station .pile { width: 100%; }
   [data-screen='lobby'] #ui { display: grid; grid-template-columns: 1fr 1.4fr; place-items: center; }
   [data-screen='lobby'] .try { grid-column: 2; grid-row: 1 / 4; }
-  [data-screen='lobby'] .station .board { width: 50vh; }
+  [data-screen='lobby'] .station .howto { width: 50vh; }
   .tray { max-width: none; max-height: none; }
   .tray button { flex-direction: row; }
 }
