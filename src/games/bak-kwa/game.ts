@@ -1,0 +1,345 @@
+import { el } from '../../shared/dom'
+import { PLAY_SECONDS } from '../../shared/format'
+import type { BakKwaTvMsg, PhoneMsg } from '../../shared/protocol'
+import type { Minigame, Result, Seat } from '../../tv/minigame'
+import type { Sound } from '../../tv/sound'
+import type { TutorialInfo } from '../../tv/tutorial'
+import { cue, WORDS } from './cue'
+import { FLIP_MS, judge, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, TIMING, type Kind, type Move, type Verdict } from './rules'
+import type { BakKwaScene } from './scene'
+
+/** Time to read the screen and get a grip before the practice slice starts to cook. */
+const READ_MS = 5000
+/** How long after the end a move that began in time may still arrive. */
+const LATE_SECONDS = 1
+/** The end, with a moment to look at the plates. */
+const LAST_SECONDS = 2.4
+const MOVES: Move[] = [...PRACTICE]
+
+const SAYS: Record<Verdict, string> = {
+  raw: 'Still raw!', early: 'Too early!', perfect: 'Perfect!', late: 'Too late!', burnt: 'Chao ta!',
+}
+const plainWord = (move: Move) => WORDS[move].toLowerCase().replace('!', '')
+
+interface Cook {
+  /** Goes up with every side, so that a late message can't count for the wrong one. */
+  step: number
+  /** When this side landed, or will land. */
+  sideAt: number
+  /** The side is on the grill, and the phone knows. */
+  told: boolean
+  /** The phone is turning over right now, so the meat is off the grill since then. */
+  heldAt?: number
+  /** A bot's next move. */
+  plan: { move: Move; at: number }
+  burnt: boolean
+}
+
+interface Label { root: HTMLElement; score: HTMLElement; cue: HTMLElement; pop: HTMLElement }
+
+/** What practice and the real thing share: a grill for everyone, cooking at its own pace. */
+abstract class Grilling {
+  protected readonly cooks: Cook[]
+  protected readonly labels: Label[] = []
+  /** Goes over the scene: a name, what to do and how it went, for each grill. */
+  readonly live = el('div', { class: 'grills' })
+  private readonly sizzle: (gain: number) => void
+
+  constructor(
+    protected readonly seats: Seat[],
+    protected readonly scene: BakKwaScene,
+    protected readonly sound: Sound,
+    protected readonly send: (id: string, msg: BakKwaTvMsg) => void,
+  ) {
+    this.cooks = seats.map(() => ({ step: 0, sideAt: Infinity, told: false, plan: { move: 'lift', at: Infinity }, burnt: false }))
+    for (const s of seats) {
+      const score = el('b', {}, '')
+      const cueBox = el('div', { class: 'cue-box' })
+      const pop = el('div', { class: 'pop' })
+      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, el('span', {}, s.name), score), cueBox, pop)
+      this.labels.push({ root: label, score, cue: cueBox, pop })
+      this.live.append(label)
+    }
+    this.sizzle = sound.sizzle(0.18)
+    scene.setCues(true)
+  }
+
+  protected abstract kind(i: number): Kind
+  protected abstract wanted(i: number): Move
+  /** A move was made. `ms` is how long the side had been cooking. */
+  protected abstract moved(i: number, move: Move, ms: number): void
+
+  protected stopCooking() {
+    this.sizzle(0)
+    this.scene.setCues(false)
+    this.labels.forEach((l) => l.cue.replaceChildren())
+  }
+
+  /** The next side will be on the grill after `ms`. */
+  protected nextSide(i: number, ms: number) {
+    const c = this.cooks[i]
+    c.step++
+    c.sideAt = performance.now() + ms
+    c.told = c.burnt = false
+    this.hold(i, false)
+    if (this.seats[i].bot && ms < Infinity) this.planBot(i)
+  }
+
+  private hold(i: number, on: boolean) {
+    this.cooks[i].heldAt = on ? performance.now() : undefined
+    this.scene.grill(i).holding = on
+  }
+
+  /** Decent, but not a machine. */
+  private planBot(i: number) {
+    const { perfect, late } = TIMING[this.kind(i)]
+    this.cooks[i].plan = {
+      move: Math.random() < 0.08 ? MOVES[Math.floor(Math.random() * MOVES.length)] : this.wanted(i),
+      at: perfect + (late - perfect) * (0.5 + (Math.random() + Math.random() - 1) * 1.3),
+    }
+  }
+
+  onPhone(id: string, m: PhoneMsg) {
+    const i = this.seats.findIndex((s) => s.id === id)
+    const c = this.cooks[i]
+    if (!c) return
+    if (m.t === 'bye') this.hold(i, false)
+    if ((m.t !== 'bk-moving' && m.t !== 'bk-move') || m.step !== c.step || !c.told) return
+    if (m.t === 'bk-moving') this.hold(i, m.on)
+    else if (MOVES.includes(m.move) && Number.isFinite(m.ms))
+      // Nobody can start a move in the future.
+      this.moved(i, m.move, Math.max(0, Math.min(m.ms, performance.now() - c.sideAt)))
+  }
+
+  resume(id: string) {
+    const i = this.seats.findIndex((s) => s.id === id)
+    if (i < 0) return
+    this.hold(i, false)
+    if (this.cooks[i].told) this.tellSide(i)
+  }
+
+  private tellSide(i: number) {
+    const c = this.cooks[i]
+    const { perfect, late, burnt } = TIMING[this.kind(i)]
+    const elapsed = Math.round(performance.now() - c.sideAt)
+    this.send(this.seats[i].id, { t: 'bk-side', step: c.step, elapsed, lock: REGRIP_MS - FLIP_MS, perfect, late, burnt })
+  }
+
+  /** Cooks every side. It runs on real time and not on frames, so that a slow TV changes nothing. */
+  protected cook(ring: boolean) {
+    this.cooks.forEach((c, i) => {
+      const now = performance.now()
+      const grill = this.scene.grill(i)
+      if (now < c.sideAt) return grill.setRing()
+      if (!c.told) {
+        c.told = true
+        if (!this.seats[i].bot) this.tellSide(i)
+        const card = cue(this.wanted(i))
+        this.labels[i].cue.replaceChildren(card)
+        card.animate([{ transform: 'scale(.7)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' })
+      }
+      const { early, perfect, late, burnt } = TIMING[this.kind(i)]
+      // A side stops cooking while it is held up, because it is scored from then.
+      const ms = (c.heldAt ?? now) - c.sideAt
+      grill.setStage(stage(this.kind(i), ms))
+      if (ring) {
+        const all = burnt + early * 0.3
+        grill.setRing({ at: Math.min(1, ms / all), from: perfect / all, to: late / all })
+      }
+      if (ms > burnt && !c.burnt) {
+        c.burnt = true
+        this.sound.flare()
+      }
+      if (this.seats[i].bot && now > c.sideAt + c.plan.at) this.moved(i, c.plan.move, c.plan.at)
+    })
+  }
+
+  protected pop(i: number, text: string, verdict: Verdict, correct: boolean) {
+    const { pop } = this.labels[i]
+    pop.textContent = text
+    pop.className = `pop ${correct ? verdict : 'wrong'}`
+    pop.getAnimations().forEach((a) => a.cancel())
+    pop.animate([
+      { transform: 'scale(.6)', opacity: 0 },
+      { transform: 'scale(1.08)', opacity: 1, offset: 0.12 },
+      { transform: 'none', opacity: 1, offset: 0.78 },
+      { transform: 'translateY(-30%)', opacity: 0 },
+    ], { duration: 1300, fill: 'forwards' })
+    if (verdict === 'perfect' && correct) this.sound.perfect(i)
+    this.sound.slap(i)
+  }
+
+  /** Fits the grills between these two heights on the screen. */
+  protected layout(top: number, bottom: number) {
+    this.scene.setArea({ x: 0, y: top, w: innerWidth, h: bottom - top })
+    const u = Math.min(innerWidth / 100, innerHeight * 0.0178)
+    this.labels.forEach(({ root, cue, pop }, i) => {
+      const r = this.scene.rect(i)
+      // Fewer players get bigger cards. The usual size fits eight.
+      cue.style.scale = pop.style.scale = String(Math.max(1, Math.min(1.7, r.w / (u * 26), r.h / (u * 22))))
+      root.style.transform = `translate(${r.x}px, ${r.y}px)`
+      root.style.width = `${r.w}px`
+      root.style.height = `${r.h}px`
+    })
+  }
+}
+
+/**
+ * The tutorial: one slice that takes every move once, with a ring that shows
+ * the timing. Nothing counts, and each step waits until the move is right.
+ */
+export class BakKwaPractice extends Grilling implements TutorialInfo {
+  readonly title = 'Bak Kwa Grill'
+  readonly goal = 'Your phone is the meat. Hold it flat with both hands, and flip it when the edges glow.'
+  private readonly learnt: number[]
+
+  constructor(...args: ConstructorParameters<typeof Grilling>) {
+    super(...args)
+    this.learnt = this.seats.map(() => 0)
+    this.labels.forEach((l) => l.cue.append(el('div', { class: 'cue ready' }, el('b', {}, 'A hand on each end'))))
+    this.seats.forEach((_, i) => this.nextSide(i, READ_MS))
+  }
+
+  protected kind(): Kind {
+    return 'plain'
+  }
+
+  protected wanted(i: number) {
+    return PRACTICE[this.learnt[i]]
+  }
+
+  protected moved(i: number, move: Move, ms: number) {
+    const correct = move === this.wanted(i)
+    const { verdict } = judge('plain', ms, correct)
+    this.pop(i, correct ? SAYS[verdict] : `That was ${plainWord(move)}`, verdict, correct)
+    const done = stage('plain', ms)
+    if (correct) this.learnt[i]++
+    if (this.learnt[i] < PRACTICE.length) {
+      this.scene.grill(i).flip(move, done)
+      return this.nextSide(i, FLIP_MS)
+    }
+    this.scene.grill(i).serve(move, done, 'plain')
+    this.nextSide(i, Infinity)
+    this.labels[i].cue.replaceChildren(el('div', { class: 'cue ready' }, el('b', {}, this.seats[i].bot ? 'Ready' : 'Now tap Ready')))
+    if (!this.seats[i].bot) this.send(this.seats[i].id, { t: 'bk-learnt' })
+  }
+
+  override resume(id: string) {
+    super.resume(id)
+    if (this.learnt[this.seats.findIndex((s) => s.id === id)] >= PRACTICE.length) this.send(id, { t: 'bk-learnt' })
+  }
+
+  update() {
+    this.cook(true)
+    const area = this.live.getBoundingClientRect()
+    this.layout(area.top, area.bottom)
+  }
+
+  destroy() {
+    this.stopCooking()
+    this.scene.setPlaces(this.seats.map((s) => s.color))
+  }
+}
+
+/** 45 seconds of grilling. Everyone gets the same slices in the same order. */
+export class BakKwa extends Grilling implements Minigame {
+  private phase: 'cook' | 'last' | 'done' = 'cook'
+  private since = performance.now()
+  private beeped = 0
+  private rested = false
+  private readonly slices = sliceList()
+  private readonly turns: { slice: number; flip: number; score: number; perfects: number }[]
+  private readonly title = el('b', { class: 'phase' }, 'Flip when the edges glow')
+  private readonly clock = el('b', { class: 'clock' })
+  private readonly bar = el('header', { class: 'bar' }, this.title, this.clock)
+  private readonly hud = el('div', { class: 'hud' }, this.live, this.bar)
+
+  constructor(
+    seats: Seat[], scene: BakKwaScene, sound: Sound, root: HTMLElement,
+    send: (id: string, msg: BakKwaTvMsg) => void,
+    private readonly onDone: (results: Result[]) => void,
+  ) {
+    super(seats, scene, sound, send)
+    this.turns = seats.map(() => ({ slice: 0, flip: 0, score: 0, perfects: 0 }))
+    root.append(this.hud)
+    seats.forEach((_, i) => {
+      scene.grill(i).place(this.kind(i))
+      this.labels[i].score.textContent = '0'
+      this.nextSide(i, 0)
+    })
+    sound.gong()
+  }
+
+  protected kind(i: number) {
+    return this.slices[this.turns[i].slice % this.slices.length].kind
+  }
+
+  protected wanted(i: number): Move {
+    const { slice, flip } = this.turns[i]
+    return this.slices[slice % this.slices.length].flips[flip] ?? 'lift'
+  }
+
+  protected moved(i: number, move: Move, ms: number) {
+    if (this.phase === 'done' || (this.phase === 'last' && this.cooks[i].sideAt + ms > this.since)) return
+    const turn = this.turns[i]
+    const wanted = this.wanted(i)
+    const correct = move === wanted
+    const { verdict, points } = judge(this.kind(i), ms, correct)
+    const done = stage(this.kind(i), ms)
+    turn.score += points
+    if (verdict === 'perfect' && correct) turn.perfects++
+    this.labels[i].score.textContent = String(turn.score)
+    const text = correct ? SAYS[verdict] : `Not ${plainWord(move)}!`
+    this.pop(i, points ? `${text} +${points}` : text, verdict, correct)
+    if (wanted === 'lift') {
+      turn.slice++
+      turn.flip = 0
+      this.scene.grill(i).serve(move, done, this.kind(i))
+      this.nextSide(i, SERVE_MS)
+    } else {
+      turn.flip++
+      this.scene.grill(i).flip(move, done)
+      this.nextSide(i, FLIP_MS)
+    }
+  }
+
+  override resume(id: string) {
+    this.send(id, { t: this.phase === 'cook' ? 'bk-hold' : 'bk-rest' })
+    if (this.phase === 'cook') super.resume(id)
+  }
+
+  update() {
+    const s = (performance.now() - this.since) / 1000
+    if (this.phase === 'cook') {
+      const n = Math.max(0, Math.ceil(PLAY_SECONDS - s))
+      this.clock.textContent = String(n)
+      if (n !== this.beeped && n > 0 && n <= 5) this.sound.tick()
+      this.beeped = n
+      if (s > PLAY_SECONDS) this.end()
+      else this.cook(false)
+    } else if (this.phase === 'last') {
+      if (s > LATE_SECONDS && !this.rested) {
+        this.rested = true
+        this.seats.forEach((p) => p.bot || this.send(p.id, { t: 'bk-rest' }))
+      }
+      if (s > LAST_SECONDS) {
+        this.phase = 'done'
+        return this.onDone(this.turns.map((t) => ({ score: t.score, tieBreak: t.perfects })))
+      }
+    }
+    this.layout(this.bar.offsetHeight, innerHeight)
+  }
+
+  private end() {
+    this.phase = 'last'
+    this.since = performance.now()
+    this.title.textContent = 'Time’s up'
+    this.stopCooking()
+    this.sound.gong()
+  }
+
+  destroy() {
+    this.stopCooking()
+    this.hud.remove()
+  }
+}

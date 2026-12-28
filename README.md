@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The first minigame is **Lo Hei**.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei** and **Bak Kwa Grill**. Each one starts with a tutorial that waits until everyone is ready, then plays for 45 seconds.
 
 ## Lo Hei
 
@@ -27,6 +27,18 @@ The most points wins, and a tie goes to the faster plater.
 | Coriander | Chop: tap fast | |
 
 Five-spice, pepper, pickled ginger and sesame come ready to use, so they only appear when plating. It seats up to 8. Someone playing alone gets a bot.
+
+## Bak Kwa Grill
+
+Your phone is the slice of bak kwa. Hold it flat and sideways, with a hand on each end, and flip it the way the TV says: away, towards you, left or right. For left and right, let go with one hand and grab the other end. When a slice is done, the TV says to lift it off the grill.
+
+- Flip when the edges glow gold. Perfect is worth 3 points, a little early or late is worth 1, and raw or burnt is worth 0.
+- A wrong flip still counts, but for 1 point at most.
+- Each slice needs 1 to 4 flips, and you don't know how many. Everyone gets the same slices in the same order.
+- Thin slices cook fast, thick ones cook slowly, and sugary ones are perfect for only a moment.
+- How fast you flip is never measured. The time counts from when the phone starts to move, so slow and safe scores the same.
+
+The most points after 45 seconds wins, and a tie goes to whoever had more perfect sides. A phone that can't feel itself turning swipes to flip and taps to lift.
 
 ## Run it at home
 
@@ -59,8 +71,13 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/phone/` | The controller: joining, motion sensors and fingers. |
 | `src/games/lo-hei/` | The minigame. |
 | `src/tv/tutorial.ts` | The tutorial before every minigame. Each game supplies its own steps. |
+| `src/games/bak-kwa/` | The other minigame. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
 To tune Lo Hei, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
+
+To tune Bak Kwa Grill, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
+
+To add a minigame, list it in `src/shared/games.ts`, then give it a scene, a game and a tutorial in `src/tv/main.ts` and a phone side in `src/phone/main.ts`.
 
 `npm test` checks the rules and the actions, and `npm run build` checks the types.

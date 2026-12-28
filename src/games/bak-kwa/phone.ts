@@ -1,0 +1,156 @@
+import { el } from '../../shared/dom'
+import type { BakKwaPhoneMsg, BakKwaTvMsg } from '../../shared/protocol'
+import type { Synth } from '../../shared/synth'
+import type { Motion, Touch, Vec } from '../lo-hei/gestures'
+import { FlipReader, SwipeReader } from './flips'
+import type { Move } from './rules'
+
+export interface PhoneScreen {
+  show(name: string, ...children: (Node | string)[]): void
+  send(m: BakKwaPhoneMsg): void
+  /** Whether this phone can feel itself turning. If not, swipes stand in. */
+  canFlip(): boolean
+  sound: Synth
+}
+
+/**
+ * Which way the screen's text runs, seen from the phone: x is right and y is
+ * up when it is held upright. An upright page is drawn sideways by the CSS, so
+ * there the text runs down the page.
+ */
+function screenRight(): { right: Vec; long: Vec } {
+  const old = (window as { orientation?: number }).orientation
+  const angle = ((screen.orientation?.angle ?? old ?? 0) + 360) % 360
+  const sideways = innerWidth > innerHeight
+  const at = Math.round((angle + (sideways ? 0 : 90)) / 90) % 4
+  const right = ([[1, 0, 0], [0, -1, 0], [-1, 0, 0], [0, 1, 0]] as Vec[])[at]
+  return { right, long: right.map(Math.abs) as Vec }
+}
+
+/** Bak Kwa Grill on the phone. It only says which moves were made, and when. */
+export class BakKwaPhone {
+  private step = -1
+  private sideAt = 0
+  private playing = false
+  private practising = false
+  private lesson?: HTMLElement
+  private readonly flips: FlipReader
+  private readonly swipes: SwipeReader
+  private timers: number[] = []
+  private sizzle?: (gain: number) => void
+
+  constructor(private readonly host: PhoneScreen) {
+    const move = (m: Move, at: number) => this.moved(m, at)
+    const moving = (on: boolean) => this.playing && host.send({ t: 'bk-moving', step: this.step, on })
+    this.flips = new FlipReader({ move, start: () => moving(true), cancel: () => moving(false) }, screenRight)
+    this.swipes = new SwipeReader({ move })
+  }
+
+  stop() {
+    this.rest()
+    this.practising = false
+  }
+
+  /** What the phone shows during the practice slice. */
+  practise(): HTMLElement {
+    this.practising = true
+    this.flips.calibrate()
+    return (this.lesson = this.hint())
+  }
+
+  /** The practice slice is done. The screen can be the right way up again, for the Ready button. */
+  learnt() {
+    this.lesson?.replaceChildren(el('p', { class: 'big' }, 'You’ve got it'))
+    this.lesson?.classList.remove('turned')
+  }
+
+  /** The countdown, while the hands find their place. */
+  getReady(clock: HTMLElement): HTMLElement {
+    this.flips.calibrate()
+    return this.flat(el('p', { class: 'small' }, this.host.canFlip() ? 'Hold me flat, a hand on each end' : 'Get ready to swipe'), clock)
+  }
+
+  motion(m: Motion) {
+    if (this.host.canFlip()) this.flips.motion(m)
+  }
+
+  touch(t: Touch) {
+    if (!this.host.canFlip()) this.swipes.touch(t)
+  }
+
+  on(m: BakKwaTvMsg) {
+    switch (m.t) {
+      case 'bk-hold':
+        this.rest()
+        this.flips.calibrate()
+        return this.host.show('grill', this.hint())
+      case 'bk-side': {
+        this.rest()
+        this.playing = true
+        this.step = m.step
+        this.sideAt = performance.now() - m.elapsed
+        this.after(m.lock - m.elapsed, () => {
+          this.flips.arm()
+          this.swipes.arm()
+        })
+        this.startSounds(m)
+        if (!this.practising && document.body.dataset.screen !== 'grill') this.host.show('grill', this.hint())
+        return
+      }
+      case 'bk-rest':
+        this.rest()
+        return this.host.show('look', el('p', { class: 'big' }, 'Look up'))
+    }
+  }
+
+  private moved(move: Move, at: number) {
+    if (!this.playing) return
+    const step = this.step
+    const ms = Math.round(at - this.sideAt)
+    this.rest()
+    this.host.send({ t: 'bk-move', step, move, ms })
+    this.host.sound.hiss(3600, 1500, 0.25, 0.4)
+  }
+
+  private rest() {
+    this.playing = false
+    this.flips.disarm()
+    this.swipes.disarm()
+    this.timers.forEach((t) => window.clearTimeout(t))
+    this.timers = []
+    this.sizzle?.(0)
+    this.sizzle = undefined
+  }
+
+  private after(ms: number, run: () => void) {
+    this.timers.push(window.setTimeout(run, Math.max(0, ms)))
+  }
+
+  /** The slice sizzles in your hands, with a ting when it is perfect. */
+  private startSounds(m: { elapsed: number; perfect: number; late: number; burnt: number }) {
+    const { sound } = this.host
+    const sizzle = (this.sizzle = sound.sizzle(0.12))
+    const at = (ms: number, run: () => void) => ms > m.elapsed && this.after(ms - m.elapsed, run)
+    at(m.perfect * 0.6, () => sizzle(0.25))
+    at(m.perfect, () => {
+      sizzle(0.4)
+      sound.tone(2093, 2093, 0.5, 0.3, 'triangle')
+      sound.tone(3136, 3136, 0.4, 0.15, 'triangle')
+    })
+    at(m.late, () => sizzle(0.7))
+    at(m.burnt, () => sound.hiss(300, 1200, 0.5, 0.5))
+  }
+
+  // ---- Screens ----
+
+  private hint() {
+    return this.host.canFlip()
+      ? this.flat(el('p', { class: 'big' }, 'Eyes on the TV'), el('p', { class: 'small' }, 'Hold me flat, a hand on each end. Hold on tight. Slow flips score the same.'))
+      : this.flat(el('div', { class: 'swipe-slice' }), el('p', { class: 'small' }, 'Swipe the way the arrow points. Tap to lift.'))
+  }
+
+  /** Text for a phone that is held sideways, unless it is only swiped. */
+  private flat(...children: Node[]) {
+    return el('div', { class: this.host.canFlip() ? 'flat turned' : 'flat' }, ...children)
+  }
+}

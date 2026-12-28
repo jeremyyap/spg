@@ -1,5 +1,6 @@
 import { el } from '../../shared/dom'
-import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
+import type { LoHeiTvMsg, PhoneMsg } from '../../shared/protocol'
+import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
 import { PICTURES } from './designs'
@@ -9,14 +10,6 @@ import {
   shuffle, swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, type Tally,
 } from './rules'
 import type { LoHeiScene } from './scene'
-
-export interface Seat {
-  id: string
-  name: string
-  color: string
-  ink: string
-  bot: boolean
-}
 
 type Phase = 'prep' | 'tray' | 'plate' | 'tip' | 'reveal' | 'call' | 'toss' | 'settle' | 'done'
 
@@ -28,7 +21,7 @@ const FASTEST_PREP_MS = 250
 
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
 
-export class LoHei {
+export class LoHei implements Minigame {
   private phase: Phase = 'prep'
   private since = 0
   private beeped = 0
@@ -56,7 +49,7 @@ export class LoHei {
     private readonly sound: Sound,
     root: HTMLElement,
     private readonly send: (id: string, msg: LoHeiTvMsg) => void,
-    private readonly onDone: (results: { score: number; tieBreak: number }[]) => void,
+    private readonly onDone: (results: Result[]) => void,
   ) {
     this.tallies = seats.map(() => ({ prepared: 0, plated: 0, tapMs: 0 }))
     this.platedPrompts = seats.map(() => new Set())
@@ -83,7 +76,7 @@ export class LoHei {
   // ---- Phones ----
 
   /** Counts come from the phones, so check them before they score. */
-  onPhone(id: string, m: LoHeiPhoneMsg) {
+  onPhone(id: string, m: PhoneMsg) {
     const i = this.seats.findIndex((s) => s.id === id)
     if (i < 0) return
     const tally = this.tallies[i]
@@ -132,7 +125,6 @@ export class LoHei {
     this.labels[i].now.replaceChildren(picture(this.list[this.tallies[i].prepared % this.list.length]))
   }
 
-  /** Brings a phone that has just reconnected back into the game. */
   resume(id: string) {
     const i = this.seats.findIndex((s) => s.id === id)
     if (i < 0) return

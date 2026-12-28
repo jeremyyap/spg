@@ -1,10 +1,9 @@
 import * as THREE from 'three'
+import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
 import { arrange } from './arrange'
 import { DESIGNS, type DesignId } from './designs'
 import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
 import { COVERED_SECONDS, Smoke } from './smoke'
-
-export interface Rect { x: number; y: number; w: number; h: number }
 
 /** How many prepared and plated pieces a place shows. */
 const MAX_PIECES = 460
@@ -35,7 +34,6 @@ const lambert = (color: THREE.ColorRepresentation) => new THREE.MeshLambertMater
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 /** Most pieces stay low and a few fly. */
 const randomLeap = () => 0.25 + 0.75 * Math.random() ** 1.8
-const damp = (from: number, to: number, rate: number, dt: number) => to + (from - to) * Math.exp(-rate * dt)
 
 interface Piece {
   ball: boolean
@@ -410,14 +408,11 @@ const bowlRim = new THREE.TorusGeometry(0.495, 0.026, 8, 40).rotateX(Math.PI / 2
 const bowlInk = new THREE.MeshLambertMaterial({ color: 0xfff8e9, side: THREE.DoubleSide })
 const rimInk = lambert(0xd7232b)
 
-/** How many places go in each row. */
-const ROWS: Record<number, number[]> = {
-  1: [1], 2: [2], 3: [2, 1], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [4, 3], 8: [4, 4],
-}
+/** What the sample plate holds. */
+const SAMPLE: IngredientId[] = ['fish', 'carrot', 'radish', 'cucumber', 'pomelo', 'peanuts', 'crackers', 'coriander']
 
 /** Draws every place in its own part of the screen. */
-export class LoHeiScene {
-  readonly renderer: THREE.WebGLRenderer
+export class LoHeiScene implements PartyScene {
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(28, 1, 0.5, 90)
   private places: Place[] = []
@@ -432,12 +427,7 @@ export class LoHeiScene {
   private above = 0
   private height = 0
 
-  constructor(canvas: HTMLCanvasElement) {
-    this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
-    this.renderer.shadowMap.enabled = true
-    this.renderer.autoClear = false
-    this.renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
-    this.renderer.setClearColor(0xfff8e9)
+  constructor(private readonly renderer: THREE.WebGLRenderer) {
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9c9b4, 2.1))
     const sun = new THREE.DirectionalLight(0xfff3dc, 1.9)
     sun.position.set(-4.5, 9, 4)
@@ -465,7 +455,11 @@ export class LoHeiScene {
     this.scene.add(p.group)
   }
 
-  /** The part of the screen that the places share, in CSS pixels. */
+  showSample() {
+    this.setPlaces(['#d7232b'])
+    for (const id of SAMPLE) this.add(0, id, 'plate')
+  }
+
   setArea(area: Rect) {
     this.area = area
   }
@@ -512,7 +506,6 @@ export class LoHeiScene {
     this.spin = 0
   }
 
-  /** Where a place is on the screen right now. */
   rect(i: number): Rect {
     return this.places[i].rect
   }
@@ -522,36 +515,21 @@ export class LoHeiScene {
     return this.target(i).row > 0
   }
 
-  private target(i: number): Rect & { row: number; rows: number; side: number } {
-    const a = this.area
-    const rows = ROWS[this.places.length] ?? [1]
-    let row = 0
-    let col = i
-    while (col >= rows[row]) col -= rows[row++]
-    const w = a.w / rows[row]
-    const h = a.h / rows.length
+  private target(i: number) {
+    const c = cell(this.area, this.places.length, i)
     // 1 for a place right above or below the middle, 0.5 for one beside it.
-    const centre = col + 0.5 - rows[row] / 2
-    return { x: a.x + col * w, y: a.y + row * h, w, h, row, rows: rows.length, side: Math.max(0, 1 - Math.abs(centre)) }
+    return { ...c, side: Math.max(0, 1 - Math.abs(c.col + 0.5 - c.cols / 2)) }
   }
 
   private tallness = 0
 
   update(dt: number) {
-    const el = this.renderer.domElement
-    const W = el.clientWidth
-    const H = el.clientHeight
-    const size = this.renderer.getSize(new THREE.Vector2())
-    if (size.x !== W || size.y !== H) this.renderer.setSize(W, H, false)
-
+    const { W, H } = beginFrame(this.renderer)
     this.gap = damp(this.gap, this.centreGap, 5, dt)
     this.tallness = damp(this.tallness, this.tall, 4, dt)
     this.wide = damp(this.wide, this.ring, 4, dt)
     this.height = damp(this.height, this.above, 4, dt)
     this.spin += dt
-    this.renderer.setScissorTest(false)
-    this.renderer.clear()
-    this.renderer.setScissorTest(true)
 
     // The winner is drawn last, so that it grows over the others.
     const order = this.places.map((_, i) => i).sort((a, b) => Number(a === this.winner) - Number(b === this.winner))

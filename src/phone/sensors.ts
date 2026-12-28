@@ -8,6 +8,8 @@ const vec = (a: DeviceMotionEventAcceleration | null): Vec | null =>
 /** The phone's motion sensors, split into movement and gravity. */
 export class Sensors {
   private heard = false
+  /** Whether this phone can feel itself turning. Cheaper ones may lack the sensor. */
+  canTurn = false
   private gravity: Vec = [0, 0, 0]
   onMotion?: (m: Motion) => void
 
@@ -27,6 +29,11 @@ export class Sensors {
     window.removeEventListener('devicemotion', this.read)
   }
 
+  /** The first drafts of the standard had these in another order, but every browser uses x, y, z. */
+  private turn(r: DeviceMotionEventRotationRate | null): Vec | undefined {
+    return r && r.alpha !== null ? [r.alpha, r.beta ?? 0, r.gamma ?? 0] : undefined
+  }
+
   private read = (e: DeviceMotionEvent) => {
     const total = vec(e.accelerationIncludingGravity)
     let move = vec(e.acceleration)
@@ -39,7 +46,8 @@ export class Sensors {
       move = [total[0] - this.gravity[0], total[1] - this.gravity[1], total[2] - this.gravity[2]]
     }
     this.heard = true
-    this.onMotion?.({ t: performance.now(), move, gravity: this.gravity })
+    if (e.rotationRate && e.rotationRate.alpha !== null) this.canTurn = true
+    this.onMotion?.({ t: performance.now(), move, gravity: this.gravity, turn: this.turn(e.rotationRate) })
   }
 }
 

@@ -1,10 +1,13 @@
 import '../shared/base.css'
 import './phone.css'
+import { keepAwake } from '../shared/awake'
 import { el } from '../shared/dom'
+import { GAMES, otherGame, type GameId } from '../shared/games'
 import { RoomSocket } from '../shared/net'
-import { isRoomCode, randomId, type TvMsg } from '../shared/protocol'
+import { isRoomCode, randomId, type BakKwaTvMsg, type LoHeiTvMsg, type TvMsg } from '../shared/protocol'
 import { ordinal } from '../shared/ranking'
 import { Synth } from '../shared/synth'
+import { BakKwaPhone } from '../games/bak-kwa/phone'
 import { LoHeiPhone } from '../games/lo-hei/phone'
 import { prepList } from '../games/lo-hei/rules'
 import { Sensors, watchFingers } from './sensors'
@@ -17,15 +20,35 @@ const sound = new Synth()
 let socket: RoomSocket
 /** Without motion, every shake or tilt has a touch version instead. */
 let canMove = false
+/** False when the phone may go dark in the middle of a game. */
+let awake = true
 
-const game = new LoHeiPhone({
+const loHei = new LoHeiPhone({
   show,
   send: (m) => socket.send(m),
   canMove: () => canMove,
   sound,
 })
-sensors.onMotion = (m) => game.motion(m)
-watchFingers((t) => game.touch(t))
+const bakKwa = new BakKwaPhone({
+  show,
+  send: (m) => socket.send(m),
+  canFlip: () => canMove && sensors.canTurn,
+  sound,
+})
+// A game that isn't on ignores these.
+sensors.onMotion = (m) => {
+  loHei.motion(m)
+  bakKwa.motion(m)
+}
+watchFingers((t) => {
+  loHei.touch(t)
+  bakKwa.touch(t)
+})
+
+function stopGames() {
+  loHei.stop()
+  bakKwa.stop()
+}
 
 function show(name: string, ...children: (Node | string)[]) {
   document.body.dataset.screen = name
@@ -66,9 +89,13 @@ function askToJoin() {
     sound.unlock()
     canMove = await sensors.start()
     connect()
-    void keepAwake()
+    void keepAwake((on) => {
+      awake = on
+      // Only the lobby has room for the warning.
+      if (inLobby()) redrawLobby?.()
+    })
   })
-  show('join', big('Lo Hei'), small(`Room ${code}`), join, small('Your phone may ask to use motion. Allow it so you can grate, pound and pour.'))
+  show('join', big('SPG'), small(`Room ${code}`), join, small('Your phone may ask to use motion. Allow it, because your phone is what you’ll shake, tip and flip.'))
 }
 
 function connect() {
@@ -77,7 +104,7 @@ function connect() {
   socket = new RoomSocket(RoomSocket.url(code, 'phone', id))
   socket.onMessage = (m: TvMsg) => onTv(m)
   socket.onLost = () => {
-    game.stop()
+    stopGames()
     show('lost', big('Reconnecting'))
   }
   socket.onRefused = (reason) => {
@@ -86,12 +113,8 @@ function connect() {
   }
 }
 
-/** Without this the screen goes dark while waiting. It needs https. */
-async function keepAwake() {
-  const lock = () => navigator.wakeLock?.request('screen').catch(() => {})
-  await lock()
-  document.addEventListener('visibilitychange', () => void (document.hidden || lock()))
-}
+// Coming back from the lock screen can leave the sound paused.
+document.addEventListener('visibilitychange', () => document.hidden || !socket || sound.unlock())
 
 // ---- Playing ----
 
@@ -105,66 +128,93 @@ function onTv(m: TvMsg) {
     case 'tv-here':
       return socket.send({ t: 'hello' })
     case 'tv-gone':
-      game.stop()
+      stopGames()
       return show('lost', big('Waiting for the TV'), small(`Is room ${code} open there?`))
     case 'full':
       return show('lost', big('Table’s full'), button('Try again', () => socket.send({ t: 'hello' })))
     case 'lobby':
       wear(m)
-      return showLobby(m.name, m.lead)
+      bakKwa.stop()
+      return showLobby(m.name, m.lead, m.game)
     case 'next-game':
       return show('lost', big('You’re in the next one'), small('A game is on. Your seat is saved.'))
     case 'final':
-      game.stop()
-      return show('final', big(ordinal(m.rank)), small(`${m.score} in Lo Hei, +${m.points} party ${m.points === 1 ? 'point' : 'points'}`),
-        ...(m.lead ? [button('Play again', () => socket.send({ t: 'start' }))] : []))
+      stopGames()
+      return show('final', big(ordinal(m.rank)), small(`${m.score} in ${GAMES[m.game].name}, +${m.points} party ${m.points === 1 ? 'point' : 'points'}`),
+        ...(m.lead ? [
+          button('Play again', () => socket.send({ t: 'start' })),
+          button(`Play ${GAMES[otherGame(m.game)].name}`, () => socket.send({ t: 'start', game: otherGame(m.game) }), 'plain'),
+        ] : []))
     case 'seat':
       return wear(m)
     case 'tutorial':
-      return showTutorial(m.ready)
+      return showTutorial(m.ready, m.game)
     case 'starting':
       return showStarting(m.ms)
-    default:
-      return game.on(m)
+    case 'bk-learnt':
+      bakKwa.learnt()
+      return tutorial?.allowReady()
   }
+  if (isBakKwa(m)) bakKwa.on(m)
+  else loHei.on(m)
 }
 
+const isBakKwa = (m: BakKwaTvMsg | LoHeiTvMsg): m is BakKwaTvMsg => m.t.startsWith('bk-')
 const practice = prepList()
+const inLobby = () => document.body.dataset.screen === 'lobby'
+let redrawLobby: (() => void) | undefined
 
-function showLobby(name: string, lead: boolean) {
+function showLobby(name: string, lead: boolean, game: GameId) {
+  redrawLobby = () => showLobby(name, lead, game)
   const parts: Node[] = [
     el('div', { class: 'who' }, el('b', {}, name), button('Change name', () => socket.send({ t: 'rename' }), 'plain')),
-    el('div', { class: 'try' }, small('Practise here'), game.practise(practice)),
   ]
+  if (game === 'lo-hei') parts.push(el('div', { class: 'try' }, small('Practise here'), loHei.practise(practice)))
+  else {
+    loHei.stop()
+    parts.push(el('div', { class: 'try' }, big(GAMES[game].name), small(sensors.canTurn && canMove ? 'Your phone is the meat. You’ll flip it with both hands.' : 'Swipe to flip the meat.')))
+  }
+  if (!awake) parts.push(el('p', { class: 'small warn' }, 'This phone may go to sleep. Turn off low power mode, or set auto-lock to a few minutes.'))
   if (canMove)
     parts.push(button('Motion not working? Use touch', () => {
       canMove = false
       sensors.stop()
-      game.resetStation()
-      showLobby(name, lead)
+      loHei.resetStation()
+      showLobby(name, lead, game)
     }, 'plain'))
-  parts.push(lead ? button('Start', () => socket.send({ t: 'start' })) : small('The first guest starts the game.'))
+  if (lead) {
+    const other = otherGame(game)
+    parts.push(
+      button(`Start ${GAMES[game].name}`, () => socket.send({ t: 'start' })),
+      button(`Play ${GAMES[other].name} instead`, () => socket.send({ t: 'choose', game: other }), 'plain'))
+  } else parts.push(small('The first guest starts the game.'))
   show('lobby', ...parts)
 }
 
 let tutorial: PhoneTutorial | undefined
+/** The game whose tutorial was last on. */
+let now: GameId = 'lo-hei'
 
-function showTutorial(ready: boolean) {
+function showTutorial(ready: boolean, game: GameId) {
   // The TV answers a tap on Ready, and that shouldn't redraw the practice.
   if (tutorial && ready && document.body.dataset.screen === 'tutorial') return tutorial.setReady()
-  tutorial = new PhoneTutorial(game.practise(practice), ready, () => socket.send({ t: 'ready' }))
+  stopGames()
+  now = game
+  tutorial = new PhoneTutorial(
+    game === 'lo-hei' ? loHei.practise(practice) : bakKwa.practise(), ready, () => socket.send({ t: 'ready' }), game === 'bak-kwa')
   show('tutorial', ...tutorial.nodes)
 }
 
 function showStarting(ms: number) {
-  game.stop()
+  stopGames()
   const clock = big('')
   const end = performance.now() + ms
   const count = () => {
     clock.textContent = String(Math.max(1, Math.ceil((end - performance.now()) / 1000)))
     if (clock.isConnected && performance.now() < end) setTimeout(count, 100)
   }
-  show('starting', small('Get ready'), clock)
+  if (now === 'bak-kwa') show('starting', bakKwa.getReady(clock))
+  else show('starting', small('Get ready'), clock)
   count()
 }
 

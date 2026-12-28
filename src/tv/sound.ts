@@ -22,6 +22,23 @@ export class Sound extends Synth {
     this.hiss(rnd(1800, 3200), 1200, 0.07, 0.12)
   }
 
+  /** A slice leaves the grill or lands on it. */
+  slap(seat: number) {
+    this.hiss(rnd(3000, 4200), 1500, 0.3, 0.16)
+    this.tone(150 + seat * 12, 80, 0.09, 0.2)
+  }
+
+  /** Each seat's own note, twice, for a perfect side. */
+  perfect(seat: number) {
+    const note = 784 * 2 ** ([0, 2, 4, 7, 9, 12, 14, 16][seat] / 12)
+    this.tone(note, note, 0.12, 0.12, 'triangle')
+    this.tone(note * 1.5, note * 1.5, 0.3, 0.12, 'triangle', 0.08)
+  }
+
+  flare() {
+    this.hiss(400, 1600, 0.45, 0.2)
+  }
+
   poof() {
     this.tone(190, 60, 0.4, 0.4)
     this.hiss(500, 2600, 0.5, 0.35)

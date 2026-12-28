@@ -1,5 +1,6 @@
 import './tutorial.css'
 import { el } from '../shared/dom'
+import type { GameId } from '../shared/games'
 import type { PhoneMsg, TvMsg } from '../shared/protocol'
 import type { Sound } from './sound'
 
@@ -8,8 +9,8 @@ export interface TutorialInfo {
   title: string
   /** How you win, in one short line. */
   goal: string
-  /** One to three steps, in the order they are played. */
-  steps: {
+  /** One to three steps, in the order they are played. Leave them out for a `live` practice. */
+  steps?: {
     title: string
     text: string
     /** Any element, including one that the game keeps changing. */
@@ -20,6 +21,11 @@ export interface TutorialInfo {
   /** For a game that shows everyone's practice on the TV. */
   onPhone?(id: string, m: PhoneMsg): void
   update?(): void
+  /** For a practice in the game's own scene: what goes over it, between the goal and the footer. */
+  live?: HTMLElement
+  /** Called for a phone that starts or comes back while the tutorial is on. */
+  resume?(id: string): void
+  destroy?(): void
 }
 
 interface Player { id: string; name: string; color: string; ink: string; bot: boolean }
@@ -41,6 +47,7 @@ export class Tutorial {
   private shown = 0
 
   constructor(
+    private readonly game: GameId,
     private readonly info: TutorialInfo,
     private readonly players: Player[],
     parent: HTMLElement,
@@ -53,12 +60,13 @@ export class Tutorial {
     for (const p of players) this.chips.set(p.id, el('li', { style: `background:${p.color};color:${p.ink}` }, p.name))
     // For a phone that is still connected but has been left somewhere.
     this.skip.addEventListener('click', () => this.countDown())
-    const columns = info.steps.map((s) => `minmax(0, ${s.share ?? 1}fr)`).join(' ')
-    this.root = el('section', { class: 'tutorial' },
+    const steps = info.steps ?? []
+    const columns = steps.map((s) => `minmax(0, ${s.share ?? 1}fr)`).join(' ')
+    this.root = el('section', { class: info.live ? 'tutorial live' : 'tutorial' },
       el('header', { class: 'bar' }, el('b', { class: 'phase' }, info.title), this.clock),
       el('p', { class: 'goal' }, info.goal),
-      el('ol', { class: 'steps', style: `grid-template-columns:${columns}` },
-        ...info.steps.map((s) => el('li', {}, el('div', { class: 'art' }, s.art), el('h2', {}, s.title), el('p', {}, s.text)))),
+      info.live ?? el('ol', { class: 'steps', style: `grid-template-columns:${columns}` },
+        ...steps.map((s) => el('li', {}, el('div', { class: 'art' }, s.art), el('h2', {}, s.title), el('p', {}, s.text)))),
       el('footer', {}, this.status, el('ul', {}, ...this.chips.values()), this.skip))
     parent.append(this.root)
     sound.drum()
@@ -70,13 +78,18 @@ export class Tutorial {
     if (!this.chips.has(id) || this.ready.has(id)) return
     this.ready.add(id)
     this.sound.join()
-    this.resume(id)
+    this.tell(id)
   }
 
   /** Brings one phone in line, also when it has just reconnected. */
   resume(id: string) {
+    this.tell(id)
+    if (!this.goAt) this.info.resume?.(id)
+  }
+
+  private tell(id: string) {
     if (this.goAt) this.send(id, { t: 'starting', ms: Math.max(0, this.goAt - performance.now()) })
-    else this.send(id, { t: 'tutorial', ready: this.ready.has(id) })
+    else this.send(id, { t: 'tutorial', ready: this.ready.has(id), game: this.game })
   }
 
   update() {
@@ -109,10 +122,11 @@ export class Tutorial {
     this.goAt = performance.now() + COUNTDOWN_SECONDS * 1000
     this.status.textContent = 'Here we go'
     this.skip.remove()
-    for (const p of this.players) if (!p.bot) this.resume(p.id)
+    for (const p of this.players) if (!p.bot) this.tell(p.id)
   }
 
   destroy() {
+    this.info.destroy?.()
     this.root.remove()
   }
 }

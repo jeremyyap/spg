@@ -7,6 +7,8 @@ export interface Motion {
   move: Vec
   /** Gravity. Its sign differs between phones, so only its axis is used. */
   gravity: Vec
+  /** How fast it turns around its x, y and z, in degrees per second. Not every phone can tell. */
+  turn?: Vec
 }
 export type Vec = [number, number, number]
 

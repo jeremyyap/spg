@@ -1,14 +1,19 @@
+import type { Move } from '../games/bak-kwa/rules'
 import type { IngredientId } from '../games/lo-hei/ingredients'
+import type { GameId } from './games'
 
 /** What a phone sends to the TV. The relay adds 'bye' when a phone drops off. */
 export type PhoneMsg =
   | { t: 'hello' }
   | { t: 'rename' }
-  | { t: 'start' }
+  /** Starts the chosen game, or this one. */
+  | { t: 'start'; game?: GameId }
+  | { t: 'choose'; game: GameId }
   | { t: 'bye' }
   /** Done with the tutorial. */
   | { t: 'ready' }
   | LoHeiPhoneMsg
+  | BakKwaPhoneMsg
 
 export type LoHeiPhoneMsg =
   /** How many ingredients this phone has prepared so far. */
@@ -18,21 +23,28 @@ export type LoHeiPhoneMsg =
   /** How hard this phone is tossing, from 0 to 1. */
   | { t: 'mix'; force: number }
 
+export type BakKwaPhoneMsg =
+  /** The phone has started to turn over, or went back without doing so. */
+  | { t: 'bk-moving'; step: number; on: boolean }
+  /** A flip or lift that began `ms` after the side numbered `step` landed on the grill. */
+  | { t: 'bk-move'; step: number; move: Move; ms: number }
+
 /** What the TV sends to a phone. The relay itself sends 'tv-here' and 'tv-gone'. */
 export type TvMsg =
   | { t: 'tv-here' }
   | { t: 'tv-gone' }
   | { t: 'full' }
-  | { t: 'lobby'; name: string; color: string; ink: string; lead: boolean }
+  | { t: 'lobby'; name: string; color: string; ink: string; lead: boolean; game: GameId }
   | { t: 'next-game' }
   /** The next minigame's tutorial is on, until everyone is ready. */
-  | { t: 'tutorial'; ready: boolean }
+  | { t: 'tutorial'; ready: boolean; game: GameId }
   /** Everyone is ready, and the game starts in this long. */
   | { t: 'starting'; ms: number }
   /** Which seat this phone has, for one that joins again halfway. */
   | { t: 'seat'; color: string; ink: string }
-  | { t: 'final'; rank: number; score: number; points: number; lead: boolean }
+  | { t: 'final'; rank: number; score: number; points: number; lead: boolean; game: GameId }
   | LoHeiTvMsg
+  | BakKwaTvMsg
 
 export type LoHeiTvMsg =
   | { t: 'prep'; list: IngredientId[]; done: number; ms: number }
@@ -41,6 +53,18 @@ export type LoHeiTvMsg =
   | { t: 'prompt'; prompt: number; item: IngredientId; next: IngredientId; ms: number }
   | { t: 'look-up' }
   | { t: 'mix'; ms: number }
+
+export type BakKwaTvMsg =
+  /** For a phone that comes back halfway: hold it flat again. */
+  | { t: 'bk-hold' }
+  /** The practice slice is done, so the phone may show its Ready button. */
+  | { t: 'bk-learnt' }
+  /**
+   * A side has landed on the grill, `elapsed` ms ago. The phone ignores its
+   * sensors for `lock` ms, and the other times are for its sounds.
+   */
+  | { t: 'bk-side'; step: number; elapsed: number; lock: number; perfect: number; late: number; burnt: number }
+  | { t: 'bk-rest' }
 
 export const isRoomCode = (s: string) => /^[A-Z]{4}$/.test(s)
 

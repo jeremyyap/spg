@@ -1,15 +1,21 @@
 import QRCode from 'qrcode'
 import '../shared/base.css'
 import './tv.css'
-import { LoHei, type Seat } from '../games/lo-hei/game'
+import { BakKwa, BakKwaPractice } from '../games/bak-kwa/game'
+import { BakKwaScene } from '../games/bak-kwa/scene'
+import { LoHei } from '../games/lo-hei/game'
 import { LoHeiScene } from '../games/lo-hei/scene'
+import { keepAwake } from '../shared/awake'
 import { loHeiTutorial } from '../games/lo-hei/tutorial'
 import { el } from '../shared/dom'
+import { GAME_IDS, GAMES, otherGame, type GameId } from '../shared/games'
 import { RoomSocket } from '../shared/net'
 import { NAMES, SEAT_COLORS } from '../shared/palette'
 import { randomId, type PhoneMsg, type TvMsg } from '../shared/protocol'
 import { ordinal, rank } from '../shared/ranking'
+import type { Minigame, Result, Seat } from './minigame'
 import { Sound } from './sound'
+import { createRenderer } from './stage'
 import { Tutorial } from './tutorial'
 
 /** Someone playing alone still gets an opponent. */
@@ -23,12 +29,27 @@ interface Guest extends Seat {
 
 const ui = document.querySelector<HTMLElement>('#ui')!
 const sound = new Sound()
-let scene: LoHeiScene
+const renderer = createRenderer(document.querySelector('#stage')!)
+const scenes = { 'lo-hei': new LoHeiScene(renderer), 'bak-kwa': new BakKwaScene(renderer) }
+let chosen: GameId = 'lo-hei'
+const scene = () => scenes[chosen]
+
+/** What the lobby and the results say about each game. */
+const NOTES: Record<GameId, { rules: string[]; tie: string }> = {
+  'lo-hei': {
+    rules: ['Prepare: copy the hand on your phone.', 'Plate: tap what the TV shows.', 'Toss: shake like it’s New Year.'],
+    tie: 'Equal scores go to the faster plater.',
+  },
+  'bak-kwa': {
+    rules: ['Your phone is the meat. Use both hands.', 'Flip it the way the arrow points.', 'Go when the edges glow gold.'],
+    tie: 'Equal scores go to whoever had more perfect sides.',
+  },
+}
 let socket: RoomSocket | undefined
 let code = ''
 let screen: 'title' | 'lobby' | 'playing' | 'results' = 'title'
 let guests: Guest[] = []
-let game: LoHei | undefined
+let game: Minigame | undefined
 /** Runs before the game does. */
 let tutorial: Tutorial | undefined
 /** Kept so that a phone that reconnects after the game can be told how it did. */
@@ -76,6 +97,7 @@ function onPhone(id: string, m: PhoneMsg) {
     case 'bye':
       if (!guest) return
       guest.online = false
+      ;(tutorial ?? game)?.onPhone(id, m)
       if (screen === 'lobby') {
         // A phone that only blinked gets its seat back.
         setTimeout(() => {
@@ -94,7 +116,10 @@ function onPhone(id: string, m: PhoneMsg) {
       renderSeats()
       return tellPhones(id)
     case 'start':
-      if (id === lead()) start()
+      if (id === lead()) start(m.game)
+      return
+    case 'choose':
+      if (id === lead() && screen === 'lobby') choose(m.game)
       return
     case 'ready':
       return tutorial?.onPhone(id, m)
@@ -123,7 +148,7 @@ function tellPhones(only?: string) {
     // The lead may have changed, so in the lobby everyone hears about it.
     if (only && g.id !== only && screen !== 'lobby') continue
     const { name, color, ink } = g
-    if (screen === 'lobby') send(g.id, { t: 'lobby', name, color, ink, lead: g.id === lead() })
+    if (screen === 'lobby') send(g.id, { t: 'lobby', name, color, ink, lead: g.id === lead(), game: chosen })
     else if (!playing.some((s) => s.id === g.id)) send(g.id, { t: 'next-game' })
     else if (screen === 'playing') {
       send(g.id, { t: 'seat', color, ink })
@@ -141,26 +166,20 @@ function tellPhones(only?: string) {
 
 let playing: Seat[] = []
 
-/** Before anyone joins, one finished plate stands in for the guests. */
-function showSamplePlate() {
-  scene.setPlaces(['#d7232b'])
-  for (const id of SAMPLE) scene.add(0, id, 'plate')
-}
-const SAMPLE = ['fish', 'carrot', 'radish', 'cucumber', 'pomelo', 'peanuts', 'crackers', 'coriander'] as const
-
 /** The places share what the notice on the left leaves free. */
 function fitScene() {
   if (screen === 'playing') return
   const notice = document.querySelector<HTMLElement>('.notice')
   const x = notice && screen !== 'results' ? notice.offsetLeft * 2 + notice.offsetWidth : 0
-  scene.setArea({ x, y: 0, w: innerWidth - x, h: innerHeight })
+  scene().setArea({ x, y: 0, w: innerWidth - x, h: innerHeight })
 }
 
 function showTitle() {
-  showSamplePlate()
+  scene().showSample()
   const begin = el('button', { class: 'cta' }, 'Set the table')
   begin.addEventListener('click', () => {
     sound.unlock()
+    void keepAwake()
     openRoom()
     showLobby()
   })
@@ -168,7 +187,7 @@ function showTitle() {
     el('section', { class: 'notice title' },
       el('h1', {}, 'SPG'),
       el('p', { class: 'full' }, 'Singapore Party Games'),
-      el('p', { class: 'say' }, 'Tonight’s activity is Lo Hei. Attendance is encouraged.'),
+      el('p', { class: 'say' }, 'Tonight’s activities are Lo Hei and Bak Kwa Grill. Attendance is encouraged.'),
       begin),
   )
 }
@@ -179,6 +198,13 @@ function joinUrl() {
   return `${location.protocol}//${host}/play?r=${code}`
 }
 
+/** Changes the game in the lobby. */
+function choose(id: GameId) {
+  if (!GAME_IDS.includes(id) || id === chosen) return
+  chosen = id
+  showLobby()
+}
+
 function showLobby() {
   screen = 'lobby'
   const qr = el('canvas', { class: 'qr', role: 'img', 'aria-label': `QR code to join room ${code}` })
@@ -187,16 +213,18 @@ function showLobby() {
   })
   qr.removeAttribute('style')
   const begin = el('button', { class: 'cta', id: 'start' }, 'Start')
-  begin.addEventListener('click', start)
+  begin.addEventListener('click', () => start())
+  const games = GAME_IDS.map((id) => {
+    const b = el('button', { 'aria-pressed': String(id === chosen) }, GAMES[id].name)
+    b.addEventListener('click', () => choose(id))
+    return b
+  })
   ui.replaceChildren(
     el('section', { class: 'notice lobby' },
-      el('h1', {}, 'Lo Hei'),
+      el('div', { class: 'games' }, ...games),
       qr,
       el('p', { class: 'where' }, 'Scan to sit down, or go to ', el('b', {}, joinUrl().replace(/^https?:\/\/|\?.*$/g, '')), ' and enter ', el('b', { class: 'code' }, code)),
-      el('ul', { class: 'rules' },
-        el('li', {}, 'Prepare: copy the hand on your phone.'),
-        el('li', {}, 'Plate: tap what the TV shows.'),
-        el('li', {}, 'Toss: shake like it’s New Year.')),
+      el('ul', { class: 'rules' }, ...NOTES[chosen].rules.map((r) => el('li', {}, r))),
       begin,
       el('p', { class: 'hint', id: 'seats-hint' })),
     el('div', { class: 'names', id: 'names' }),
@@ -213,9 +241,9 @@ function renderSeats() {
   if (key !== shownSeats) {
     // Only build the newcomer, so that the places already there stay put.
     if (shownSeats && key.startsWith(`${shownSeats},`)) {
-      for (const g of guests.slice(shownSeats.split(',').length)) scene.addPlace(g.color)
-    } else if (guests.length) scene.setPlaces(guests.map((g) => g.color))
-    else showSamplePlate()
+      for (const g of guests.slice(shownSeats.split(',').length)) scene().addPlace(g.color)
+    } else if (guests.length) scene().setPlaces(guests.map((g) => g.color))
+    else scene().showSample()
     shownSeats = key
   }
   document.querySelector('#names')?.replaceChildren(
@@ -230,15 +258,16 @@ function renderSeats() {
 
 function layoutNames() {
   document.querySelectorAll<HTMLElement>('#names .label').forEach((label, i) => {
-    const r = scene.rect(i)
+    const r = scene().rect(i)
     label.style.transform = `translate(${r.x}px, ${r.y}px)`
     label.style.width = `${r.w}px`
     label.style.height = `${r.h}px`
   })
 }
 
-function start() {
+function start(next = chosen) {
   if (screen !== 'lobby' && screen !== 'results') return
+  if (GAME_IDS.includes(next)) chosen = next
   guests = guests.filter((g) => g.online)
   playing = guests.map(({ id, name, color, ink }) => ({ id, name, color, ink, bot: false }))
   const slots = guests.map((g) => g.slot)
@@ -249,30 +278,36 @@ function start() {
   }
   screen = 'playing'
   finals = new Map()
-  scene.setPlaces(playing.map((p) => p.color))
+  scene().setPlaces(playing.map((p) => p.color))
   ui.replaceChildren()
-  tutorial = new Tutorial(loHeiTutorial(), playing, ui, sound, send, (id) => guests.some((g) => g.id === id && g.online), () => {
+  const info = chosen === 'lo-hei' ? loHeiTutorial() : new BakKwaPractice(playing, scenes['bak-kwa'], sound, send)
+  tutorial = new Tutorial(chosen, info, playing, ui, sound, send, (id) => guests.some((g) => g.id === id && g.online), () => {
     tutorial?.destroy()
     tutorial = undefined
-    game = new LoHei(playing, scene, sound, ui, send, showResults)
+    game = chosen === 'lo-hei'
+      ? new LoHei(playing, scenes['lo-hei'], sound, ui, send, showResults)
+      : new BakKwa(playing, scenes['bak-kwa'], sound, ui, send, showResults)
   })
   tellPhones()
 }
 
-function showResults(results: { score: number; tieBreak: number }[]) {
+function showResults(results: Result[]) {
   game?.destroy()
   game = undefined
   screen = 'results'
   const standings = rank(results)
   const order = playing.map((_, i) => i).sort((a, b) => standings[a].rank - standings[b].rank)
   const winners = order.filter((i) => standings[i].rank === 1)
-  scene.showWinner(winners[0])
+  scene().showWinner(winners[0])
   sound.fanfare()
   playing.forEach((p, i) => {
-    if (!p.bot) finals.set(p.id, { t: 'final', rank: standings[i].rank, score: results[i].score, points: standings[i].points, lead: false })
+    if (!p.bot) finals.set(p.id, { t: 'final', rank: standings[i].rank, score: results[i].score, points: standings[i].points, lead: false, game: chosen })
   })
   const again = el('button', { class: 'cta' }, 'Play again')
-  again.addEventListener('click', start)
+  again.addEventListener('click', () => start())
+  const other = otherGame(chosen)
+  const switchGame = el('button', { class: 'plain' }, `Play ${GAMES[other].name}`)
+  switchGame.addEventListener('click', () => start(other))
   const lobby = el('button', { class: 'plain' }, 'Back to the lobby')
   lobby.addEventListener('click', () => {
     guests = guests.filter((g) => g.online)
@@ -282,15 +317,15 @@ function showResults(results: { score: number; tieBreak: number }[]) {
     el('section', { class: 'notice results' },
       el('h1', {}, `${winners.map((i) => playing[i].name).join(' and ')} ${winners.length > 1 ? 'win' : 'wins'}`),
       el('table', {},
-        el('thead', {}, el('tr', {}, el('th', {}, 'Place'), el('th', {}, 'Guest'), el('th', { class: 'n' }, 'Lo Hei'), el('th', { class: 'n' }, 'Party points'))),
+        el('thead', {}, el('tr', {}, el('th', {}, 'Place'), el('th', {}, 'Guest'), el('th', { class: 'n' }, 'Score'), el('th', { class: 'n' }, 'Party points'))),
         el('tbody', {}, ...order.map((i) =>
           el('tr', { class: standings[i].rank === 1 ? 'first' : '' },
             el('td', {}, ordinal(standings[i].rank)),
             el('td', {}, el('span', { class: 'dot', style: `background:${playing[i].color}` }), playing[i].name),
             el('td', { class: 'n' }, String(results[i].score)),
             el('td', { class: 'n' }, `+${standings[i].points}`))))),
-      ...(new Set(results.map((r) => r.score)).size < results.length ? [el('p', { class: 'hint' }, 'Equal scores go to the faster plater.')] : []),
-      again, lobby))
+      ...(new Set(results.map((r) => r.score)).size < results.length ? [el('p', { class: 'hint' }, NOTES[chosen].tie)] : []),
+      again, el('nav', {}, switchGame, lobby)))
   tellPhones()
 }
 
@@ -302,16 +337,15 @@ window.addEventListener('keydown', (e) => {
 })
 
 function boot() {
-  scene = new LoHeiScene(document.querySelector('#stage')!)
   showTitle()
   let last = performance.now()
-  scene.renderer.setAnimationLoop((now) => {
+  renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
     last = now
     tutorial?.update()
     game?.update()
     fitScene()
-    scene.update(dt)
+    scene().update(dt)
     if (screen === 'lobby') layoutNames()
   })
 }
