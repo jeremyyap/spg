@@ -236,6 +236,8 @@ class Place {
         leap: randomLeap(),
       }
     })
+    // Only a picture sparkles. The classic plate just comes out of the smoke.
+    if (id === 'classic') return
     this.twinkles = Array.from({ length: SPARKLES }, (_, i) => {
       const a = rand(0, Math.PI * 2)
       const r = Math.sqrt(Math.random())

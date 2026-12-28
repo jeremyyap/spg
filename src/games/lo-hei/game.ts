@@ -241,14 +241,16 @@ export class LoHei implements Minigame {
         this.scene.emptyBowls()
         this.toPhones((s) => this.send(s.id, { t: 'look-up' }))
         break
-      case 'reveal':
+      case 'reveal': {
         title('Ta-da!')
         this.scene.setBowls(false)
         this.scene.setAbove(true)
-        this.scene.reveal(this.tallies.map((t, i) => (result(t).score < PICTURE_SCORE ? 'classic' : this.pictures[i])))
+        const designs = this.tallies.map((t, i) => (result(t).score < PICTURE_SCORE ? 'classic' : this.pictures[i]))
+        this.scene.reveal(designs)
         this.sound.poof()
-        this.sound.sparkle(0.7)
+        if (designs.some((d) => d !== 'classic')) this.sound.sparkle(0.7)
         break
+      }
       case 'call':
         title('Toss')
         this.call('Lo hei!', 'Shake!')
