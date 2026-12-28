@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
-import { FLIP_MS, SERVE_MS, TIMING, type Kind, type Move } from './rules'
+import { FLIP_MS, SERVE_MS, type Cooked, type Kind, type Move } from './rules'
 
 /** Where the meat lies, on top of the bars. */
 const GRILL_Y = 0.62
@@ -27,24 +27,16 @@ const PERFECT = color(0xc4170f)
 const LATE = color(0x5a1c12)
 const BURNT = color(0x17110f)
 
-/**
- * The colours a side takes before the glow, and from which stage. The number of
- * changes differs, so that nobody can count on the glow coming after one.
- */
-const BEFORE_GLOW: Record<Kind, { from: number; color: THREE.Color }[]> = {
-  thin: [],
-  plain: [{ from: 1, color: PINK }],
-  sugary: [{ from: 1, color: PINK }],
-  // The first change comes just when a plain slice has its only one.
-  thick: [{ from: TIMING.plain.early / TIMING.thick.early, color: PINK }, { from: 1, color: DEEP }],
-}
+/** What a side looks like before the glow, after no, one or two changes. */
+const BEFORE_GLOW = [RAW, PINK, DEEP]
+const PERFECT_SIDE: Cooked = { stage: 2, changes: 0 }
 
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const smooth = (t: number) => t * t * (3 - 2 * t)
 
-function cookedColor(kind: Kind, stage: number, out = new THREE.Color()) {
-  if (stage < 2) return out.copy(BEFORE_GLOW[kind].findLast((c) => stage >= c.from)?.color ?? RAW)
+function cookedColor({ stage, changes }: Cooked, out = new THREE.Color()) {
+  if (stage < 2) return out.copy(BEFORE_GLOW[changes])
   // Perfect stays the same all the way through, then it turns quickly.
   if (stage < 3) return out.copy(PERFECT)
   return out.lerpColors(LATE, BURNT, smooth(clamp(stage - 3)))
@@ -58,9 +50,10 @@ function cookedColor(kind: Kind, stage: number, out = new THREE.Color()) {
 const DARK_FROM = 3.5
 const DARK_BY = 3.75
 const fading = (stage: number) => clamp((stage - 3) / (DARK_FROM - 3))
-function grillColor(kind: Kind, stage: number, out: THREE.Color) {
-  if (stage < 3) return cookedColor(kind, stage, out)
-  return cookedColor(kind, stage, out).lerp(PERFECT, 1 - smooth(clamp((stage - DARK_FROM) / (DARK_BY - DARK_FROM))))
+function grillColor(cooked: Cooked, out: THREE.Color) {
+  const { stage } = cooked
+  if (stage < 3) return cookedColor(cooked, out)
+  return cookedColor(cooked, out).lerp(PERFECT, 1 - smooth(clamp((stage - DARK_FROM) / (DARK_BY - DARK_FROM))))
 }
 
 // ---- Shapes and pictures that every grill shares ----
@@ -219,8 +212,7 @@ class Meat {
   private readonly crumbs: THREE.InstancedMesh
   private readonly lying = new THREE.Quaternion()
   thick = 0.2
-  worst = 2
-  kind: Kind = 'plain'
+  worst = PERFECT_SIDE
 
   constructor() {
     const s = shared()
@@ -243,9 +235,8 @@ class Meat {
 
   reset(kind: Kind) {
     const look = LOOK[kind]
-    this.kind = kind
     this.thick = look.thick
-    this.worst = 2
+    this.worst = PERFECT_SIDE
     this.body.scale.set(look.size, 1, look.size)
     this.wall.scale.y = look.thick
     this.edge.shininess = look.shine
@@ -265,14 +256,15 @@ class Meat {
   }
 
   /** The side underneath is done, so its middle takes the colour it reached. */
-  bake(stage: number) {
+  bake(side: Cooked) {
     probe.copy(UP).applyQuaternion(this.lying)
-    cookedColor(this.kind, stage, this.faces[probe.y > 0 ? 1 : 0].color)
-    if (Math.abs(stage - 2.4) > Math.abs(this.worst - 2.4)) this.worst = stage
+    cookedColor(side, this.faces[probe.y > 0 ? 1 : 0].color)
+    if (Math.abs(side.stage - 2.4) > Math.abs(this.worst.stage - 2.4)) this.worst = side
   }
 
-  heat(stage: number, glow: number) {
-    grillColor(this.kind, stage, this.edge.color)
+  heat(side: Cooked, glow: number) {
+    const { stage } = side
+    grillColor(side, this.edge.color)
     this.edge.emissive.setRGB(1, 0.5, 0.05).multiplyScalar(glow * 0.32)
     this.edge.specular.setScalar(stage < 2 || stage >= DARK_FROM ? 0.12 : 0.5)
   }
@@ -309,6 +301,7 @@ class Grill {
   private time = rand(0, 9)
   private trip?: Trip
   private stage = 0
+  private changes = 0
   private held = 0
   holding = false
   private smokeAt = 0
@@ -385,20 +378,24 @@ class Grill {
     this.meat.land('lift')
   }
 
-  /** The bottom side's stage, from 0 for raw to 4 for burnt. */
-  setStage(stage: number) {
-    if (!this.trip) this.stage = stage
+  /** How the bottom side looks now. */
+  setCooked({ stage, changes }: Cooked) {
+    if (this.trip) return
+    this.stage = stage
+    this.changes = changes
   }
 
-  flip(move: Move, stage: number) {
+  flip(move: Move, side: Cooked) {
     this.settle()
-    this.meat.bake(stage)
+    this.changes = 0
+    this.meat.bake(side)
     this.trip = { move, from: this.time, ms: FLIP_MS, served: false, landed: false }
   }
 
-  serve(move: Move, stage: number, next: Kind) {
+  serve(move: Move, side: Cooked, next: Kind) {
     this.settle()
-    this.meat.bake(stage)
+    this.changes = 0
+    this.meat.bake(side)
     this.trip = { move, from: this.time, ms: SERVE_MS, served: true, next, landed: false }
   }
 
@@ -424,7 +421,7 @@ class Grill {
   /** Adds this slice to the plate. */
   pile() {
     if (this.stack.length >= MAX_STACK) return
-    const m = new THREE.MeshPhongMaterial({ color: cookedColor(this.meat.kind, this.meat.worst).multiplyScalar(0.7 + (this.stack.length % 2) * 0.12), shininess: 60, specular: 0x664444 })
+    const m = new THREE.MeshPhongMaterial({ color: cookedColor(this.meat.worst).multiplyScalar(0.7 + (this.stack.length % 2) * 0.12), shininess: 60, specular: 0x664444 })
     const o = new THREE.Mesh(shared().stacked, m)
     o.position.copy(PLATE).add(new THREE.Vector3(rand(-0.05, 0.05), 0.09 + this.stack.length * 0.082, rand(-0.05, 0.05)))
     o.rotation.y = rand(-0.35, 0.35)
@@ -474,7 +471,7 @@ class Grill {
     const cooking = !this.trip
     const glow = cooking && this.stage >= 2 ? 1 - fading(this.stage) : 0
     const pulse = 0.85 + 0.15 * Math.sin(this.time * 14)
-    this.meat.heat(this.stage, glow * pulse)
+    this.meat.heat({ stage: this.stage, changes: this.changes }, glow * pulse)
     this.glow.material.opacity = glow * pulse * (1 - this.held * 0.5)
     this.glow.visible = glow > 0
     this.glow.scale.setScalar(3.35)
@@ -558,7 +555,7 @@ export class BakKwaScene implements PartyScene {
 
   showSample() {
     this.setPlaces(['#0f8a84'])
-    this.grills[0].setStage(2.5)
+    this.grills[0].setCooked({ stage: 2.5, changes: 0 })
     for (let i = 0; i < 5; i++) this.grills[0].pile()
   }
 

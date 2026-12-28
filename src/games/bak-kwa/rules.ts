@@ -16,18 +16,33 @@ export const SERVE_MS = 900
  * `early` it is raw. No side is perfect before the hands are back in place.
  */
 export interface Timing { early: number; perfect: number; late: number; burnt: number }
+/** The soonest that each kind cooks. */
 export const TIMING: Record<Kind, Timing> = {
-  plain: { early: 900, perfect: 1250, late: 1900, burnt: 2400 },
-  thin: { early: 700, perfect: 950, late: 1500, burnt: 1950 },
-  thick: { early: 1450, perfect: 1900, late: 2700, burnt: 3300 },
-  sugary: { early: 900, perfect: 1250, late: 1650, burnt: 2100 },
+  plain: { early: 550, perfect: 800, late: 1450, burnt: 1950 },
+  thin: { early: 600, perfect: 750, late: 1300, burnt: 1750 },
+  thick: { early: 900, perfect: 1250, late: 2050, burnt: 2650 },
+  sugary: { early: 550, perfect: 800, late: 1200, burnt: 1650 },
 }
+/** Every side also waits up to this much longer, so that nobody can count on when the glow comes. */
+export const VARY: Record<Kind, number> = { plain: 500, thin: 300, thick: 700, sugary: 500 }
+/**
+ * When the meat changes colour before the glow. The wait comes after these, and how
+ * many there are differs, so a change says little about when the glow comes.
+ */
+export const CHANGES: Record<Kind, number[]> = { plain: [600], thin: [], thick: [600, 1000], sugary: [600] }
 
-export interface Slice { kind: Kind; flips: Flip[] }
+/** `waits` has one for every flip and one for the lift. */
+export interface Slice { kind: Kind; flips: Flip[]; waits: number[] }
+
+/** The times for one side, with its own wait. */
+export function timing(kind: Kind, wait: number): Timing {
+  const t = TIMING[kind]
+  return { early: t.early + wait, perfect: t.perfect + wait, late: t.late + wait, burnt: t.burnt + wait }
+}
 
 /** More than anyone can get through, however fast they flip. */
 const SLICES = 60
-const MAX_FLIPS = 4
+const MAX_FLIPS = 3
 /** The first slices only turn away and towards. */
 const EASY_SLICES = 2
 
@@ -51,20 +66,23 @@ export function sliceList(random = Math.random): Slice[] {
       before = [next, ...before].slice(0, 2)
       return next
     })
-    return { kind, flips }
+    const waits = Array.from({ length: flips.length + 1 }, () => Math.round(random() * VARY[kind]))
+    return { kind, flips, waits }
   })
 }
 
-/** The first practice slice takes every flip once. */
-export const PRACTICE: Flip[] = ['away', 'towards', 'left', 'right']
+/** The first practice slice takes every flip once, and never hurries. */
+export const PRACTICE: Slice = { kind: 'plain', flips: ['away', 'towards', 'left', 'right'], waits: Array(5).fill(VARY.plain) }
 
 export type Verdict = 'raw' | 'early' | 'perfect' | 'late' | 'burnt'
 const VERDICTS: Verdict[] = ['raw', 'early', 'perfect', 'late', 'burnt']
 const POINTS: Record<Verdict, number> = { raw: 0, early: 1, perfect: 2, late: 1, burnt: 0 }
 
+/** What a side looks like: its stage, and how often it changed colour before the glow. */
+export interface Cooked { stage: number; changes: number }
+
 /** How cooked a side is: 0 raw, 1 early, 2 perfect, 3 late and 4 burnt, and everything in between. */
-export function stage(kind: Kind, ms: number): number {
-  const { early, perfect, late, burnt } = TIMING[kind]
+export function stage({ early, perfect, late, burnt }: Timing, ms: number): number {
   const at = [0, early, perfect, late, burnt]
   if (ms >= burnt) return 4
   const n = Math.max(0, at.findLastIndex((t) => ms >= t))
@@ -77,15 +95,15 @@ export function stage(kind: Kind, ms: number): number {
  * behind when the connection is slow (by up to `lag` ms). So the move counts from
  * the better of its first sign and when it was clear, on either clock.
  */
-export function beganAt(kind: Kind, first: number, clear: number, lag: number): number {
-  const { perfect, late } = TIMING[kind]
+export function beganAt(t: Timing, first: number, clear: number, lag: number): number {
+  const { perfect, late } = t
   const best = [first, clear].map((from) => (from >= perfect ? from : Math.min(perfect, from + lag)))
-  const worth = (ms: number) => POINTS[judge(kind, ms, true).verdict]
+  const worth = (ms: number) => POINTS[judge(t, ms, true).verdict]
   return best.find((ms) => ms >= perfect && ms < late) ?? (worth(best[1]) > worth(best[0]) ? best[1] : best[0])
 }
 
 /** A wrong move scores nothing. */
-export function judge(kind: Kind, ms: number, correct: boolean): { verdict: Verdict; points: number } {
-  const verdict = VERDICTS[Math.floor(stage(kind, ms))]
+export function judge(t: Timing, ms: number, correct: boolean): { verdict: Verdict; points: number } {
+  const verdict = VERDICTS[Math.floor(stage(t, ms))]
   return { verdict, points: correct ? POINTS[verdict] : 0 }
 }

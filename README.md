@@ -34,8 +34,8 @@ Your phone is the slice of bak kwa. Hold it flat and sideways so that its words 
 
 - Flip when the edges glow gold. Perfect is worth 2 points, a little early or late is worth 1, and raw or burnt is worth 0. The glow fades as the time for perfect runs out, and the meat turns dark a moment later.
 - A wrong flip scores nothing, and the slice moves on to its next step.
-- Each slice needs 1 to 4 flips, and you don't know how many. Everyone gets the same slices in the same order.
-- Thin slices cook fast, thick ones cook slowly, and sugary ones are perfect for only a moment. The meat changes colour before the glow: not at all on thin slices, once on normal and sugary ones, and twice on thick ones.
+- Each slice needs 1 to 3 flips, and you don't know how many. Everyone gets the same slices in the same order.
+- Thin slices cook fast, thick ones cook slowly, and sugary ones are perfect for only a moment. The meat changes colour before the glow: not at all on thin slices, once on normal and sugary ones, and twice on thick ones. The wait for the glow also varies a little from side to side, the same for everyone.
 - How fast you flip is never measured. The time counts from when the phone starts to move, so slow and safe scores the same.
 
 The most points after a minute wins, and a tie goes to whoever had more perfect sides. A phone that can't feel itself turning swipes to flip and taps to lift.

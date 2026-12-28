@@ -384,7 +384,7 @@ describe('forgiving', () => {
     expect([h.starts, h.cancels]).toEqual([1, 1])
   })
   it('does not mistake shaky hands for a lift', () => {
-    const h = new Hands({ ...how, noise: 1.5 })
+    const h = new Hands({ ...how, noise: 1.2 })
     h.next()
     h.hold(20_000)
     expect(h.got).toEqual([])

@@ -5,7 +5,7 @@ import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { cue, WORDS } from './cue'
-import { beganAt, FLIP_MS, judge, OPPOSITE, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, TIMING, type Kind, type Move, type Slice, type Verdict } from './rules'
+import { beganAt, FLIP_MS, CHANGES, judge, OPPOSITE, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, timing, type Cooked, type Kind, type Move, type Slice, type Timing, type Verdict } from './rules'
 import type { BakKwaScene } from './scene'
 
 /** Time to read the screen and get a grip before the practice slice starts to cook. */
@@ -14,7 +14,7 @@ const READ_MS = 5000
 const LATE_SECONDS = 1
 /** The end, with a moment to look at the plates. */
 const LAST_SECONDS = 2.4
-const MOVES: Move[] = [...PRACTICE, 'lift']
+const MOVES: Move[] = [...PRACTICE.flips, 'lift']
 
 const SAYS: Record<Verdict, string> = {
   raw: 'Still raw!', early: 'Too early!', perfect: 'Perfect!', late: 'Too late!', burnt: 'Chao ta!',
@@ -85,12 +85,21 @@ abstract class Grilling {
     return this.slice(i).kind
   }
 
+  protected timing(i: number): Timing {
+    return timing(this.kind(i), this.slice(i).waits[this.at[i].flip])
+  }
+
+  /** How the side underneath looks after `ms`. */
+  protected cooked(i: number, ms: number): Cooked {
+    return { stage: stage(this.timing(i), ms), changes: CHANGES[this.kind(i)].filter((at) => ms >= at).length }
+  }
+
   protected wanted(i: number): Move {
     return this.slice(i).flips[this.at[i].flip] ?? 'lift'
   }
 
   /** On to the next side, or to the next slice after a lift. `done` is how cooked this side got. */
-  protected next(i: number, move: Move, done: number) {
+  protected next(i: number, move: Move, done: Cooked) {
     const at = this.at[i]
     if (this.wanted(i) === 'lift') {
       at.slice++
@@ -127,7 +136,7 @@ abstract class Grilling {
 
   /** Decent, but not a machine. */
   private planBot(i: number) {
-    const { perfect, late } = TIMING[this.kind(i)]
+    const { perfect, late } = this.timing(i)
     this.cooks[i].plan = {
       move: Math.random() < 0.08 ? MOVES[Math.floor(Math.random() * MOVES.length)] : this.wanted(i),
       at: perfect + (late - perfect) * (0.5 + (Math.random() + Math.random() - 1) * 1.3),
@@ -146,7 +155,7 @@ abstract class Grilling {
     const now = performance.now() - c.sideAt
     const within = (ms: number) => Math.max(0, Math.min(ms, now, Math.max(m.ms, this.endsAt - c.sideAt)))
     const lag = Math.max(0, now - Math.max(0, m.ago) - m.clear)
-    const began = within(beganAt(this.kind(i), within(m.ms), within(m.clear), lag))
+    const began = within(beganAt(this.timing(i), within(m.ms), within(m.clear), lag))
     // The meat already looks the way it will be scored.
     if (m.t === 'bk-moving') this.hold(i, began)
     else if (MOVES.includes(m.move)) this.moved(i, this.straighten(i, m.move), began)
@@ -177,7 +186,7 @@ abstract class Grilling {
 
   private tellSide(i: number) {
     const c = this.cooks[i]
-    const { perfect, late, burnt } = TIMING[this.kind(i)]
+    const { perfect, late, burnt } = this.timing(i)
     const elapsed = Math.round(performance.now() - c.sideAt)
     this.send(this.seats[i].id, { t: 'bk-side', step: c.step, first: c.step === 1, elapsed, lock: REGRIP_MS - FLIP_MS, perfect, late, burnt })
   }
@@ -195,10 +204,10 @@ abstract class Grilling {
         this.labels[i].cue.replaceChildren(card)
         card.animate([{ transform: 'scale(.7)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' })
       }
-      const { early, perfect, late, burnt } = TIMING[this.kind(i)]
+      const { early, perfect, late, burnt } = this.timing(i)
       // A side stops cooking while it is held up, because it is scored from then.
       const ms = c.heldMs ?? now - c.sideAt
-      grill.setStage(stage(this.kind(i), ms))
+      grill.setCooked(this.cooked(i, ms))
       if (ring) {
         const all = burnt + early * 0.3
         grill.setRing({ at: Math.min(1, ms / all), from: perfect / all, to: late / all })
@@ -250,7 +259,7 @@ export class BakKwaPractice extends Grilling implements TutorialInfo {
   readonly title = 'Bak Kwa Grill'
   readonly goal = 'Your phone is the meat. Hold it flat, words facing you, and flip when the edges glow.'
   protected readonly patience = 2
-  protected readonly slices: Slice[] = [{ kind: 'plain', flips: PRACTICE }, ...sliceList()]
+  protected readonly slices: Slice[] = [PRACTICE, ...sliceList()]
 
   constructor(...args: ConstructorParameters<typeof Grilling>) {
     super(...args)
@@ -260,9 +269,9 @@ export class BakKwaPractice extends Grilling implements TutorialInfo {
 
   protected moved(i: number, move: Move, ms: number) {
     const correct = move === this.wanted(i)
-    const { verdict } = judge(this.kind(i), ms, correct)
+    const { verdict } = judge(this.timing(i), ms, correct)
     this.pop(i, correct ? SAYS[verdict] : `That was ${plainWord(move)}`, verdict, correct)
-    const done = stage(this.kind(i), ms)
+    const done = this.cooked(i, ms)
     if (!correct) {
       this.scene.grill(i).flip(move, done)
       return this.nextSide(i, FLIP_MS)
@@ -320,8 +329,8 @@ export class BakKwa extends Grilling implements Minigame {
     if (this.phase === 'done' || (this.phase === 'last' && this.cooks[i].sideAt + ms > this.since)) return
     const turn = this.turns[i]
     const correct = move === this.wanted(i)
-    const { verdict, points } = judge(this.kind(i), ms, correct)
-    const done = stage(this.kind(i), ms)
+    const { verdict, points } = judge(this.timing(i), ms, correct)
+    const done = this.cooked(i, ms)
     turn.score += points
     if (verdict === 'perfect' && correct) turn.perfects++
     this.labels[i].score.textContent = String(turn.score)
