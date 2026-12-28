@@ -53,15 +53,15 @@ function arrow(points: Point[]) {
 const part = (name: string, box: string, body: string) =>
   `<clipPath id="${name}"><path d="${box}"/></clipPath><g clip-path="url(#${name})">${body}</g>`
 
-const FORWARD = arrow(way([54, 108], [108, 24], 5))
-const BACK = arrow(way([54, 70], [106, 76], 5))
+const FORWARD = arrow(way([54, 108], [108, 26], 9))
+const BACK = arrow(way([54, 58], [106, 72], 5))
 const up = (x: number) => `<g fill="currentColor"><path d="M${x - 7} 58V28h14V58Z"/><path d="M${x - 21} 30h42L${x} 4Z"/></g>`
 
 const PICTURES: Record<Move, string> = {
   // Up in front of the phone, over the top and down behind it.
   away: FORWARD + phone() + part('cue-front', 'M0 0H80V120H0Z', FORWARD),
   // Up from behind it, over the top and down in front.
-  towards: BACK + phone() + part('cue-near', 'M80 -10H170V130H80Z', BACK),
+  towards: BACK + phone() + part('cue-near', 'M80 -10H170V130H0V64H80Z', BACK),
   left: phone() + arrow(way([124, 62], [38, 36], 5)),
   right: phone() + arrow(way([36, 62], [122, 36], 5)),
   // One for each hand. No flip has two.
