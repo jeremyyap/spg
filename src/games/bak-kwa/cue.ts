@@ -16,25 +16,56 @@ const phone = (y = 0) => `<g transform="translate(0 ${y})">
   <g transform="translate(6 51) scale(.66)">${HAND}</g>
   <g transform="translate(154 51) scale(-.66 .66)">${HAND}</g></g>`
 
-/** It points down, unless `turn` says otherwise. */
-const head = (x: number, y: number, size: number, turn = 0) =>
-  `<path d="M-19 0L0 24L19 0Z" transform="translate(${x} ${y}) rotate(${turn}) scale(${size})"/>`
-const line = (d: string) => `<path d="${d}" fill="none" stroke="currentColor" stroke-width="13"/>`
-/** A line around an arrow in the colour of the card, to set it apart from the phone. */
-const rim = (d: string, tip = '') =>
-  `<g stroke="var(--paper)"><path d="${d}" fill="none" stroke-width="21"/><g fill="var(--paper)" stroke-width="8">${tip}</g></g>`
-const arrow = (d: string, tip: string) => rim(d, tip) + line(d) + `<g fill="currentColor">${tip}</g>`
+type Point = [number, number]
+
+/** An arrow's way: straight up from the tail, over the top, and straight down to the head. */
+function way(tail: Point, head: Point, top: number): Point[] {
+  const [x0, x1] = [tail[0], head[0]]
+  const turn = top + Math.abs(x1 - x0) / 2
+  const bend = Array.from({ length: 25 }, (_, i): Point => {
+    const a = Math.PI * (1 - i / 24)
+    return [(x0 + x1) / 2 + (Math.cos(a) * (x1 - x0)) / 2, turn - Math.sin(a) * (turn - top)]
+  })
+  return [tail, ...bend, head]
+}
+
+/** An arrow with a thin tail and a big head, so that a glance shows which end is which. */
+function arrow(points: Point[]) {
+  const far = points.map((p, i) => (i ? Math.hypot(p[0] - points[i - 1][0], p[1] - points[i - 1][1]) : 0))
+  const all = far.reduce((a, b) => a + b, 0)
+  let gone = 0
+  const sides = points.map(([x, y], i) => {
+    gone += far[i]
+    const [a, b] = [points[Math.max(0, i - 1)], points[Math.min(points.length - 1, i + 1)]]
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1])
+    const w = (4 + 12 * (gone / all)) / 2
+    const [nx, ny] = [(-(b[1] - a[1]) / long) * w, ((b[0] - a[0]) / long) * w]
+    return [[x + nx, y + ny], [x - nx, y - ny]]
+  })
+  const edge = [...sides.map((s) => s[0]), ...sides.map((s) => s[1]).reverse()].map((p) => p.map((n) => n.toFixed(1)).join(' '))
+  const [x, y] = points.at(-1)!
+  const shape = `<path d="M${edge.join('L')}Z"/><path d="M-25 -1H25L0 30Z" transform="translate(${x} ${y})"/>`
+  // A rim in the colour of the card sets it apart from the phone.
+  return `<g fill="var(--paper)" stroke="var(--paper)" stroke-width="8">${shape}</g><g fill="currentColor">${shape}</g>`
+}
+
+/** Only the part inside `box`, to draw the front half of an arrow over the phone. */
+const part = (name: string, box: string, body: string) =>
+  `<clipPath id="${name}"><path d="${box}"/></clipPath><g clip-path="url(#${name})">${body}</g>`
+
+const FORWARD = arrow(way([54, 108], [108, 24], 5))
+const BACK = arrow(way([54, 70], [106, 76], 5))
+const up = (x: number) => `<g fill="currentColor"><path d="M${x - 7} 58V28h14V58Z"/><path d="M${x - 21} 30h42L${x} 4Z"/></g>`
 
 const PICTURES: Record<Move, string> = {
   // Up in front of the phone, over the top and down behind it.
-  away: arrow('M62 60V34C62 4 100 4 100 28', head(100, 26, 1)) + phone() + rim('M62 106V34') + line('M62 106V30'),
+  away: FORWARD + phone() + part('cue-front', 'M0 0H80V120H0Z', FORWARD),
   // Up from behind it, over the top and down in front.
-  towards: line('M62 66V34') + phone() + rim('M100 34V82', head(100, 80, 1.12)) + line('M62 34C62 4 100 4 100 34V82')
-    + `<g fill="currentColor">${head(100, 80, 1.12)}</g>`,
-  left: phone() + arrow('M120 62C120 -4 42 -4 42 40', head(42, 38, 1.1)),
-  right: phone() + arrow('M40 62C40 -4 118 -4 118 40', head(118, 38, 1.1)),
+  towards: BACK + phone() + part('cue-near', 'M80 -10H170V130H80Z', BACK),
+  left: phone() + arrow(way([124, 62], [38, 36], 5)),
+  right: phone() + arrow(way([36, 62], [122, 36], 5)),
   // One for each hand. No flip has two.
-  lift: phone(12) + [24, 136].map((x) => line(`M${x} 57V28`) + `<g fill="currentColor">${head(x, 30, 1.05, 180)}</g>`).join(''),
+  lift: phone(12) + up(24) + up(136),
 }
 
 /** What to do with this side: a picture of the move, and a word. */
