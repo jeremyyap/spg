@@ -2,6 +2,8 @@ import { ACTIONS, ALL_INGREDIENTS, ingredient, type Action, type IngredientId } 
 
 /** These add up to the minute that every minigame gets. */
 export const PREP_SECONDS = 30
+/** How long someone preparing can go without progress before the phone shows them the move. */
+export const GUIDE_MS = 2000
 /** A moment to find the ingredients on the phone before the TV asks for one. */
 export const TRAY_SECONDS = 2
 /** The bowls are emptied, the smoke clears to show the picture, and the TV calls the toss. */

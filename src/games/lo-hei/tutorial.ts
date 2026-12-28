@@ -1,7 +1,7 @@
 import './tutorial.css'
 import { el } from '../../shared/dom'
 import type { TutorialInfo } from '../../tv/tutorial'
-import { demo, picture, shakingPhone, tapDot, WORDS } from './art'
+import { guide, lesson, picture, shakingPhone, tapDot, WORDS } from './art'
 import { ACTIONS, type Action, type IngredientId } from './ingredients'
 
 const EXAMPLES: Record<Action, IngredientId> = {
@@ -16,9 +16,9 @@ export const loHeiTutorial = (): TutorialInfo => ({
   steps: [
     {
       title: 'Prepare',
-      text: 'Copy the moves on your phone.',
+      text: 'Remember the moves to go faster.',
       share: 2.1,
-      art: el('div', { class: 'actions' }, ...ACTIONS.map((a) => el('div', {}, demo(EXAMPLES[a], a, true), el('b', {}, WORDS[a])))),
+      art: el('div', { class: 'actions' }, ...ACTIONS.map((a) => el('div', {}, lesson(EXAMPLES[a], guide(a, true)), el('b', {}, WORDS[a])))),
     },
     {
       title: 'Plate',

@@ -1,6 +1,8 @@
-.actions { display: grid; grid-template-columns: repeat(4, auto); gap: calc(var(--u) * 1.8) calc(var(--u) * 2.6); justify-items: center; }
-.actions .howto { width: calc(var(--u) * 9.4); }
-.actions .howto { background: #fff; }
+.actions { display: grid; grid-template-columns: repeat(4, auto); gap: calc(var(--u) * 2.2) calc(var(--u) * .7); justify-items: center; }
+/* The move is what matters on the TV, so it is nearly as large as the ingredient, and beside it. */
+.actions .lesson { width: calc(var(--u) * 6.9); margin-right: calc(var(--u) * 4.4); background: #fff; }
+.actions .lesson > svg { translate: -9%; }
+.actions .guide { top: 4%; right: -64%; width: 92%; }
 .actions b { display: block; margin-top: calc(var(--u) * .5); font-size: calc(var(--u) * 1.7); font-weight: 800; }
 .mini-tray { position: relative; display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(var(--u) * .5); width: calc(var(--u) * 19); }
 .mini-tray i { aspect-ratio: 1; padding: 16%; background: #fff; }

@@ -5,7 +5,7 @@ const INK = '#1c1a1f'
 const leaf = (d: string, fill = '#4fa53d') => `<path d="${d}" fill="${fill}"/>`
 
 /** Flat pictures of each ingredient before it is prepared, on a 100 by 100 grid. */
-const ART: Record<IngredientId, string> = {
+export const ART: Record<IngredientId, string> = {
   carrot: `<g transform="rotate(38 50 50)">${leaf('M44 26C30 16 32 4 38 3c4 5 6 9 8 14 0-7 2-13 5-15 4 4 4 9 3 15 3-5 7-8 12-8 1 7-3 14-11 17z')}
     <path d="M36 30c0-7 28-7 28 0 0 22-7 50-14 64-7-14-14-42-14-64z" fill="#f0701c"/><path d="M38 44h9M53 56h8M42 68h7" fill="none"/></g>`,
   radish: `<g transform="rotate(38 50 50)">${leaf('M42 24C28 18 26 6 32 3c6 3 9 8 11 13 0-7 3-12 7-14 4 3 6 8 5 14 3-5 8-8 13-7 0 8-5 14-13 15z')}
@@ -46,7 +46,7 @@ const ART: Record<IngredientId, string> = {
     <path d="M30 42l4-3M44 34l5 1M60 32l3 4M70 42l5 1M50 44l4-3M38 46h.1M62 45h.1" fill="none" stroke="#b98f3e" stroke-width="4"/>`,
 }
 
-const svg = (body: string, box = '0 0 100 100') => {
+export const svg = (body: string, box = '0 0 100 100') => {
   const holder = document.createElement('div')
   holder.innerHTML = `<svg viewBox="${box}" aria-hidden="true" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`
   return holder.firstElementChild as SVGElement
@@ -56,9 +56,10 @@ export const picture = (id: IngredientId) => svg(ART[id])
 
 // ---- How to do each action ----
 // Three signs only: a dot for a fingertip, a phone, and red arrows for the way
-// they go. Drawn on a 160 by 160 grid with the ingredient in the middle.
+// they go. Drawn on a 160 by 160 grid.
 
 const RED = '#d7232b'
+const SAUCE = '#b5411f'
 const head = (x: number, y: number, turn: number) => `<path d="M-11-11L0 0L-11 11" transform="translate(${x} ${y}) rotate(${turn})"/>`
 /** A red line with a white edge, so that it shows on any ingredient. */
 const arrow = (line: string, ...heads: string[]) =>
@@ -68,11 +69,9 @@ const UP_DOWN = arrow('M138 42V118', head(138, 118, 90), head(138, 42, -90))
 
 const dot = (x: number, y: number, name = 'dot') =>
   `<g class="${name}"><circle cx="${x}" cy="${y}" r="20" fill="${INK}" fill-opacity=".22" stroke="none"/><circle cx="${x}" cy="${y}" r="12.5" fill="${INK}" stroke="#fff" stroke-width="4"/></g>`
-const food = (id: IngredientId, x = 26, y = 26, size = 108) => `<svg x="${x}" y="${y}" width="${size}" height="${size}" viewBox="0 0 100 100">${ART[id]}</svg>`
 /** A phone standing up, with its middle at x, y. */
-const phone = (x: number, y: number, id?: IngredientId) =>
-  `<g class="phone"><rect x="${x - 29}" y="${y - 49}" width="58" height="98" rx="11" fill="${INK}"/><rect x="${x - 23}" y="${y - 41}" width="46" height="82" rx="4" fill="#fff" stroke="none"/>${id ? food(id, x - 21, y - 21, 42) : ''}</g>`
-const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`
+const phone = (x: number, y: number) =>
+  `<g class="phone"><rect x="${x - 29}" y="${y - 49}" width="58" height="98" rx="11" fill="${INK}"/><rect x="${x - 23}" y="${y - 41}" width="46" height="82" rx="4" fill="#fff" stroke="none"/></g>`
 
 /** Two fingertips on a slant, the way a thumb and finger land. */
 const pinch = (apart: boolean) => {
@@ -82,35 +81,40 @@ const pinch = (apart: boolean) => {
 }
 
 /** What the moves look like with motion, where the phone itself is the tool. */
-const MOVES: Partial<Record<Action, (id: IngredientId) => string>> = {
-  grate: (id) => phone(80, 70, id) + ACROSS,
-  pound: (id) => phone(72, 80, id) + UP_DOWN,
+const MOVES: Partial<Record<Action, string>> = {
+  grate: phone(80, 70) + ACROSS,
+  pound: phone(72, 80) + UP_DOWN,
   // The phone tips to the left, which is easiest in a right hand. Either side counts.
-  pour: (id) => {
-    const color = hex(ingredient(id).pieces.colors[0])
-    return `<g class="stream"><path d="M58 104V146" fill="none" stroke-width="15"/><ellipse cx="58" cy="149" rx="25" ry="7" fill="${color}"/><path d="M58 104V148" fill="none" stroke="${color}" stroke-width="9"/></g>` +
-      phone(98, 66, id) + arrow('M74 9A62 62 0 0 0 36 52', head(36, 52, 98))
-  },
+  pour: `<g class="stream"><path d="M58 104V146" fill="none" stroke-width="15"/><ellipse cx="58" cy="149" rx="25" ry="7" fill="${SAUCE}"/><path d="M58 104V148" fill="none" stroke="${SAUCE}" stroke-width="9"/></g>` +
+    phone(98, 66) + arrow('M74 9A62 62 0 0 0 36 52', head(36, 52, 98)),
 }
-const TOUCHES: Record<Action, (id: IngredientId) => string> = {
-  grate: (id) => food(id) + arrow('M36 80H124', head(124, 80, 0), head(36, 80, 180)) + dot(80, 80),
-  pound: (id) => food(id) + arrow('M80 36V124', head(80, 124, 90), head(80, 36, -90)) + dot(80, 80),
-  pour: (id) => food(id) + dot(80, 80) + `<circle class="filling" cx="80" cy="80" r="30" fill="none" stroke="${RED}" stroke-width="8" pathLength="100" stroke-dasharray="100" transform="rotate(-90 80 80)"/>`,
-  slice: (id) => food(id) + arrow('M24 80H136', head(136, 80, 0)) + dot(24, 80),
-  squeeze: (id) => food(id) + pinch(false),
-  open: (id) => food(id) + pinch(true),
-  peel: (id) => food(id, 40, 38, 80) + arrow('M52 27A60 60 0 1 0 104 25', head(104, 25, 198)) + dot(80, 20),
-  chop: (id) => food(id) + `<circle class="ripple" cx="80" cy="80" r="34" fill="none" stroke="${RED}" stroke-width="7"/>` + dot(80, 80),
+const TOUCHES: Record<Action, string> = {
+  grate: arrow('M36 80H124', head(124, 80, 0), head(36, 80, 180)) + dot(80, 80),
+  pound: arrow('M80 36V124', head(80, 124, 90), head(80, 36, -90)) + dot(80, 80),
+  pour: dot(80, 80) + `<circle class="filling" cx="80" cy="80" r="30" fill="none" stroke="${RED}" stroke-width="8" pathLength="100" stroke-dasharray="100" transform="rotate(-90 80 80)"/>`,
+  slice: arrow('M24 80H136', head(136, 80, 0)) + dot(24, 80),
+  squeeze: pinch(false),
+  open: pinch(true),
+  peel: arrow('M52 27A60 60 0 1 0 104 25', head(104, 25, 198)) + dot(80, 20),
+  chop: `<circle class="ripple" cx="80" cy="80" r="34" fill="none" stroke="${RED}" stroke-width="7"/>` + dot(80, 80),
 }
 
-/** An ingredient with a moving picture of what to do to it. */
-export function demo(id: IngredientId, action: Action, canMove: boolean): HTMLElement {
+/** A small moving picture of an action. */
+export function guide(action: Action, canMove: boolean): HTMLElement {
   const move = canMove ? MOVES[action] : undefined
   const root = document.createElement('div')
-  root.className = `howto ${move ? 'moves' : 'touches'} ${action}`
+  root.className = `guide ${move ? 'moves' : 'touches'} ${action}`
+  root.append(svg(move ?? TOUCHES[action], '-10 -10 180 180'))
+  return root
+}
+
+/** An ingredient, large, with the guide to its action in the corner. */
+export function lesson(id: IngredientId, corner: HTMLElement): HTMLElement {
+  const root = document.createElement('div')
+  root.className = 'lesson'
   root.setAttribute('role', 'img')
   root.setAttribute('aria-label', ingredient(id).name)
-  root.append(svg((move ?? TOUCHES[action])(id), '0 0 160 160'))
+  root.append(picture(id), corner)
   return root
 }
 

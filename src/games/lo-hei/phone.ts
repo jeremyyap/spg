@@ -1,10 +1,10 @@
 import { el } from '../../shared/dom'
 import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
 import type { Synth } from '../../shared/synth'
-import { demo, picture, WORDS } from './art'
+import { guide, lesson, picture, WORDS } from './art'
 import { gestureFor, isDone, type Gesture, type Motion, type Touch } from './gestures'
 import { ingredient, type Action, type IngredientId } from './ingredients'
-import { LOCKOUT_MS, TOO_SOON_MS } from './rules'
+import { GUIDE_MS, LOCKOUT_MS, TOO_SOON_MS } from './rules'
 
 export interface PhoneScreen {
   show(name: string, ...children: (Node | string)[]): void
@@ -15,27 +15,35 @@ export interface PhoneScreen {
 
 const PILE = 10
 
-/** One ingredient being prepared: its picture, the hand and how far along it is. */
+/** One ingredient being prepared: its picture, how far along it is, and a guide for those who need it. */
 class Station {
   readonly root = el('div', { class: 'station' })
   private gesture?: Gesture
   private action?: Action
   private shown = 0
+  private guide?: HTMLElement
+  /** When the guide comes up, unless there is progress first. */
+  private guideAt = 0
 
   constructor(private readonly host: PhoneScreen, private readonly onDone: () => void) {}
 
-  set(id: IngredientId) {
-    const { action, pieces } = ingredient(id)
+  /** The guide waits a while in the game, so that knowing the moves pays off. */
+  set(id: IngredientId, guideNow: boolean) {
+    const { name, action, pieces } = ingredient(id)
     if (!action) return
     this.action = action
     this.gesture = gestureFor(action, this.host.canMove())
     this.shown = 0
+    this.guide = guide(action, this.host.canMove())
+    this.guide.append(el('b', {}, WORDS[action]))
+    this.guide.hidden = !guideNow
+    this.guideAt = performance.now() + GUIDE_MS
     const pile = el('div', { class: 'pile' })
     for (let i = 0; i < PILE; i++)
       pile.append(el('i', { style: `background:#${pieces.colors[i % pieces.colors.length].toString(16).padStart(6, '0')}` }))
     this.root.replaceChildren(
-      el('p', { class: 'big' }, WORDS[action]),
-      demo(id, action, this.host.canMove()),
+      el('p', { class: 'name' }, name),
+      lesson(id, this.guide),
       pile)
   }
 
@@ -52,6 +60,10 @@ class Station {
   tick(t: number) {
     this.gesture?.tick?.(t)
     this.check()
+    if (this.guide?.hidden && t > this.guideAt) {
+      this.guide.hidden = false
+      this.guide.animate([{ transform: 'scale(.4)' }, { transform: 'none' }], { duration: 180, easing: 'ease-out' })
+    }
   }
 
   private check() {
@@ -60,10 +72,11 @@ class Station {
     // A step you can feel: a stroke, a cut, a tap, or an eighth of a pour or peel.
     const stepped = Math.floor(g.progress * 8 + 0.001) > Math.floor(this.shown * 8 + 0.001)
     this.shown = g.progress
+    this.guideAt = performance.now() + GUIDE_MS
     const filled = Math.round(g.progress * PILE)
     this.root.querySelectorAll('.pile i').forEach((i, n) => i.classList.toggle('on', n < filled))
     if (stepped) {
-      this.root.querySelector('.howto')?.animate(
+      this.root.querySelector('.lesson > svg')?.animate(
         [{ transform: 'scale(1.12) rotate(4deg)' }, { transform: 'none' }], { duration: 130, easing: 'ease-out' })
       stepSound(this.host.sound, this.action!)
     }
@@ -120,14 +133,14 @@ export class LoHeiPhone {
       this.mode = 'practice'
       this.list = list
       this.count = 0
-      this.station.set(list[0])
+      this.station.set(list[0], true)
     }
     return this.station.root
   }
 
   /** The control changed, so the same ingredient needs its other gesture. */
   resetStation() {
-    if (this.mode === 'practice') this.station.set(this.list[this.count % this.list.length])
+    if (this.mode === 'practice') this.next()
   }
 
   stop() {
@@ -146,7 +159,7 @@ export class LoHeiPhone {
         this.mode = 'prep'
         this.stopAt = performance.now() + m.ms
         this.counter.textContent = String(this.count)
-        this.station.set(this.list[this.count % this.list.length])
+        this.next()
         if (this.count > m.done) this.host.send({ t: 'prepared', count: this.count })
         return this.host.show('prep', this.counter, this.station.root)
       }
@@ -200,7 +213,11 @@ export class LoHeiPhone {
       this.counter.animate([{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 200 })
       this.host.send({ t: 'prepared', count: this.count })
     }
-    this.station.set(this.list[this.count % this.list.length])
+    this.next()
+  }
+
+  private next() {
+    this.station.set(this.list[this.count % this.list.length], this.mode === 'practice')
   }
 
   private tick(now: number) {
