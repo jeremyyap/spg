@@ -68,6 +68,16 @@ class Strokes implements Gesture {
   }
 }
 
+/**
+ * How far the phone has turned to the left since `from`, in degrees, as it looks
+ * from the front. Undefined when it lies too flat to tell.
+ */
+export function leaning(from: Vec, now: Vec): number | undefined {
+  if (Math.hypot(from[0], from[1]) < 2.5 || Math.hypot(now[0], now[1]) < 2.5) return undefined
+  const turn = Math.atan2(from[1], from[0]) - Math.atan2(now[1], now[0])
+  return (Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI
+}
+
 class Pour implements Gesture {
   progress = 0
   private from?: Vec

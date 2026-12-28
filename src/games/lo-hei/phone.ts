@@ -3,7 +3,7 @@ import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
 import type { Synth } from '../../shared/synth'
 import { guide, lesson, picture, WORDS } from './art'
 import { progressOf, type Progress } from './progress'
-import { gestureFor, isDone, type Gesture, type Motion, type Touch } from './gestures'
+import { gestureFor, isDone, leaning, type Gesture, type Motion, type Touch } from './gestures'
 import { ingredient, type Action, type IngredientId } from './ingredients'
 import { GUIDE_MS, LOCKOUT_MS, TOO_SOON_MS } from './rules'
 
@@ -24,6 +24,9 @@ class Station {
   /** The picture catches up with the gesture, so that each step can be seen. */
   private drawn = 0
   private drawnAt = 0
+  /** Where gravity was when this ingredient came up, and how far the phone has turned to the left since. */
+  private upright?: Motion['gravity']
+  private lean = 0
   private guide?: HTMLElement
   /** When the guide comes up, unless there is progress first. */
   private guideAt = 0
@@ -43,12 +46,20 @@ class Station {
     this.guideAt = performance.now() + GUIDE_MS
     this.food = progressOf(id)
     this.drawn = 0
+    this.upright = undefined
+    this.lean = 0
     this.root.replaceChildren(
       el('p', { class: 'name' }, name),
       lesson(id, this.guide, this.food.root, el('div', { class: 'next' }, picture(next), el('b', {}, 'Next'))))
   }
 
   motion(m: Motion) {
+    if (this.action === 'pour') {
+      this.upright ??= m.gravity
+      const lean = leaning(this.upright, m.gravity)
+      // The page may have turned along with the phone.
+      if (lean !== undefined) this.lean += (lean - (screen.orientation?.angle ?? 0) - this.lean) * 0.3
+    }
     this.gesture?.motion?.(m)
     this.check()
   }
@@ -61,10 +72,10 @@ class Station {
   tick(t: number) {
     this.gesture?.tick?.(t)
     this.check()
-    if (this.food && this.drawn < this.shown) {
+    if (this.food && (this.drawn < this.shown || this.action === 'pour')) {
       this.drawn += (this.shown - this.drawn) * (1 - Math.exp((this.drawnAt - t) / 50))
       if (this.shown - this.drawn < 0.002) this.drawn = this.shown
-      this.food.draw(this.drawn)
+      this.food.draw(this.drawn, this.lean)
     }
     this.drawnAt = t
     if (this.guide?.hidden && t > this.guideAt) {
@@ -89,14 +100,14 @@ class Station {
       this.gesture = undefined
       navigator.vibrate?.(35)
       this.host.sound.tone(660, 990, 0.14, 0.3, 'triangle')
-      const { food } = this
+      const { food, lean } = this
       this.onDone()
-      if (food) this.sendOff(food)
+      if (food) this.sendOff(food, lean)
     }
   }
 
-  private sendOff(food: Progress) {
-    food.draw(1)
+  private sendOff(food: Progress, lean: number) {
+    food.draw(1, lean)
     // The next one already counts. It grows out of its corner as this one leaves.
     this.root.querySelector('.lesson > svg')!.animate(
       [{ transform: 'translate(-50%, -50%) scale(.25)' }, { transform: 'translate(-50%, -50%) scale(.25)', offset: 0.3 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' })

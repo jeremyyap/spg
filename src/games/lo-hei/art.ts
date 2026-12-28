@@ -86,7 +86,7 @@ const MOVES: Partial<Record<Action, string>> = {
   grate: phone(80, 70) + ACROSS,
   pound: phone(72, 80) + UP_DOWN,
   // The phone tips to the left, which is easiest in a right hand. Either side counts.
-  pour: `<g class="stream"><path d="M58 104V146" fill="none" stroke-width="15"/><ellipse cx="58" cy="149" rx="25" ry="7" fill="${SAUCE}"/><path d="M58 104V148" fill="none" stroke="${SAUCE}" stroke-width="9"/></g>` +
+  pour: `<g class="stream"><path d="M58 104V146" fill="none" stroke-width="15"/><path d="M58 104V148" fill="none" stroke="${SAUCE}" stroke-width="9"/></g><path d="M36 140H80Q78 158 58 158T36 140z" fill="#fff8e9"/>` +
     phone(98, 66) + arrow('M74 9A62 62 0 0 0 36 52', head(36, 52, 98)),
 }
 const TOUCHES: Record<Action, string> = {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gestureFor, isDone, type Gesture, type Vec } from './gestures'
+import { gestureFor, isDone, leaning, type Gesture, type Vec } from './gestures'
 
 const G: Vec = [0, 6.9, 6.9] // Held at 45 degrees
 const UP: Vec = [0, 0.707, 0.707]
@@ -45,6 +45,23 @@ describe('motion', () => {
     expect(g.progress).toBe(0)
     for (let t = 1000; t < 1600; t += 16) at(t, 90 * side)
     expect(isDone(g)).toBe(true)
+  })
+})
+
+describe('leaning', () => {
+  it('is the same on phones that report gravity the other way round', () => {
+    for (const sign of [1, -1]) {
+      const at = (left: number): [number, number, number] => {
+        const a = (left * Math.PI) / 180
+        return [-Math.sin(a) * 7 * sign, -Math.cos(a) * 7 * sign, -6 * sign]
+      }
+      expect(leaning(at(0), at(90))).toBeCloseTo(90)
+      expect(leaning(at(10), at(-60))).toBeCloseTo(-70)
+    }
+  })
+
+  it('says nothing when the phone lies flat', () => {
+    expect(leaning([0, 0.5, 9.8], [9, 0, 2])).toBeUndefined()
   })
 })
 

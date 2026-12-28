@@ -4,8 +4,8 @@ import { ingredient, INGREDIENTS, type IngredientId } from './ingredients'
 /** A picture of an ingredient that changes while it is prepared. */
 export interface Progress {
   root: SVGElement
-  /** How far along it is, from 0 to 1. */
-  draw(p: number): void
+  /** How far along it is, from 0 to 1, and how far the phone leans to the left, in degrees. */
+  draw(p: number, lean?: number): void
 }
 
 const clamp = (x: number) => Math.min(1, Math.max(0, x))
@@ -225,37 +225,50 @@ function pound(): Progress {
 }
 
 /**
- * The bottle empties into a pool that spreads over the plate behind it. Seen from
- * above, so that it looks right whichever way the phone is tipped.
+ * The bottle empties over the edge of the screen. It runs towards the real ground,
+ * so tipping the phone tips the bottle. When the phone stays upright, because you
+ * hold a finger on it instead or the page turns along, the bottle tips by itself.
  */
 function pour(food: 'plum' | 'oil'): Progress {
   const id = `pour${ids++}`
-  const [color, light] = ingredient(food).pieces.colors.map(hex)
-  const glass = food === 'plum'
+  const TIP = 108
+  const color = hex(ingredient(food).pieces.colors[0])
+  const plum = food === 'plum'
+  const glass = plum
     ? 'M40 5h20v16c0 7 12 10 12 24v42c0 5-3 8-8 8H36c-5 0-8-3-8-8V45c0-14 12-17 12-24z'
     : 'M42 5h16v18c0 6 16 10 16 26v38c0 5-3 8-8 8H34c-5 0-8-3-8-8V49c0-16 16-20 16-26z'
-  const front = food === 'plum'
+  const front = plum
     ? '<rect x="28" y="50" width="44" height="28" fill="#fff8e9"/><circle cx="50" cy="64" r="9" fill="#c23a6b"/><path d="M50 55c1-4 4-6 8-6" fill="none"/>'
     : '<path d="M37 60v18" stroke="#fff3b8" stroke-width="5"/>'
-  const cap = food === 'plum' ? '<rect x="38" y="4" width="24" height="12" rx="2" fill="#fff8e9"/>' : '<rect x="40" y="4" width="20" height="11" rx="2" fill="#d7232b"/>'
-  const full = food === 'plum' ? 4 : 50
-  const root = svg(`<defs><clipPath id="${id}"><path d="${glass}"/></clipPath></defs><path class="pool" fill="${color}"/><path class="shine" fill="none" stroke="${light}" stroke-width="5"/>
-    <path d="${glass}" fill="#f3f1e6"/><rect class="inside" clip-path="url(#${id})" x="20" width="60" height="100" fill="${color}" stroke="none"/><path d="${glass}" fill="none"/>${front}<g class="cap">${cap}</g>`)
-  const [pool, shine, inside, lid] = ['.pool', '.shine', '.inside', '.cap'].map((q) => root.querySelector(q)!)
+  const cap = plum ? '<rect x="38" y="4" width="24" height="12" rx="2" fill="#fff8e9"/>' : '<rect x="40" y="4" width="20" height="11" rx="2" fill="#d7232b"/>'
+  const root = svg(`<defs><clipPath id="${id}"><path d="${glass}"/></clipPath></defs>
+    <g fill="none"><path class="stream" stroke-width="16"/><path class="stream" stroke="${color}" stroke-width="10"/></g>
+    <g class="bottle"><path d="${glass}" fill="#f3f1e6"/><g clip-path="url(#${id})"><rect class="inside" x="-50" width="200" height="200" fill="${color}" stroke="none"/></g>
+    <path d="${glass}" fill="none"/>${front}<g class="cap">${cap}</g></g>`)
+  // In front of the next ingredient, which is right where it runs when you tip to the left.
+  root.classList.add('over')
+  const [bottle, inside, lid] = ['.bottle', '.inside', '.cap'].map((q) => root.querySelector(q)!)
+  const streams = root.querySelectorAll('.stream')
+  const rad = Math.PI / 180
   return {
     root,
-    draw(p) {
-      inside.setAttribute('y', String(full + p * (96 - full)))
+    draw(p, lean = 0) {
+      const on = ease(p * 5)
+      const side = lean < 0 ? -1 : 1
+      const tip = side * Math.max(0, TIP - Math.abs(lean)) * on
+      bottle.setAttribute('transform', `rotate(${-tip} 50 50)`)
+      // Where down is for the bottle, and how far it reaches that way from its middle.
+      const down = (tip + lean) * rad
+      const reach = Math.abs(Math.cos(down)) * 45 + Math.abs(Math.sin(down)) * 24
+      const start = plum ? -reach : 0
+      inside.setAttribute('y', String(50 + start + p ** 1.6 * (reach - start)))
+      inside.setAttribute('transform', `rotate(${down / rad} 50 50)`)
       lid.setAttribute('visibility', p > 0 ? 'hidden' : 'visible')
-      const r = p ? 12 + ease(p) * 44 : 0
-      const cy = 8 + ease(p) * 42
-      const edge = Array.from({ length: 48 }, (_, i) => {
-        const a = (i / 48) * 2 * Math.PI
-        const wave = r * (1 + 0.06 * Math.sin(a * 5 + p * 3) + 0.04 * Math.sin(a * 3 - p * 5))
-        return `${(50 + Math.cos(a) * wave).toFixed(1)} ${(cy + Math.sin(a) * wave).toFixed(1)}`
-      })
-      pool.setAttribute('d', p ? `M${edge.join('L')}z` : '')
-      shine.setAttribute('d', p > 0.3 ? `M${50 - r * 0.8} ${cy - r * 0.15}A${r * 0.8} ${r * 0.8} 0 0 1 ${50 - r * 0.45} ${cy - r * 0.66}` : '')
+      const out = [-Math.sin(tip * rad), -Math.cos(tip * rad)]
+      const fall = [-Math.sin(lean * rad), Math.cos(lean * rad)]
+      const at = (a: number, b: number) => `${(50 + out[0] * a + fall[0] * b).toFixed(1)} ${(50 + out[1] * a + fall[1] * b).toFixed(1)}`
+      const d = on > 0.5 && p < 0.97 ? `M${at(42, 0)}Q${at(60, 0)} ${at(62, 26)}L${at(62, 420)}` : ''
+      streams.forEach((e) => e.setAttribute('d', d))
     },
   }
 }
