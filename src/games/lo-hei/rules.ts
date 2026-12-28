@@ -11,6 +11,8 @@ export const TRAY_SIZE = 9
 export const TOO_SOON_MS = 200
 /** How long a wrong tap stops you from tapping again. */
 export const LOCKOUT_MS = 500
+/** Plates that score less than this turn into a classic lo hei instead of a picture. */
+export const PICTURE_SCORE = 10
 
 const BATCHES = 5
 

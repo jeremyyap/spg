@@ -2,9 +2,9 @@ import { el } from '../../shared/dom'
 import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
-import { ALL_DESIGNS } from './designs'
+import { PICTURES } from './designs'
 import { ingredient } from './ingredients'
-import { PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, shuffle, swap, TOSS_SECONDS, type Tally } from './rules'
+import { PICTURE_SCORE, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, shuffle, swap, TOSS_SECONDS, type Tally } from './rules'
 import type { LoHeiScene } from './scene'
 
 export interface Seat {
@@ -36,8 +36,8 @@ export class LoHei {
   private beeped = 0
   private readonly list = prepList()
   private readonly plating = platingRound()
-  /** What each plate turns into. No two are the same. */
-  private readonly designs = shuffle(ALL_DESIGNS)
+  /** The picture for each plate, if it scores enough. No two are the same. */
+  private readonly pictures = shuffle(PICTURES)
   private readonly tallies: Tally[]
   private readonly platedPrompts: Set<number>[]
   private readonly bots: { next: number; tap: number }[]
@@ -269,7 +269,7 @@ export class LoHei {
         title('Ta-da!')
         this.scene.setBowls(false)
         this.scene.setAbove(true)
-        this.scene.reveal(this.designs)
+        this.scene.reveal(this.tallies.map((t, i) => (result(t).score < PICTURE_SCORE ? 'classic' : this.pictures[i])))
         this.sound.poof()
         this.sound.sparkle(0.7)
         break

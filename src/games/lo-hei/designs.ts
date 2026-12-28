@@ -359,10 +359,35 @@ const orchid = (): Layer[] => {
   ]
 }
 
+// ---- For low scores ----
+
+/** The usual way to serve it: a heap of each around the edge, with the fish in the middle. */
+const classic = (): Layer[] => {
+  const heaps: [IngredientId, number, number][] = [
+    ['carrot', 5, 0.85], ['radish', 5, 0.85], ['cucumber', 5, 0.85], ['crackers', 6.4, 1],
+    ['carrot', 5, 0.85], ['greenRadish', 5, 0.85], ['ginger', 5, 0.95], ['pomelo', 6.4, 1],
+  ]
+  const fish = oval(0, 0, 25)
+  return [
+    ...heaps.flatMap(([of, gap, size], i): Layer[] => {
+      const angle = (i * 45 - 90) * DEG
+      const at = (r: number) => [Math.cos(angle) * r, Math.sin(angle) * r] as const
+      // A smaller one on top makes it a heap.
+      return [oval(...at(54), 27, 20, angle, () => angle), oval(...at(52), 17, 12, angle, () => angle)]
+        .map((shape, top) => ({ of, in: [shape], gap, size, up: top * 0.13, stray: 0.4 }))
+    }),
+    { of: 'fish', in: [{ ...fish, flow: around() }], gap: 9, size: 0.85, up: 0.16, scales: true },
+    { of: 'coriander', in: [oval(0, 0, 8)], gap: 5, up: 0.3 },
+    { of: 'sesame', in: heaps.map((_, i) => oval(Math.cos(i * 45 * DEG) * 52, Math.sin(i * 45 * DEG) * 52, 15)), gap: 11, up: 0.27 },
+  ]
+}
+
 /** What the plates can turn into. The first twelve are the zodiac, in order. */
 export const DESIGNS = {
   rat, ox, tiger, rabbit, dragon, snake, horse, goat, monkey, rooster, dog, pig,
   peacock, merlion, otter, orchid,
+  classic,
 }
 export type DesignId = keyof typeof DESIGNS
-export const ALL_DESIGNS = Object.keys(DESIGNS) as DesignId[]
+/** The ones to pick from at random. The classic plate is for low scores. */
+export const PICTURES = (Object.keys(DESIGNS) as DesignId[]).filter((id) => id !== 'classic')
