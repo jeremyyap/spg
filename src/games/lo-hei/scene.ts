@@ -22,12 +22,19 @@ const BOWL_SCALE = 0.6
 /** Where each plated ingredient's heap goes: around the edge, like the real thing. */
 const HEAPS = 8
 
+/** How high the hardest toss throws a piece. */
+const TOSS_HEIGHT = 4.6
+/** How often a tossed piece lands on the table instead, at full force. */
+const SPILL = 0.045
+
 const SPARKLES = 46
 /** The first ones fly out of the smoke. The others twinkle over the plate. */
 const FLYING = 22
 
 const lambert = (color: THREE.ColorRepresentation) => new THREE.MeshLambertMaterial({ color })
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
+/** Most pieces stay low and a few fly. */
+const randomLeap = () => 0.25 + 0.75 * Math.random() ** 1.8
 const damp = (from: number, to: number, rate: number, dt: number) => to + (from - to) * Math.exp(-rate * dt)
 
 interface Piece {
@@ -47,6 +54,8 @@ interface Piece {
   /** Its own rhythm when the plate is tossed. */
   beat: number
   leap: number
+  /** It landed on the table, so it stays there. */
+  spilled?: boolean
 }
 
 interface Sparkle {
@@ -183,7 +192,7 @@ class Place {
         bowl: !!bowl,
         scale: bowl ? [BOWL_SCALE, BOWL_SCALE] : [1, 1],
         beat: rand(5.5, 8.5),
-        leap: rand(0.35, 1),
+        leap: randomLeap(),
       })
     }
     if (where === 'plate') this.heaps++
@@ -226,7 +235,7 @@ class Place {
         bowl: false,
         scale: [1, 1],
         beat: rand(5.5, 8.5),
-        leap: rand(0.35, 1),
+        leap: randomLeap(),
       }
     })
     this.twinkles = Array.from({ length: SPARKLES }, (_, i) => {
@@ -299,10 +308,8 @@ class Place {
       const fall = p.arc ? t : t * t
       dummy.position.lerpVectors(p.from, p.to, fall)
       dummy.position.y += Math.sin(t * Math.PI) * p.arc
-      const hop = this.energy * p.leap * Math.abs(Math.sin(this.time * p.beat * 0.75 + p.beat * 40))
-      dummy.position.y += hop * 2.5
-      dummy.position.x += hop * Math.sin(p.beat * 90) * 0.5
-      dummy.position.z += hop * Math.cos(p.beat * 90) * 0.5
+      const hop = this.hop(p)
+      dummy.position.add(this.thrown(p, hop))
       const spin = (1 - t) * 5 + hop * 6
       dummy.rotation.set(p.turn.x + spin, p.turn.y, p.turn.z + spin * 0.7)
       // A piece that is still to drop from above stays hidden until it does.
@@ -322,13 +329,34 @@ class Place {
     }
   }
 
-  /** The harder it is tossed, the sooner the heaps turn into one. */
+  /** How far up its throw a piece is, from 0 to 1. */
+  private hop(p: Piece) {
+    return p.spilled ? 0 : this.energy * p.leap * Math.abs(Math.sin(this.time * p.beat * 0.6 + p.beat * 40))
+  }
+
+  private thrown(p: Piece, hop: number) {
+    return offset.set(hop * Math.sin(p.beat * 90) * 0.7, hop * TOSS_HEIGHT, hop * Math.cos(p.beat * 90) * 0.7)
+  }
+
+  /** The harder it is tossed, the sooner the heaps turn into one, and the more ends up on the table. */
   private mix(dt: number) {
     this.mixed += dt * this.energy * this.pieces.length * 0.9
     for (; this.mixed > 1; this.mixed--) {
       const p = this.pieces[Math.floor(Math.random() * this.pieces.length)]
-      if (this.time < p.start + p.seconds) continue
+      if (p.spilled || this.time < p.start + p.seconds) continue
       const a = rand(0, Math.PI * 2)
+      if (Math.random() < SPILL * this.energy) {
+        // Most of it lands close to the rim.
+        const far = 2.15 + Math.random() ** 2 * 1.4
+        p.from = p.to.clone().add(this.thrown(p, this.hop(p)))
+        p.to = new THREE.Vector3(Math.cos(a) * far, 0.04, Math.sin(a) * far)
+        p.turn.set(0, p.turn.y, 0)
+        p.start = this.time
+        p.seconds = rand(0.45, 0.7)
+        p.arc = rand(0.5, 1.2)
+        p.spilled = true
+        continue
+      }
       const r = Math.sqrt(Math.random())
       p.from = p.to
       p.to = new THREE.Vector3(Math.cos(a) * r * 1.4, PLATE_Y + 0.04 + (1 - r) * 0.7 + rand(0, 0.1), Math.sin(a) * r * 1.4)
@@ -369,6 +397,7 @@ class Place {
 }
 
 const dummy = new THREE.Object3D()
+const offset = new THREE.Vector3()
 // Turn first, then tilt, so that pieces in a design lie flat whichever way they point.
 dummy.rotation.order = 'YXZ'
 const star = new THREE.Shape(
@@ -446,7 +475,7 @@ export class LoHeiScene {
     this.centreGap = gap
   }
 
-  /** Leaves room above the plates for what is in the air. */
+  /** Leaves some room above the plates for what is in the air. The highest pieces go off the top. */
   setTossing(on: boolean) {
     this.tall = on ? 1 : 0
   }
@@ -557,10 +586,10 @@ export class LoHeiScene {
     // Far enough back to fit the plate, and the bowls when they are out, both ways.
     const tall = this.tallness
     const wide = won ? 0.65 : this.wide
-    const distance = Math.max((2.3 + wide * 1.05 + tall * 0.75) / (tan * aspect), (1.95 + wide * 0.85 + tall * 1.35 + this.height * 0.16) / tan / (1 - Math.abs(clear) * 0.7)) * (1 + Math.abs(shift) * 1.3)
+    const distance = Math.max((2.3 + wide * 1.05 + tall * 0.3) / (tan * aspect), (1.95 + wide * 0.85 + tall * 0.4 + this.height * 0.16) / tan / (1 - Math.abs(clear) * 0.7)) * (1 + Math.abs(shift) * 1.3)
     const pitch = won ? 0.72 : 0.92 - tall * 0.12 + this.height * 0.24
     const yaw = won ? Math.sin(this.spin * 0.35) * 0.5 : 0
-    const at = new THREE.Vector3(won ? -1.75 * Math.min(1, aspect / 1.7) : 0, 0.2 + tall * 0.7, won ? 0 : wide * 0.24)
+    const at = new THREE.Vector3(won ? -1.75 * Math.min(1, aspect / 1.7) : 0, 0.2 + tall * 0.45, won ? 0 : wide * 0.24)
     const d = won ? distance * 1.08 : distance
     this.camera.aspect = aspect
     this.camera.position.set(
