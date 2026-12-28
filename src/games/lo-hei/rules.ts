@@ -20,8 +20,9 @@ export const TRAY_SIZE = 9
 export const TOO_SOON_MS = 200
 /** How long a wrong tap stops you from tapping again. */
 export const LOCKOUT_MS = 500
-/** Plates that score less than this turn into a classic lo hei instead of a picture. */
-export const PICTURE_SCORE = 16
+/** From these scores up, a plate turns into a zodiac animal, or into one of the extra-special designs. */
+export const ZODIAC_SCORE = 20
+export const SPECIAL_SCORE = 30
 
 const BATCHES = 5
 

@@ -1,5 +1,6 @@
 import { around, blob, both, line, mirror, outward, oval, ribbon, waves, type Layer, type Point, type Shape, type Spot } from './arrange'
 import type { IngredientId } from './ingredients'
+import { shuffle, SPECIAL_SCORE, ZODIAC_SCORE } from './rules'
 
 const DEG = Math.PI / 180
 
@@ -382,12 +383,24 @@ const classic = (): Layer[] => {
   ]
 }
 
-/** What the plates can turn into. The first twelve are the zodiac, in order. */
-export const DESIGNS = {
-  rat, ox, tiger, rabbit, dragon, snake, horse, goat, monkey, rooster, dog, pig,
-  peacock, merlion, otter, orchid,
-  classic,
-}
+const ZODIAC = { rat, ox, tiger, rabbit, dragon, snake, horse, goat, monkey, rooster, dog, pig }
+const SPECIAL = { peacock, merlion, otter, orchid }
+/** What the plates can turn into. */
+export const DESIGNS = { ...ZODIAC, ...SPECIAL, classic }
 export type DesignId = keyof typeof DESIGNS
-/** The ones to pick from at random. The classic plate is for low scores. */
-export const PICTURES = (Object.keys(DESIGNS) as DesignId[]).filter((id) => id !== 'classic')
+
+/**
+ * The better the score, the rarer the design. A score of 0 gets none. Plates only
+ * share a design when more players earn an extra-special one than there are.
+ */
+export function pickDesigns(scores: number[], random = Math.random): (DesignId | undefined)[] {
+  const zodiac = shuffle(Object.keys(ZODIAC) as DesignId[], random)
+  const special = shuffle(Object.keys(SPECIAL) as DesignId[], random)
+  let z = 0
+  let s = 0
+  return scores.map((score) => {
+    if (score >= SPECIAL_SCORE) return special[s++ % special.length]
+    if (score >= ZODIAC_SCORE) return zodiac[z++ % zodiac.length]
+    return score ? 'classic' : undefined
+  })
+}

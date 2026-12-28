@@ -10,7 +10,7 @@ It starts with a tutorial. The TV shows the controls, everyone tries them on the
 
 1. **Prepare, 30 seconds.** Everyone gets the same ingredients in the same order. Copy the moves on your phone to prepare each one, for a point each. The phone shows the ingredient, and only shows the move after 2 seconds without progress, so remembering the moves is faster. It also shows which ingredient comes next.
 2. **Plate, 20 seconds.** Tap the ingredient that the TV shows, for a point each. The phone shows 9 of the 17 ingredients, and each one asked for is swapped for a new one in the same spot. The fish is always asked for. A wrong tap locks you out for half a second.
-3. **Reveal, 5 seconds.** A puff of smoke covers each plate, and the ingredients turn into a picture: one of the 12 zodiac animals, a peacock, a merlion, an otter or an orchid. No two plates get the same picture. A score below 16 gets a classic lo hei instead, without the sparkles, and a score of 0 leaves the plate empty.
+3. **Reveal, 5 seconds.** A puff of smoke covers each plate, and your score decides what comes out: from 30 points a peacock, merlion, otter or orchid, from 20 one of the 12 zodiac animals, and below that a classic lo hei without the sparkles. A score of 0 leaves the plate empty. Plates only share a design when more than four players reach 30.
 4. **Toss, 5 seconds.** Shake! No points, just luck.
 
 The most points wins, and a tie goes to the faster plater.

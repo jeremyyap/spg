@@ -3,11 +3,11 @@ import type { LoHeiTvMsg, PhoneMsg } from '../../shared/protocol'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
-import { PICTURES } from './designs'
+import { pickDesigns } from './designs'
 import { ingredient } from './ingredients'
 import {
-  CALL_SECONDS, PICTURE_SCORE, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS,
-  shuffle, swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, type Tally,
+  CALL_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS,
+  swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, type Tally,
 } from './rules'
 import type { LoHeiScene } from './scene'
 
@@ -28,7 +28,6 @@ export class LoHei implements Minigame {
   private readonly list = prepList()
   private readonly plating = platingRound()
   /** The picture for each plate, if it scores enough. No two are the same. */
-  private readonly pictures = shuffle(PICTURES)
   private readonly tallies: Tally[]
   private readonly platedPrompts: Set<number>[]
   private readonly bots: { next: number; tap: number }[]
@@ -245,10 +244,7 @@ export class LoHei implements Minigame {
         title('Ta-da!')
         this.scene.setBowls(false)
         this.scene.setAbove(true)
-        const designs = this.tallies.map((t, i) => {
-          const { score } = result(t)
-          return score >= PICTURE_SCORE ? this.pictures[i] : score ? 'classic' : undefined
-        })
+        const designs = pickDesigns(this.tallies.map((t) => result(t).score))
         this.scene.reveal(designs)
         this.sound.poof()
         if (designs.some((d) => d && d !== 'classic')) this.sound.sparkle(0.7)
