@@ -64,9 +64,10 @@ export type BakKwaTvMsg =
   | { t: 'bk-learnt' }
   /**
    * A side has landed on the grill, `elapsed` ms ago. The phone ignores its
-   * sensors for `lock` ms, and the other times are for its sounds.
+   * sensors for `lock` ms, and the other times are for its sounds. The `first`
+   * side never needs a lift, so the phone ignores those while hands settle.
    */
-  | { t: 'bk-side'; step: number; elapsed: number; lock: number; perfect: number; late: number; burnt: number }
+  | { t: 'bk-side'; step: number; first: boolean; elapsed: number; lock: number; perfect: number; late: number; burnt: number }
   /** This phone's moves keep coming out the wrong way round. */
   | { t: 'bk-swap' }
   | { t: 'bk-rest' }

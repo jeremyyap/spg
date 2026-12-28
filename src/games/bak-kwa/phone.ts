@@ -14,17 +14,19 @@ export interface PhoneScreen {
 }
 
 /**
- * The right-hand side of the page, and the phone's long side, seen from the
- * phone: x is right and y is up when it is held upright.
+ * The right-hand side of the page and of its sideways text, and the phone's long
+ * side, seen from the phone: x is right and y is up when it is held upright.
  */
-function screenRight(): { right: Vec; long: Vec } {
+function screenRight(): { right: Vec; long: Vec; text: Vec } {
   const old = (window as { orientation?: number }).orientation
   const angle = ((screen.orientation?.angle ?? old ?? 0) + 360) % 360
   const at = Math.round(angle / 90) % 4
   const right = ([[1, 0, 0], [0, -1, 0], [-1, 0, 0], [0, 1, 0]] as Vec[])[at]
   const across: Vec = right[0] ? [1, 0, 0] : [0, 1, 0]
   const other: Vec = right[0] ? [0, 1, 0] : [1, 0, 0]
-  return { right, long: innerWidth > innerHeight ? across : other }
+  const wide = innerWidth > innerHeight
+  // An upright page turns its text a quarter to the right. See `.turned`.
+  return { right, long: wide ? across : other, text: wide ? right : [right[1], -right[0], 0] }
 }
 
 /** Bak Kwa Grill on the phone. It only says which moves were made, and when. */
@@ -90,7 +92,7 @@ export class BakKwaPhone {
         this.step = m.step
         this.sideAt = performance.now() - m.elapsed
         this.after(m.lock - m.elapsed, () => {
-          this.flips.arm()
+          this.flips.arm(!m.first)
           this.swipes.arm()
         })
         this.startSounds(m)

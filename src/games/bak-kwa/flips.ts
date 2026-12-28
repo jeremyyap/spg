@@ -52,6 +52,9 @@ export class FlipReader {
   private long: Vec = [0, 1, 0]
   /** True until the first move, while the player can still read the screen. */
   private fresh = true
+  /** Whether the text on the page is upside down for this player. Known once they have made a move. */
+  private textOver?: boolean
+  private lifts = true
   /** It has read moves before, so it already knows left from right. */
   private proven = false
   private placed = false
@@ -66,6 +69,8 @@ export class FlipReader {
   private flatSince = 0
   private leftRest = 0
   private started = false
+  /** A move may have begun, so a tip no longer says how the phone is held. */
+  private tipping = false
   private aroundRight = 0
   private aroundForward = 0
 
@@ -76,8 +81,11 @@ export class FlipReader {
   private liftClear = 0
   private clearAt = 0
 
-  /** `screenRight` gives the right-hand side of the page, seen from the phone. It is only the first guess. */
-  constructor(private readonly on: MoveListener, private readonly screenRight: () => { right: Vec; long: Vec }) {}
+  /**
+   * `screenRight` gives the right-hand side of the page, seen from the phone, which
+   * is only the first guess. `text` is the same for the words that say how to hold it.
+   */
+  constructor(private readonly on: MoveListener, private readonly screenRight: () => { right: Vec; long: Vec; text: Vec }) {}
 
   /** The player may look at the screen and change grip again, so follow that until the next move. */
   calibrate() {
@@ -89,15 +97,18 @@ export class FlipReader {
   /** The player's moves keep coming out exactly the wrong way round. */
   swapSides() {
     this.right = times(this.right, -1)
+    if (this.textOver !== undefined) this.textOver = !this.textOver
   }
 
-  arm() {
+  /** Without `lifts`, raising the phone does nothing, so hands may still be getting into place. */
+  arm(lifts = true) {
     this.armed = true
+    this.lifts = lifts
     this.speed = this.height = 0
   }
 
   disarm() {
-    this.armed = this.started = false
+    this.armed = this.started = this.tipping = false
   }
 
   motion({ t, move, gravity, turn }: Motion) {
@@ -117,11 +128,14 @@ export class FlipReader {
     const trust = rate > 90 ? 0.01 : 0.1
     this.up = unit(plus(times(this.up, 1 - trust), times(felt, trust)))
     this.square()
-    if (this.fresh && rate < CALM) this.learn(felt)
+    if (this.fresh && !this.tipping && rate < CALM) this.learn(felt)
 
     this.findRest(t, rate)
     if (!this.rest) return
     const tilt = angle(this.up, this.rest)
+    const tipping = this.armed && tilt >= NEAR_REST
+    if (this.fresh && tipping && !this.tipping) this.settleSides()
+    this.tipping = tipping
     this.aroundRight += dot(turn, this.right) * dt
     this.aroundForward += dot(turn, cross(this.up, this.right)) * dt
     if (tilt < NEAR_REST) {
@@ -139,7 +153,7 @@ export class FlipReader {
       this.on.cancel()
     }
     if (tilt > TURNED) this.finish(this.direction(), this.leftRest, this.clearAt)
-    else this.watchLift(t, dt, tilt, dot(move, gravity) / pull)
+    else if (this.lifts) this.watchLift(t, dt, tilt, dot(move, gravity) / pull)
   }
 
   private direction(): Flip {
@@ -166,7 +180,9 @@ export class FlipReader {
     const felt = times(gravity, sign / pull)
     if (!this.placed || sign !== this.sign) {
       this.up = felt
-      Object.assign(this, this.screenRight())
+      const { right, long } = this.screenRight()
+      this.right = right
+      this.long = long
       this.square()
       this.placed = true
       this.sign = sign
@@ -183,6 +199,24 @@ export class FlipReader {
   private learn(up: Vec) {
     if (up[2] < FLAT || Math.hypot(up[0], up[1]) < (this.proven ? CLEAR_TIP_LATER : CLEAR_TIP)) return
     this.right = cross(unit([up[0], up[1], 0]), up)
+    this.square()
+  }
+
+  /**
+   * The first move is starting, so the hands are on the two ends by now. Tips and
+   * turns while they got there can mislead, so go by the words on the screen, which
+   * the player has just read, unless this player holds them upside down.
+   */
+  private settleSides() {
+    const { text } = this.screenRight()
+    const along = dot(this.right, this.long)
+    const sure = Math.abs(along) > 0.8
+    let right = times(this.long, along < 0 ? -1 : 1)
+    if (this.up[2] > 0) {
+      if (this.textOver === false || !sure) right = times(text, this.textOver ? -1 : 1)
+      this.textOver = dot(right, text) < 0
+    }
+    this.right = right
     this.square()
   }
 

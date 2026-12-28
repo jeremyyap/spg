@@ -148,7 +148,7 @@ abstract class Grilling {
     const c = this.cooks[i]
     const { perfect, late, burnt } = TIMING[this.kind(i)]
     const elapsed = Math.round(performance.now() - c.sideAt)
-    this.send(this.seats[i].id, { t: 'bk-side', step: c.step, elapsed, lock: REGRIP_MS - FLIP_MS, perfect, late, burnt })
+    this.send(this.seats[i].id, { t: 'bk-side', step: c.step, first: c.step === 1, elapsed, lock: REGRIP_MS - FLIP_MS, perfect, late, burnt })
   }
 
   /** Cooks every side. It runs on real time and not on frames, so that a slow TV changes nothing. */
