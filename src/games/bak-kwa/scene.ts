@@ -431,7 +431,7 @@ class Grill {
         group.position.y += Math.sin(t * Math.PI) * 1.35
         this.stage = Math.max(0, this.stage - dt * 12)
       } else {
-        const out = clamp(ms / 550)
+        const out = clamp(ms / 500)
         if (out < 1) {
           this.meat.turnBy(p.move, smooth(out))
           group.position.lerp(probe.copy(PLATE).setY(0.2 + this.stack.length * 0.082), smooth(out))
@@ -445,7 +445,7 @@ class Grill {
             this.meat.land('lift')
             this.stage = 0
           }
-          const fall = clamp((ms - 600) / 380)
+          const fall = clamp((ms - 540) / 340)
           group.position.y += (1 - fall * fall) * 5
         }
       }
