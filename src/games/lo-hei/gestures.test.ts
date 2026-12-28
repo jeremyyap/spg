@@ -25,15 +25,47 @@ describe('motion', () => {
     expect(shake(gestureFor('grate', true), SIDE)).toBeLessThan(1.4)
     expect(shake(gestureFor('pound', true), UP)).toBeLessThan(1.4)
   })
-  it('accepts a sloppy diagonal for both', () => {
-    const diagonal: Vec = [0.75, 0.47, 0.47]
-    expect(shake(gestureFor('grate', true), diagonal)).not.toBeNull()
-    expect(shake(gestureFor('pound', true), diagonal)).not.toBeNull()
+  it('accepts a sloppy diagonal, but only for the one it is closer to', () => {
+    const at = (degrees: number): Vec => {
+      const a = (degrees * Math.PI) / 180
+      return [Math.cos(a), Math.sin(a) * 0.707, Math.sin(a) * 0.707]
+    }
+    expect(shake(gestureFor('grate', true), at(40))).not.toBeNull()
+    expect(shake(gestureFor('pound', true), at(40))).toBeNull()
+    expect(shake(gestureFor('pound', true), at(50))).not.toBeNull()
+    expect(shake(gestureFor('grate', true), at(50))).toBeNull()
   })
   it('ignores the clearly wrong direction, and a hand that is only trembling', () => {
     expect(shake(gestureFor('grate', true), UP)).toBeNull()
     expect(shake(gestureFor('pound', true), SIDE)).toBeNull()
     expect(shake(gestureFor('grate', true), SIDE, 3)).toBeNull()
+  })
+  it('tells sideways from up and down, even though a real arm swings in an arc', () => {
+    // A phone at the end of a forearm that swings `swing` degrees each way around `rest`.
+    const swing = (action: 'grate' | 'pound', how: 'up' | 'level' | 'wave', rest: number, swing: number, hz: number) => {
+      const g = gestureFor(action, true)
+      const at = (t: number) => {
+        const a = (rest + swing * Math.sin(t * hz * 2 * Math.PI)) * (Math.PI / 180)
+        return [0.35 * Math.cos(a), 0.35 * Math.sin(a)]
+      }
+      const h = 0.002
+      for (let t = 0; t < 3; t += 1 / 60) {
+        const [out, along] = [0, 1].map((k) => (at(t + h)[k] - 2 * at(t)[k] + at(t - h)[k]) / (h * h))
+        // Up and down with the arm pointing forward, sideways with it pointing forward, or waving with it pointing up.
+        const [x, up, back] = { up: [0, along, out], level: [along, 0, out], wave: [along, out, 0] }[how]
+        g.motion!({ t: t * 1000, move: [x, (up - back) * 0.707, (up + back) * 0.707], gravity: G })
+      }
+      return g
+    }
+    for (const hz of [2, 3, 4])
+      for (const degrees of [15, 25, 35])
+        for (const rest of [-20, 0, 20])
+          for (const how of ['up', 'level', 'wave'] as const) {
+            const [right, wrong] = how === 'up' ? (['pound', 'grate'] as const) : (['grate', 'pound'] as const)
+            const name = `${how}, ${hz} Hz, ${degrees} degrees around ${rest}`
+            expect(isDone(swing(right, how, rest, degrees, hz)), name).toBe(true)
+            expect(swing(wrong, how, rest, degrees, hz).progress, name).toBeLessThan(0.4)
+          }
   })
   it.each([-1, 1])('pours when the phone is tipped over to either side and not when it is level (%i)', (side) => {
     const g = gestureFor('pour', true)

@@ -37,6 +37,7 @@ const size = (a: Vec) => Math.hypot(...a)
 const STROKES = 6 // Three times there and back
 const STROKE_FORCE = 5 // m/s²
 const STROKE_GAP_MS = 90
+const STROKE_MEMORY_MS = 250 // How far back to look to tell up and down from sideways
 const POUR_ANGLE = 55 // degrees from where the phone was
 const POUR_MS = 500
 const HOLD_MS = 900
@@ -51,17 +52,35 @@ class Strokes implements Gesture {
   progress = 0
   private last?: Vec
   private at = -Infinity
+  private seen = 0
+  /** How much of the recent movement went up and down, and how much there was in all. */
+  private upDown = 0
+  private all = 0
   constructor(private readonly upright: boolean) {}
 
   motion({ t, move, gravity }: Motion) {
-    const force = size(move)
-    if (force < STROKE_FORCE || t - this.at < STROKE_GAP_MS) return
-    // Forgiving on purpose: only a movement that is clearly the wrong way is ignored.
     const g = size(gravity)
-    const vertical = g > 1 ? Math.abs(dot(move, gravity)) / (force * g) : 0.7
-    if (this.upright ? vertical < 0.5 : vertical > 0.87) return
-    if (this.last && dot(this.last, move) > -0.3 * force * size(this.last)) return
-    this.last = move
+    const down: Vec = g > 1 ? [gravity[0] / g, gravity[1] / g, gravity[2] / g] : [0, 0, 0]
+    const v = dot(move, down)
+    const fade = Math.exp(-Math.max(0, t - this.seen) / STROKE_MEMORY_MS)
+    this.seen = t
+    this.upDown = this.upDown * fade + v * v
+    this.all = this.all * fade + dot(move, move)
+
+    // An arm swings in an arc, so at each end of a shake the phone moves the other
+    // way for a moment. So the whole shake decides whether it is one or the other,
+    // and only the part that goes the right way counts.
+    const along: Vec = [v * down[0], v * down[1], v * down[2]]
+    const way: Vec = g <= 1 ? move : this.upright ? along : [move[0] - along[0], move[1] - along[1], move[2] - along[2]]
+    const force = size(way)
+    if (force < STROKE_FORCE || t - this.at < STROKE_GAP_MS) return
+    if (g > 1 && this.upDown > this.all / 2 !== this.upright) return
+    if (this.last && dot(this.last, way) > -0.3 * force * size(this.last)) {
+      // Still the same stroke. Where it is strongest says best which way it goes.
+      if (force > size(this.last)) this.last = way
+      return
+    }
+    this.last = way
     this.at = t
     this.progress = Math.min(1, this.progress + 1 / STROKES)
   }
