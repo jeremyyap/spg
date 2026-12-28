@@ -48,7 +48,8 @@ export class BakKwaPhone {
     }, screenRight)
     this.swipes = new SwipeReader({ move })
     // A page that turns brings the words round by itself.
-    window.matchMedia('(orientation: portrait)').addEventListener('change', () => {
+    // This also fires for half a turn, when the page stays wide.
+    window.addEventListener('orientationchange', () => {
       this.flips.over = false
       document.querySelector('.flat.over')?.classList.remove('over')
     })
