@@ -20,7 +20,7 @@ type Phase = 'ready' | 'prep' | 'tray' | 'plate' | 'tip' | 'reveal' | 'call' | '
 const READY_SECONDS = 4
 const TRAY_SECONDS = 3.5
 const TIP_SECONDS = 1.4
-const REVEAL_SECONDS = 5
+const REVEAL_SECONDS = 5.5
 const CALL_SECONDS = 1.6
 const SETTLE_SECONDS = 1.6
 /** How late a phone's message may arrive and still count. */

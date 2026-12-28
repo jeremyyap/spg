@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { arrange } from './arrange'
 import { DESIGNS, type DesignId } from './designs'
 import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
+import { COVERED_SECONDS, Smoke } from './smoke'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
@@ -21,10 +22,6 @@ const BOWL_SCALE = 0.6
 /** Where each plated ingredient's heap goes: around the edge, like the real thing. */
 const HEAPS = 8
 
-const PUFFS = 46
-/** The smoke hides the whole plate this long after it starts, and is gone by the end. */
-const COVERED_SECONDS = 0.6
-const SMOKE_SECONDS = 2
 const SPARKLES = 46
 /** The first ones fly out of the smoke. The others twinkle over the plate. */
 const FLYING = 22
@@ -52,8 +49,7 @@ interface Piece {
   leap: number
 }
 
-/** A puff of smoke or a sparkle. */
-interface Speck {
+interface Sparkle {
   at: THREE.Vector3
   /** Which way it drifts, and how far. */
   drift: THREE.Vector3
@@ -73,10 +69,9 @@ class Place {
   private readonly boxes: THREE.InstancedMesh
   private readonly balls: THREE.InstancedMesh
   private readonly sticks: THREE.Group[] = []
-  private readonly smoke: THREE.InstancedMesh
+  private readonly smoke = new Smoke()
   private readonly sparkles: THREE.InstancedMesh
-  private puffs: Speck[] = []
-  private specks: Speck[] = []
+  private twinkles: Sparkle[] = []
   private design?: Piece[]
   private revealAt = Infinity
   private sparkleUntil = Infinity
@@ -130,10 +125,10 @@ class Place {
     const material = new THREE.MeshLambertMaterial({ color: 0xffffff })
     this.boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, MAX_DESIGN_PIECES)
     this.balls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, MAX_DESIGN_PIECES)
-    this.smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), smokeInk, PUFFS)
+    this.group.add(this.smoke.mesh)
     this.sparkles = new THREE.InstancedMesh(new THREE.ShapeGeometry(star), sparkleInk, SPARKLES)
-    this.sparkles.renderOrder = 1
-    for (const m of [this.boxes, this.balls, this.smoke, this.sparkles]) {
+    this.sparkles.renderOrder = 2
+    for (const m of [this.boxes, this.balls, this.sparkles]) {
       m.castShadow = m.receiveShadow = m === this.boxes || m === this.balls
       m.frustumCulled = false
       m.count = 0
@@ -234,19 +229,7 @@ class Place {
         leap: rand(0.35, 1),
       }
     })
-    // Evenly spread, so that nothing shows through. The middle goes first.
-    this.puffs = Array.from({ length: PUFFS }, (_, i) => {
-      const r = Math.sqrt((i + 0.5) / PUFFS)
-      const a = i * 2.4
-      const [x, z] = [Math.cos(a) * r, Math.sin(a) * r]
-      return {
-        at: new THREE.Vector3(x * 1.85, 0.75 - r * 0.35 + rand(0, 0.2), z * 1.85),
-        drift: new THREE.Vector3(x * rand(0.3, 0.7), rand(0.3, 0.8), z * rand(0.3, 0.7)),
-        size: rand(0.44, 0.6),
-        delay: r * 0.16 + rand(0, 0.08),
-      }
-    })
-    this.specks = Array.from({ length: SPARKLES }, (_, i) => {
+    this.twinkles = Array.from({ length: SPARKLES }, (_, i) => {
       const a = rand(0, Math.PI * 2)
       const r = Math.sqrt(Math.random())
       const flies = i < FLYING
@@ -257,7 +240,7 @@ class Place {
         delay: flies ? rand(0, 0.25) : rand(0, 1.3),
       }
     })
-    this.specks.forEach((_, i) => this.sparkles.setColorAt(i, sparkleColors[i % sparkleColors.length]))
+    this.twinkles.forEach((_, i) => this.sparkles.setColorAt(i, sparkleColors[i % sparkleColors.length]))
     this.sparkles.instanceColor!.needsUpdate = true
   }
 
@@ -270,25 +253,12 @@ class Place {
     }
     if (this.force && this.sparkleUntil === Infinity) this.sparkleUntil = this.time
 
-    this.smoke.count = age >= 0 && age < SMOKE_SECONDS ? this.puffs.length : 0
-    if (this.smoke.count) {
-      this.puffs.forEach((p, i) => {
-        const grow = Math.max(0, Math.min(1, (age - p.delay) / 0.3))
-        const leave = Math.max(0, Math.min(1, (age - COVERED_SECONDS - 0.1 - p.delay * 2.5) / 0.75))
-        dummy.position.copy(p.at).addScaledVector(p.drift, 1 - (1 - leave) ** 2)
-        dummy.position.y -= (1 - grow) * 0.4
-        dummy.rotation.set(i, i * 2, 0)
-        dummy.scale.setScalar(p.size * (1 - (1 - grow) ** 3) * (1 - leave * leave))
-        dummy.updateMatrix()
-        this.smoke.setMatrixAt(i, dummy.matrix)
-      })
-      this.smoke.instanceMatrix.needsUpdate = true
-    }
+    this.smoke.update(age, facing)
 
     const glow = 1 - Math.max(0, Math.min(1, (this.time - this.sparkleUntil) / 0.5))
-    this.sparkles.count = age > COVERED_SECONDS && glow > 0 ? this.specks.length : 0
+    this.sparkles.count = age > COVERED_SECONDS && glow > 0 ? this.twinkles.length : 0
     if (this.sparkles.count) {
-      this.specks.forEach((p, i) => {
+      this.twinkles.forEach((p, i) => {
         const t = age - COVERED_SECONDS - p.delay
         let shine: number
         dummy.position.copy(p.at)
@@ -394,14 +364,13 @@ class Place {
       // The bowls share theirs with every other place.
       if (o instanceof THREE.Mesh && o.geometry !== bowlShape && o.geometry !== bowlRim) o.geometry.dispose()
     })
-    for (const m of [this.boxes, this.balls, this.smoke, this.sparkles]) m.dispose()
+    for (const m of [this.boxes, this.balls, this.sparkles, this.smoke]) m.dispose()
   }
 }
 
 const dummy = new THREE.Object3D()
 // Turn first, then tilt, so that pieces in a design lie flat whichever way they point.
 dummy.rotation.order = 'YXZ'
-const smokeInk = new THREE.MeshLambertMaterial({ color: 0xebe9ec })
 const star = new THREE.Shape(
   Array.from({ length: 8 }, (_, i) => new THREE.Vector2(0, i % 2 ? 0.2 : 1).rotateAround(new THREE.Vector2(), (i * Math.PI) / 4)))
 const sparkleInk = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, transparent: true })
