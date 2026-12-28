@@ -7,14 +7,14 @@ A 3D party game for a TV or laptop, with phones as the controllers. The first mi
 Everyone makes their own plate of yusheng. The TV shows all the plates side by side.
 
 1. **Prepare, 20 seconds.** Everyone gets the same ingredients in the same order. Copy the hand on your phone to prepare each one, for a point each.
-2. **Plate, 10 seconds.** Tap the ingredient that the TV shows, for a point each. A wrong tap locks you out for half a second.
+2. **Plate, 10 seconds.** Tap the ingredient that the TV shows, for a point each. The phone shows 9 of the 17 ingredients, and each one asked for is swapped for a new one in the same spot. The fish is always asked for. A wrong tap locks you out for half a second.
 3. **Toss, 5 seconds.** Shake! No points, just luck.
 
 The most points wins, and a tie goes to the faster plater.
 
 | Ingredient | Action | On a phone without motion |
 | --- | --- | --- |
-| Carrot, radish, cucumber | Grate: move the phone side to side | Rub side to side |
+| Carrot, white radish, green radish, cucumber | Grate: move the phone side to side | Rub side to side |
 | Peanuts | Pound: move the phone up and down | Rub up and down |
 | Plum sauce, oil | Pour: tip the phone over | Press and hold |
 | Raw fish | Slice: swipe across | |
@@ -23,7 +23,7 @@ The most points wins, and a tie goes to the faster plater.
 | Pomelo, grapefruit | Peel: draw a circle | |
 | Coriander | Chop: tap fast | |
 
-Five-spice and sesame come ready to use, so they only appear when plating. It seats up to 8. Someone playing alone gets a bot.
+Five-spice, pepper, pickled ginger and sesame come ready to use, so they only appear when plating. It seats up to 8. Someone playing alone gets a bot.
 
 ## Run it at home
 

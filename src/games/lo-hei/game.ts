@@ -2,8 +2,8 @@ import { el } from '../../shared/dom'
 import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
-import { ingredient, type IngredientId } from './ingredients'
-import { PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, TOSS_SECONDS, type Tally } from './rules'
+import { ingredient } from './ingredients'
+import { PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, swap, TOSS_SECONDS, type Tally } from './rules'
 import type { LoHeiScene } from './scene'
 
 export interface Seat {
@@ -113,7 +113,7 @@ export class LoHei {
     this.platedPrompts[i].add(prompt)
     this.tallies[i].plated++
     this.tallies[i].tapMs += ms
-    this.scene.add(i, this.plating.prompts[prompt], 'plate')
+    this.scene.add(i, this.plating.prompts[prompt].item, 'plate')
     this.sound.drop(i)
     this.showScore(i)
   }
@@ -136,7 +136,7 @@ export class LoHei {
     const { name, color, ink } = this.seats[i]
     this.send(id, { t: 'ready', name, color, ink })
     if (this.phase === 'prep') this.sendPrep(i)
-    else if (this.phase === 'tray' || this.phase === 'plate') this.send(id, { t: 'tray', tray: this.plating.tray })
+    else if (this.phase === 'tray' || this.phase === 'plate') this.send(id, { t: 'tray', tray: this.trayNow() })
     else if (this.phase === 'toss') this.send(id, { t: 'mix', ms: Math.max(0, TOSS_SECONDS * 1000 - this.age) })
     else if (this.phase !== 'ready') this.send(id, { t: 'look-up' })
     if (this.phase === 'plate') this.sendPrompt(id)
@@ -148,7 +148,12 @@ export class LoHei {
 
   private sendPrompt(id: string) {
     const ms = PLATE_SECONDS[this.prompt] * 1000 - (performance.now() - this.promptAt)
-    this.send(id, { t: 'prompt', prompt: this.prompt, item: this.plating.prompts[this.prompt], ms })
+    this.send(id, { t: 'prompt', prompt: this.prompt, ...this.plating.prompts[this.prompt], ms })
+  }
+
+  /** The tray after every swap before the current prompt. */
+  private trayNow() {
+    return this.plating.prompts.slice(0, Math.max(0, this.prompt)).reduce(swap, this.plating.tray)
   }
 
   private toPhones(make: (seat: Seat, i: number) => void) {
@@ -275,7 +280,7 @@ export class LoHei {
   private nextPrompt() {
     this.prompt++
     this.promptAt = performance.now()
-    const id: IngredientId = this.plating.prompts[this.prompt]
+    const id = this.plating.prompts[this.prompt].item
     const { name, blessing } = ingredient(id)
     this.card.replaceChildren(picture(id), el('b', {}, name), el('span', { lang: 'zh', class: 'hanzi' }, blessing ?? ''))
     this.card.animate([{ transform: 'translate(-50%, -50%) scale(.6)' }, { transform: 'translate(-50%, -50%)' }], { duration: 160, easing: 'ease-out' })

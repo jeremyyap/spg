@@ -7,6 +7,8 @@ export const TOSS_SECONDS = 5
 export const PLATE_SECONDS = [1.6, 1.4, 1.3, 1.2, 1.2, 1.1, 1.1, 1.1]
 /** How many ingredients there are to choose from on the phone, as a 3 by 3 grid. */
 export const TRAY_SIZE = 9
+/** Taps this soon after a new prompt were meant for the last one. */
+export const TOO_SOON_MS = 200
 /** How long a wrong tap stops you from tapping again. */
 export const LOCKOUT_MS = 500
 
@@ -46,11 +48,38 @@ export function prepList(random = Math.random): IngredientId[] {
   })
 }
 
-/** The nine ingredients on the phones, and the order the TV asks for them. */
-export function platingRound(random = Math.random): { tray: IngredientId[]; prompts: IngredientId[] } {
-  const tray = shuffle(ALL_INGREDIENTS, random).slice(0, TRAY_SIZE)
-  return { tray, prompts: shuffle(tray, random).slice(0, PLATE_SECONDS.length) }
+/** One ingredient the TV asks for, and the one that takes its place on the phones. */
+export interface Prompt {
+  item: IngredientId
+  next: IngredientId
 }
+
+/**
+ * The nine ingredients the phones start with, and what the TV asks for. Each
+ * one asked for is replaced, so all 17 turn up. There is no lo hei without
+ * fish, so the TV always asks for it.
+ */
+export function platingRound(random = Math.random): { tray: IngredientId[]; prompts: Prompt[] } {
+  const others = shuffle(ALL_INGREDIENTS.filter((id) => id !== 'fish'), random)
+  const tray = shuffle<IngredientId>(['fish', ...others.slice(0, TRAY_SIZE - 1)], random)
+  const spare = others.slice(TRAY_SIZE - 1)
+  const fishAt = Math.floor(random() * PLATE_SECONDS.length)
+  let now = tray
+  let newest: IngredientId | undefined
+  const prompts = PLATE_SECONDS.map((_, i) => {
+    // The newest one is left out, because quick players see it before the others do.
+    const choices = now.filter((id) => id !== 'fish' && id !== newest)
+    const item = i === fishAt ? 'fish' : choices[Math.floor(random() * choices.length)]
+    const next = (newest = spare[i])
+    now = swap(now, { item, next })
+    return { item, next }
+  })
+  return { tray, prompts }
+}
+
+/** Puts the new ingredient in the same spot, so that nothing else moves. */
+export const swap = (tray: IngredientId[], { item, next }: Prompt) =>
+  tray.map((id) => (id === item ? next : id))
 
 export interface Tally {
   prepared: number

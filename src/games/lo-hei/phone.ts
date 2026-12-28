@@ -4,7 +4,7 @@ import type { Synth } from '../../shared/synth'
 import { handFor, picture, WORDS } from './art'
 import { gestureFor, isDone, type Gesture, type Motion, type Touch } from './gestures'
 import { ingredient, type Action, type IngredientId } from './ingredients'
-import { LOCKOUT_MS } from './rules'
+import { LOCKOUT_MS, TOO_SOON_MS } from './rules'
 
 export interface PhoneScreen {
   show(name: string, ...children: (Node | string)[]): void
@@ -95,7 +95,8 @@ export class LoHeiPhone {
   private stopAt = 0
 
   private tray: IngredientId[] = []
-  private prompt?: { n: number; item: IngredientId; at: number; until: number; hit: boolean }
+  private readonly buttons = new Map<IngredientId, HTMLElement>()
+  private prompt?: { n: number; item: IngredientId; next: IngredientId; at: number; until: number; hit: boolean }
   private lockedUntil = 0
 
   private force = 0
@@ -161,9 +162,9 @@ export class LoHeiPhone {
         return this.showTray()
       case 'prompt':
         if (this.mode !== 'plate') return
-        this.prompt = { n: m.prompt, item: m.item, at: performance.now(), until: performance.now() + m.ms, hit: false }
+        this.replacePrompted()
+        this.prompt = { n: m.prompt, item: m.item, next: m.next, at: performance.now(), until: performance.now() + m.ms, hit: false }
         document.body.dataset.screen = 'plate'
-        document.querySelectorAll('.tray .right').forEach((b) => b.classList.remove('right'))
         return
       case 'look-up':
         this.mode = 'idle'
@@ -225,24 +226,45 @@ export class LoHeiPhone {
 
   private showTray() {
     const grid = el('div', { class: 'tray' })
+    this.buttons.clear()
     for (const id of this.tray) {
-      const b = el('button', { type: 'button' }, picture(id), el('span', {}, ingredient(id).name))
+      const b = el('button', { type: 'button' })
+      this.fill(b, id)
       // Not 'click', which waits for the finger to lift.
-      b.addEventListener('pointerdown', () => this.tap(id, b))
+      b.addEventListener('pointerdown', () => this.tap(b))
       grid.append(b)
     }
     this.host.show('tray', el('p', { class: 'small' }, 'Tap what the TV shows.'), grid)
   }
 
-  private tap(id: IngredientId, b: HTMLElement) {
+  private fill(b: HTMLElement, id: IngredientId) {
+    this.buttons.set(id, b)
+    b.dataset.id = id
+    b.replaceChildren(picture(id), el('span', {}, ingredient(id).name))
+  }
+
+  /** Swaps the ingredient that was asked for with a new one, in the same spot. */
+  private replacePrompted() {
+    const p = this.prompt
+    const b = p && this.buttons.get(p.item)
+    if (!b) return
+    this.buttons.delete(p.item)
+    b.classList.remove('right')
+    this.fill(b, p.next)
+    b.animate([{ transform: 'scale(.7)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' })
+  }
+
+  private tap(b: HTMLElement) {
     const now = performance.now()
     const p = this.prompt
-    if (this.mode !== 'plate' || !p || p.hit || now > p.until || now < this.lockedUntil) return
-    if (id === p.item) {
+    if (this.mode !== 'plate' || !p || p.hit || now > p.until || now < this.lockedUntil || now - p.at < TOO_SOON_MS) return
+    if (b.dataset.id === p.item) {
       p.hit = true
       b.classList.add('right')
       this.host.sound.tone(660, 990, 0.14, 0.3, 'triangle')
       this.host.send({ t: 'plated', prompt: p.n, ms: Math.round(now - p.at) })
+      // Long enough to see that it was right.
+      setTimeout(() => this.prompt === p && this.replacePrompted(), 220)
     } else {
       this.lockedUntil = now + LOCKOUT_MS
       b.classList.add('wrong')

@@ -9,6 +9,8 @@ const ART: Record<IngredientId, string> = {
     <path d="M36 30c0-7 28-7 28 0 0 22-7 50-14 64-7-14-14-42-14-64z" fill="#f0701c"/><path d="M38 44h9M53 56h8M42 68h7" fill="none"/></g>`,
   radish: `<g transform="rotate(38 50 50)">${leaf('M42 24C28 18 26 6 32 3c6 3 9 8 11 13 0-7 3-12 7-14 4 3 6 8 5 14 3-5 8-8 13-7 0 8-5 14-13 15z')}
     <path d="M32 30c0-9 36-9 36 0 1 20 1 40-5 54-3 6-6 9-13 12-7-3-10-6-13-12-6-14-6-34-5-54z" fill="#fffdf4"/><path d="M33 30c0-8 34-8 34 0 0 6-34 6-34 0z" fill="#c5e0a0" stroke="none"/><path d="M35 50h8M56 62h8M39 74h7" fill="none"/></g>`,
+  greenRadish: `<g transform="rotate(38 50 50)">${leaf('M42 24C28 18 26 6 32 3c6 3 9 8 11 13 0-7 3-12 7-14 4 3 6 8 5 14 3-5 8-8 13-7 0 8-5 14-13 15z', '#2f7d34')}
+    <path d="M32 30c0-9 36-9 36 0 1 20 1 40-5 54-3 6-6 9-13 12-7-3-10-6-13-12-6-14-6-34-5-54z" fill="#9fce7c"/><path d="M36 74c3 9 6 15 14 19 8-4 11-10 14-19z" fill="#fffdf4" stroke="none"/><path d="M32 30c0-9 36-9 36 0 1 20 1 40-5 54-3 6-6 9-13 12-7-3-10-6-13-12-6-14-6-34-5-54z" fill="none"/><path d="M35 44h8M56 56h8" fill="none"/></g>`,
   cucumber: `<g transform="rotate(45 50 50)"><rect x="33" y="4" width="34" height="92" rx="17" fill="#5fae3c"/>
     <path d="M44 14v60M56 24v62" stroke="#a9d877" stroke-width="4" stroke-dasharray="14 9" fill="none"/></g>`,
   peanuts: `<path d="M20 40c-6-16 10-28 23-20 8 5 10 11 19 13 17 3 26 18 18 32-8 13-25 14-35 3-6-7-8-10-14-13-6-4-9-9-11-15z" fill="#d9a35f"/>
@@ -34,6 +36,11 @@ const ART: Record<IngredientId, string> = {
     }).join('')}`,
   spice: `<path d="M16 12h68l-6 78c0 3-3 5-6 5H28c-3 0-6-2-6-5z" fill="#d7232b"/><path d="M16 12h68l-2 16H18z" fill="#fff8e9"/>
     <path d="M50 36l5 11 12-2-7 10 7 10-12-2-5 11-5-11-12 2 7-10-7-10 12 2z" fill="#8a4b22"/><circle cx="50" cy="55" r="4" fill="#e0b173"/>`,
+  pepper: `<path d="M32 34h36l6 52c0 5-3 8-8 8H34c-5 0-8-3-8-8z" fill="#fffdf4"/><path d="M29 60h42l3 26c0 5-3 8-8 8H34c-5 0-8-3-8-8z" fill="#4a423c"/>
+    <path d="M32 34c0-36 36-36 36 0z" fill="#a9b4b8"/><path d="M43 20h.1M50 16h.1M57 20h.1M47 26h.1M54 26h.1" stroke-width="4" fill="none"/>`,
+  ginger: `<path d="M8 58h84c-2 22-18 34-42 34S10 80 8 58z" fill="#fff8e9"/>
+    ${['M14 56c4-22 20-30 34-26', 'M24 56c2-20 22-34 44-28', 'M86 56c-2-22-22-34-44-26', 'M76 56c0-16-18-28-36-20', 'M36 56c4-14 18-18 30-12', 'M64 56c-4-12-14-14-22-10'].map((d, i) => `<path d="${d}" fill="none" stroke-width="12"/><path d="${d}" fill="none" stroke="${i % 2 ? '#f0627c' : '#e23a5a'}" stroke-width="7"/>`).join('')}
+    <path d="M8 58h84" fill="none"/>`,
   sesame: `<path d="M8 50h84c0 26-18 42-42 42S8 76 8 50z" fill="#2e6fae"/><path d="M12 50C20 30 36 22 50 22s30 8 38 28z" fill="#ffeec0"/>
     <path d="M30 42l4-3M44 34l5 1M60 32l3 4M70 42l5 1M50 44l4-3M38 46h.1M62 45h.1" fill="none" stroke="#b98f3e" stroke-width="4"/>`,
 }

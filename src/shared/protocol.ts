@@ -30,7 +30,8 @@ export type LoHeiTvMsg =
   | { t: 'ready'; name: string; color: string; ink: string }
   | { t: 'prep'; list: IngredientId[]; done: number; ms: number }
   | { t: 'tray'; tray: IngredientId[] }
-  | { t: 'prompt'; prompt: number; item: IngredientId; ms: number }
+  /** `next` takes the place of `item` once it has been tapped or missed. */
+  | { t: 'prompt'; prompt: number; item: IngredientId; next: IngredientId; ms: number }
   | { t: 'look-up' }
   | { t: 'mix'; ms: number }
 
