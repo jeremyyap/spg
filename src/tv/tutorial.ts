@@ -15,8 +15,6 @@ export interface TutorialInfo {
     text: string
     /** Any element, including one that the game keeps changing. */
     art: Node
-    /** How much of the width this step gets next to the others. The default is 1. */
-    share?: number
   }[]
   /** For a game that shows everyone's practice on the TV. */
   onPhone?(id: string, m: PhoneMsg): void
@@ -61,11 +59,10 @@ export class Tutorial {
     // For a phone that is still connected but has been left somewhere.
     this.skip.addEventListener('click', () => this.countDown())
     const steps = info.steps ?? []
-    const columns = steps.map((s) => `minmax(0, ${s.share ?? 1}fr)`).join(' ')
     this.root = el('section', { class: info.live ? 'tutorial live' : 'tutorial' },
       el('header', { class: 'bar' }, el('b', { class: 'phase' }, info.title), this.clock),
       el('p', { class: 'goal' }, info.goal),
-      info.live ?? el('ol', { class: 'steps', style: `grid-template-columns:${columns}` },
+      info.live ?? el('ol', { class: 'steps' },
         ...steps.map((s) => el('li', {}, el('div', { class: 'art' }, s.art), el('h2', {}, s.title), el('p', {}, s.text)))),
       el('footer', {}, this.status, el('ul', {}, ...this.chips.values()), this.skip))
     parent.append(this.root)
