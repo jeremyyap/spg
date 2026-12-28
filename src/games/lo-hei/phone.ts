@@ -2,6 +2,7 @@ import { el } from '../../shared/dom'
 import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
 import type { Synth } from '../../shared/synth'
 import { guide, lesson, picture, WORDS } from './art'
+import { progressOf, type Progress } from './progress'
 import { gestureFor, isDone, type Gesture, type Motion, type Touch } from './gestures'
 import { ingredient, type Action, type IngredientId } from './ingredients'
 import { GUIDE_MS, LOCKOUT_MS, TOO_SOON_MS } from './rules'
@@ -21,6 +22,10 @@ class Station {
   private gesture?: Gesture
   private action?: Action
   private shown = 0
+  private food?: Progress
+  /** The picture catches up with the gesture, so that each step can be seen. */
+  private drawn = 0
+  private drawnAt = 0
   private guide?: HTMLElement
   /** When the guide comes up, unless there is progress first. */
   private guideAt = 0
@@ -38,13 +43,15 @@ class Station {
     this.guide.append(el('b', {}, WORDS[action]))
     this.guide.hidden = !guideNow
     this.guideAt = performance.now() + GUIDE_MS
+    this.food = progressOf(id)
+    this.drawn = 0
     const pile = el('div', { class: 'pile' })
     for (let i = 0; i < PILE; i++)
       pile.append(el('i', { style: `background:#${pieces.colors[i % pieces.colors.length].toString(16).padStart(6, '0')}` }))
     this.root.replaceChildren(
       el('p', { class: 'name' }, name),
-      lesson(id, this.guide),
-      pile)
+      lesson(id, this.guide, this.food?.root),
+      ...(this.food ? [] : [pile]))
   }
 
   motion(m: Motion) {
@@ -60,6 +67,12 @@ class Station {
   tick(t: number) {
     this.gesture?.tick?.(t)
     this.check()
+    if (this.food && this.drawn < this.shown) {
+      this.drawn += (this.shown - this.drawn) * (1 - Math.exp((this.drawnAt - t) / 50))
+      if (this.shown - this.drawn < 0.002) this.drawn = this.shown
+      this.food.draw(this.drawn)
+    }
+    this.drawnAt = t
     if (this.guide?.hidden && t > this.guideAt) {
       this.guide.hidden = false
       this.guide.animate([{ transform: 'scale(.4)' }, { transform: 'none' }], { duration: 180, easing: 'ease-out' })
@@ -84,8 +97,22 @@ class Station {
       this.gesture = undefined
       navigator.vibrate?.(35)
       this.host.sound.tone(660, 990, 0.14, 0.3, 'triangle')
+      const { food } = this
       this.onDone()
+      if (food) this.sendOff(food)
     }
+  }
+
+  private sendOff(food: Progress) {
+    food.draw(1)
+    // The next one already counts, and comes into view as this one leaves.
+    this.root.querySelector('.lesson > svg')!.animate(
+      [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(.7)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 420 })
+    const gone = el('div', { class: 'gone' }, food.root)
+    this.root.querySelector('.lesson')!.append(gone)
+    gone.animate(
+      [{ transform: 'none' }, { transform: 'none', offset: 0.4 }, { transform: 'translateY(-95%) scale(.15)', opacity: 0.3 }],
+      { duration: 380 }).onfinish = () => gone.remove()
   }
 }
 
