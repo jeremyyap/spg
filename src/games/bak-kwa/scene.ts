@@ -7,8 +7,16 @@ const GRILL_Y = 0.62
 const PLATE = new THREE.Vector3(2.35, 0, -1.15)
 const SMOKE = 12
 const FLAMES = 9
-/** How tall the card under a grill is, in hundredths of the screen's width. See `.cue` in tv.css. */
-const CARD = 6.3
+/** Heights of the word under a grill and of the name above it, in hundredths of the screen's width. See tv.css. */
+const CARD = 3.9
+const NAME = 4
+/** Whether an arrow could run into the name above it. */
+export const isNarrow = (r: Rect, u: number) => r.w < u * 40
+/** Where the slice lies. The camera looks here while there is something to do. */
+const MEAT = new THREE.Vector3(0, GRILL_Y + 0.1, 0)
+
+/** Fewer players get bigger words. The usual size fits eight. `u` is a hundredth of the screen's width. */
+export const cardScale = (r: Rect, u: number) => Math.max(1, Math.min(1.7, r.w / (u * 26), r.h / (u * 22)))
 /** Slices on the plate. Any more would leave the picture. */
 const MAX_STACK = 22
 
@@ -306,6 +314,8 @@ class Grill {
   holding = false
   private smokeAt = 0
   readonly rect: Rect = { x: 0, y: 0, w: 0, h: 0 }
+  /** The slice's place in `rect`, and how wide it looks there. */
+  readonly spot = { x: 0, y: 0, size: 0 }
   placed = false
 
   constructor(color: string) {
@@ -563,7 +573,7 @@ export class BakKwaScene implements PartyScene {
     this.area = area
   }
 
-  /** Leaves room under each grill for the card that says what to do. */
+  /** Moves close to each grill, with room for the arrows and the word that say what to do. */
   setCues(on: boolean) {
     this.cues = on ? 1 : 0
   }
@@ -585,6 +595,11 @@ export class BakKwaScene implements PartyScene {
     return this.grills[i].rect
   }
 
+  /** Where the slice lies in its part of the screen, and how wide it looks. */
+  meat(i: number) {
+    return this.grills[i].spot
+  }
+
   update(dt: number) {
     const { W, H } = beginFrame(this.renderer)
     this.spin += dt
@@ -598,11 +613,12 @@ export class BakKwaScene implements PartyScene {
       g.placed = true
       g.update(dt)
       for (const q of this.grills) q.group.visible = q === g
-      this.draw(g.rect, H, won, won ? 0 : this.room * CARD * Math.min(W / 100, H * 0.0178))
+      this.draw(g, H, won, won ? 0 : this.room, Math.min(W / 100, H * 0.0178))
     }
   }
 
-  private draw(r: Rect, screenH: number, won: boolean, card: number) {
+  /** `close` goes from 0, the whole table, to 1, only the grill with its arrows. */
+  private draw({ rect: r, spot }: Grill, screenH: number, won: boolean, close: number, u: number) {
     const x = Math.round(r.x)
     const y = Math.round(r.y)
     const w = Math.max(1, Math.round(r.x + r.w) - x)
@@ -613,19 +629,28 @@ export class BakKwaScene implements PartyScene {
     const aspect = w / h
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
     // Wide enough for the grill and the plate, tall enough for a slice in the air.
-    const d = Math.max(2.7 / (tan * aspect), (card ? 2 : 2.45) / tan / (1 - (card * 0.7) / h)) * (won ? 1.3 : 1)
+    let d = Math.max(2.7 / (tan * aspect), 2.45 / tan) * (won ? 1.3 : 1)
     const pitch = won ? 0.6 : 0.8
     const yaw = won ? Math.sin(this.spin * 0.35) * 0.45 : 0
     const at = new THREE.Vector3(won ? 0.9 - 2.3 * Math.min(1, aspect / 1.7) : 0.52, 0.35, won ? 0 : 0.42)
+    // Close up, the plate may leave the picture. The arrows reach 1.95 above the slice, and the grill 1.5 below it.
+    const top = isNarrow(r, u) ? NAME * u : u * 0.6
+    const px = Math.min(w / 3.9, (h - top - CARD * u * cardScale(r, u)) / 3.45)
+    d += (h / (2 * tan * px) - d) * close
+    at.lerp(MEAT, close)
     this.camera.aspect = aspect
     this.camera.position.set(
       at.x + Math.sin(yaw) * Math.cos(pitch) * d,
       at.y + Math.sin(pitch) * d,
       at.z + Math.cos(yaw) * Math.cos(pitch) * d)
     this.camera.lookAt(at)
-    if (card) this.camera.setViewOffset(w, h, 0, card * 0.16, w, h)
+    if (close) this.camera.setViewOffset(w, h, 0, (h / 2 - top - 1.95 * px) * close, w, h)
     else this.camera.clearViewOffset()
     this.camera.updateProjectionMatrix()
+    this.camera.updateMatrixWorld()
+    const side = probe.copy(MEAT).setX(1).project(this.camera).x
+    probe.copy(MEAT).project(this.camera)
+    Object.assign(spot, { x: ((probe.x + 1) / 2) * w, y: ((1 - probe.y) / 2) * h, size: (side - probe.x) * w })
     this.renderer.clearDepth()
     this.renderer.render(this.scene, this.camera)
   }

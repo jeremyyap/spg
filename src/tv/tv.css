@@ -92,14 +92,16 @@
 /* Bak Kwa Grill */
 .grills { position: fixed; inset: 0; pointer-events: none; }
 .cue-box { transform-origin: bottom; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * .5); display: flex; justify-content: center; }
-.cue { display: flex; align-items: center; gap: calc(var(--u) * .5); height: calc(var(--u) * 5.8); padding: 0 calc(var(--u) * .7); background: var(--paper); color: #1c1a1f; }
-.cue b { font-size: calc(var(--u) * 2.1); line-height: 1; font-weight: 900; font-stretch: 105%; white-space: nowrap; }
-.cue svg { width: calc(var(--u) * 7.9); height: calc(var(--u) * 5.4); overflow: visible; color: var(--red); }
+/* Moved to the middle of the meat, which is 100 wide in here. */
+.arrow { position: absolute; z-index: 1; left: 0; top: 0; width: 0; height: 0; }
+.arrow svg { position: absolute; left: -50px; top: -50px; width: 100px; height: 100px; overflow: visible; }
+.cue { display: flex; align-items: center; height: calc(var(--u) * 3.4); padding: 0 calc(var(--u) * 1.1); background: var(--paper); color: #1c1a1f; }
+.cue b { font-size: calc(var(--u) * 2.3); line-height: 1; font-weight: 900; font-stretch: 105%; white-space: nowrap; }
 .cue.lift, .cue.ready { background: var(--red); color: #fff; }
-.cue.lift svg { color: #fff; }
 
 /* Off to the side, so that it never hides the meat. A label sets its own --ink, so these colours are fixed. */
-.pop { transform-origin: top right; position: absolute; right: 0; top: calc(var(--u) * 4.3); padding: calc(var(--u) * .4) calc(var(--u) * .9); background: #1c1a1f; color: #fff; font-size: calc(var(--u) * 2.1); font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; white-space: nowrap; }
+.pop { transform-origin: top right; position: absolute; right: 0; top: 0; padding: calc(var(--u) * .4) calc(var(--u) * .9); background: #1c1a1f; color: #fff; font-size: calc(var(--u) * 2.1); font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; white-space: nowrap; }
+.pop.below { top: calc(var(--u) * 4); }
 .pop:empty { display: none; }
 .pop.perfect { background: #ffc91f; color: #1c1a1f; }
 .pop.early, .pop.late, .pop.raw { background: var(--paper); color: #1c1a1f; }

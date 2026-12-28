@@ -4,9 +4,9 @@ import type { BakKwaTvMsg, PhoneMsg } from '../../shared/protocol'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
-import { cue, WORDS } from './cue'
+import { arrows, cue, WORDS } from './cue'
 import { beganAt, FLIP_MS, CHANGES, judge, OPPOSITE, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, timing, type Cooked, type Kind, type Move, type Slice, type Timing, type Verdict } from './rules'
-import type { BakKwaScene } from './scene'
+import { cardScale, isNarrow, type BakKwaScene } from './scene'
 
 /** Time to read the screen and get a grip before the practice slice starts to cook. */
 const READ_MS = 5000
@@ -37,7 +37,7 @@ interface Cook {
   opposites: number
 }
 
-interface Label { root: HTMLElement; score: HTMLElement; cue: HTMLElement; pop: HTMLElement }
+interface Label { root: HTMLElement; score: HTMLElement; arrow: HTMLElement; cue: HTMLElement; pop: HTMLElement }
 
 /** What practice and the real thing share: a grill for everyone, cooking at its own pace. */
 abstract class Grilling {
@@ -59,10 +59,11 @@ abstract class Grilling {
     this.at = seats.map(() => ({ slice: 0, flip: 0 }))
     for (const s of seats) {
       const score = el('b', {}, '')
+      const arrow = el('div', { class: 'arrow' })
       const cueBox = el('div', { class: 'cue-box' })
       const pop = el('div', { class: 'pop' })
-      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, el('span', {}, s.name), score), cueBox, pop)
-      this.labels.push({ root: label, score, cue: cueBox, pop })
+      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, el('span', {}, s.name), score), arrow, cueBox, pop)
+      this.labels.push({ root: label, score, arrow, cue: cueBox, pop })
       this.live.append(label)
     }
     this.sizzle = sound.sizzle(0.18)
@@ -116,7 +117,10 @@ abstract class Grilling {
   protected stopCooking() {
     this.sizzle(0)
     this.scene.setCues(false)
-    this.labels.forEach((l) => l.cue.replaceChildren())
+    this.labels.forEach((l) => {
+      l.cue.replaceChildren()
+      l.arrow.replaceChildren()
+    })
   }
 
   /** The next side will be on the grill after `ms`. */
@@ -125,6 +129,7 @@ abstract class Grilling {
     c.step++
     c.sideAt = performance.now() + ms
     c.told = c.burnt = false
+    this.labels[i].arrow.replaceChildren()
     this.hold(i)
     if (this.seats[i].bot && ms < Infinity) this.planBot(i)
   }
@@ -200,9 +205,11 @@ abstract class Grilling {
       if (!c.told) {
         c.told = true
         if (!this.seats[i].bot) this.tellSide(i)
-        const card = cue(this.wanted(i))
-        this.labels[i].cue.replaceChildren(card)
-        card.animate([{ transform: 'scale(.7)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' })
+        const move = this.wanted(i)
+        const picture = arrows(move)
+        this.labels[i].arrow.replaceChildren(picture)
+        this.labels[i].cue.replaceChildren(cue(move))
+        picture.animate([{ transform: 'scale(.7)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' })
       }
       const { early, perfect, late, burnt } = this.timing(i)
       // A side stops cooking while it is held up, because it is scored from then.
@@ -239,10 +246,13 @@ abstract class Grilling {
   protected layout(top: number, bottom: number) {
     this.scene.setArea({ x: 0, y: top, w: innerWidth, h: bottom - top })
     const u = Math.min(innerWidth / 100, innerHeight * 0.0178)
-    this.labels.forEach(({ root, cue, pop }, i) => {
+    this.labels.forEach(({ root, arrow, cue, pop }, i) => {
       const r = this.scene.rect(i)
-      // Fewer players get bigger cards. The usual size fits eight.
-      cue.style.scale = pop.style.scale = String(Math.max(1, Math.min(1.7, r.w / (u * 26), r.h / (u * 22))))
+      const { x, y, size } = this.scene.meat(i)
+      arrow.style.transform = `translate(${x}px, ${y}px) scale(${size / 100})`
+      cue.style.scale = pop.style.scale = String(cardScale(r, u))
+      // Next to the name if there is room, and otherwise below it.
+      pop.classList.toggle('below', isNarrow(r, u))
       root.style.transform = `translate(${r.x}px, ${r.y}px)`
       root.style.width = `${r.w}px`
       root.style.height = `${r.h}px`
