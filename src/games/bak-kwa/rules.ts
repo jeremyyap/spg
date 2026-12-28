@@ -20,16 +20,16 @@ export interface Timing { early: number; perfect: number; late: number; burnt: n
 export const TIMING: Record<Kind, Timing> = {
   plain: { early: 550, perfect: 800, late: 1450, burnt: 1950 },
   thin: { early: 600, perfect: 750, late: 1300, burnt: 1750 },
-  thick: { early: 900, perfect: 1250, late: 2050, burnt: 2650 },
+  thick: { early: 750, perfect: 1000, late: 1800, burnt: 2400 },
   sugary: { early: 550, perfect: 800, late: 1200, burnt: 1650 },
 }
 /** Every side also waits up to this much longer, so that nobody can count on when the glow comes. */
-export const VARY: Record<Kind, number> = { plain: 500, thin: 300, thick: 700, sugary: 500 }
+export const VARY: Record<Kind, number> = { plain: 500, thin: 300, thick: 500, sugary: 500 }
 /**
  * When the meat changes colour before the glow. The wait comes after these, and how
  * many there are differs, so a change says little about when the glow comes.
  */
-export const CHANGES: Record<Kind, number[]> = { plain: [600], thin: [], thick: [600, 1000], sugary: [600] }
+export const CHANGES: Record<Kind, number[]> = { plain: [600], thin: [], thick: [600, 800], sugary: [600] }
 
 /** `waits` has one for every flip and one for the lift. */
 export interface Slice { kind: Kind; flips: Flip[]; waits: number[] }
