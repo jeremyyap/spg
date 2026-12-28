@@ -108,6 +108,27 @@ const meatTexture = () => paint(512, (c, n) => {
   }
 })
 
+/** The rough edge all round. It is light, because its colour tells how done the side underneath is. */
+const edgeTexture = () => {
+  const t = paint(512, (c, n) => {
+    c.fillStyle = '#ece4e0'
+    c.fillRect(0, 0, n, n)
+    const colors = ['#ffffffaa', '#8a5a4a77', '#ffffff88', '#5e342899', '#a9786866']
+    for (let i = 0; i < 1500; i++) {
+      const [x, y, long, wide, a] = [rand(0, n), rand(0, n), rand(4, 20), rand(3, 9), rand(0, 3)]
+      c.fillStyle = colors[i % colors.length]
+      // Drawn again past each side, so that the picture repeats without a seam.
+      for (const dx of [-n, 0, n]) for (const dy of [-n, 0, n]) {
+        c.beginPath()
+        c.ellipse(x + dx, y + dy, long, wide, a, 0, 7)
+        c.fill()
+      }
+    }
+  })
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  return t
+}
+
 /** A cooked side in its own colours: glossy red, with bubbles, bits of fat and char where it touched the bars. */
 const cookedTexture = () => paint(512, (c, n) => {
   c.fillStyle = '#a81a10'
@@ -183,12 +204,12 @@ const flameTexture = () => paint(128, (c, n) => {
 /** A square that somebody cut by hand. */
 function sliceShape(scale: number) {
   const s = new THREE.Shape()
-  const corners = 48
+  const corners = 160
   for (let i = 0; i <= corners; i++) {
     const a = ((i % corners) / corners) * Math.PI * 2
-    // Between a circle and a square, with a wobbly edge.
+    // Between a circle and a square, with a torn edge.
     const square = 1 / (Math.abs(Math.cos(a)) ** 7 + Math.abs(Math.sin(a)) ** 7) ** (1 / 7)
-    const r = (square + Math.sin(a * 5 + 1) * 0.014 + Math.sin(a * 11) * 0.01) * scale
+    const r = (square + Math.sin(a * 5 + 1) * 0.014 + Math.sin(a * 11) * 0.012 + Math.sin(a * 19 + 2) * 0.012 + Math.sin(a * 31 + 0.5) * 0.009 + Math.sin(a * 47 + 4) * 0.006) * scale
     if (i) s.lineTo(Math.cos(a) * r, Math.sin(a) * r)
     else s.moveTo(Math.cos(a) * r, Math.sin(a) * r)
   }
@@ -207,7 +228,11 @@ function flat(shape: THREE.Shape) {
 /** Spreads the picture once over the top of a slice on the plate. */
 const onTop: THREE.UVGenerator = {
   generateTopUV: (_, at, ...corners) => corners.map((i) => new THREE.Vector2(at[i * 3] / 1.12 + 0.5, at[i * 3 + 1] / 1.12 + 0.5)),
-  generateSideWallUV: () => Array.from({ length: 4 }, () => new THREE.Vector2(0.5, 0.5)),
+  generateSideWallUV: (_, at, ...corners) => {
+    const [a, b] = corners
+    const along = Math.abs(at[a * 3] - at[b * 3]) > Math.abs(at[a * 3 + 1] - at[b * 3 + 1]) ? 0 : 1
+    return corners.map((i) => new THREE.Vector2(at[i * 3 + along], at[i * 3 + 2]))
+  },
 }
 
 function build() {
@@ -225,6 +250,7 @@ function build() {
     plate: new THREE.LatheGeometry([[0, 0.02], [0.6, 0.02], [0.98, 0.14], [0.98, 0.18], [0.62, 0.08], [0, 0.08]].map(([x, y]) => new THREE.Vector2(x, y)), 48),
     meat: meatTexture(),
     cooked: cookedTexture(),
+    edge: edgeTexture(),
     coal: coalTexture(),
     glow: softTexture([[0, '#ffd64a'], [0.6, '#ffb000'], [0.78, '#ff900066'], [1, '#ff800000']]),
     smoke: softTexture([[0, '#ffffffcc'], [0.5, '#ffffff55'], [1, '#ffffff00']]),
@@ -269,7 +295,7 @@ class Meat {
   readonly group = new THREE.Group()
   /** The turning part, kept apart from where the slice is. */
   private readonly body = new THREE.Group()
-  private readonly edge = new THREE.MeshPhongMaterial({ color: RAW, shininess: 60, specular: 0x553333 })
+  private readonly edge = new THREE.MeshPhongMaterial({ map: shared().edge, bumpMap: shared().edge, bumpScale: 4, emissiveMap: shared().edge, color: RAW, shininess: 60, specular: 0x553333 })
   private readonly faces: THREE.MeshPhongMaterial[] = []
   private readonly wall: THREE.Mesh
   private readonly crumbs: THREE.InstancedMesh
@@ -328,7 +354,7 @@ class Meat {
   heat(side: Cooked, glow: number) {
     const { stage } = side
     grillColor(side, this.edge.color)
-    this.edge.emissive.setRGB(1, 0.5, 0.05).multiplyScalar(glow * 0.32)
+    this.edge.emissive.setRGB(1, 0.5, 0.05).multiplyScalar(glow * 0.55)
     this.edge.specular.setScalar(stage < 2 || stage >= DARK_FROM ? 0.12 : 0.5)
   }
 
@@ -490,7 +516,7 @@ class Grill {
     const top = new THREE.MeshPhongMaterial({ shininess: 60, specular: 0x664444 })
     finish(top, this.meat.worst)
     top.color.multiplyScalar(shade)
-    const side = new THREE.MeshPhongMaterial({ color: cookedColor(this.meat.worst).multiplyScalar(shade * 0.8), shininess: 60, specular: 0x664444 })
+    const side = new THREE.MeshPhongMaterial({ map: shared().edge, bumpMap: shared().edge, bumpScale: 4, color: cookedColor(this.meat.worst).multiplyScalar(shade), shininess: 60, specular: 0x664444 })
     const o = new THREE.Mesh(shared().stacked, [top, side])
     o.position.copy(PLATE).add(new THREE.Vector3(rand(-0.05, 0.05), 0.09 + this.stack.length * 0.082, rand(-0.05, 0.05)))
     // A quarter turn or more, so that no two look the same.
