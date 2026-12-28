@@ -71,18 +71,33 @@ describe('touch', () => {
     move(lime, apart)
     move(pack, together)
     expect([lime.progress, pack.progress]).toEqual([0, 0])
-    for (let i = 0; i < 2; i++) {
+    for (let i = 1; i <= 3; i++) {
       move(lime, together)
       move(pack, apart)
+      // One each, however far the fingers go.
+      expect([lime.progress, pack.progress]).toEqual([expect.closeTo(i / 3), expect.closeTo(i / 3)])
     }
     expect([isDone(lime), isDone(pack)]).toEqual([true, true])
+  })
+
+  it('counts pinches without lifting the fingers, once they have gone back', () => {
+    const gaps = [0.6, 0.45, 0.3, 0.2, 0.3, 0.45, 0.6, 0.45, 0.3, 0.2, 0.3, 0.45, 0.6, 0.45, 0.3, 0.2]
+    for (const action of ['squeeze', 'open'] as const) {
+      const g = gestureFor(action, true)
+      const path = action === 'squeeze' ? gaps : gaps.map((v) => 0.8 - v)
+      path.forEach((gap, i) => {
+        for (const id of [1, 2]) g.touch!({ t: i, id, kind: i ? 'move' : 'down', x: 0.5 + (id === 1 ? -gap : gap) / 2, y: 0.5 })
+        if (i === 3) expect(g.progress).toBeCloseTo(1 / 3)
+      })
+      expect(isDone(g)).toBe(true)
+    }
   })
   it('needs no more than one thumb and finger, even with the other thumb resting on the screen', () => {
     // On a phone 71 mm wide, from 45 mm apart to 20 mm, and the other way.
     for (const [action, from, to] of [['squeeze', 45, 20], ['open', 20, 45]] as const) {
       const g = gestureFor(action, true)
       g.touch!({ t: 0, id: 9, kind: 'down', x: 0.02, y: 1.2 })
-      for (let n = 0; n < 2; n++) {
+      for (let n = 0; n < 3; n++) {
         for (let i = 0; i <= 10; i++)
           for (const id of [1, 2])
             g.touch!({ t: i, id, kind: i ? 'move' : 'down', x: 0.5 + ((id === 1 ? -1 : 1) * (from + ((to - from) * i) / 10)) / 71 / 2, y: 0.8 })

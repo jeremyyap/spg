@@ -43,7 +43,7 @@ const HOLD_MS = 900
 const RUB = 0.16
 const SLICES = 3
 const SLICE = 0.22
-const PINCHES = 2
+const PINCHES = 3
 const PEEL_TURNS = 1.5
 const CHOPS = 6
 
@@ -158,12 +158,15 @@ class Pinch implements Gesture {
   progress = 0
   private readonly fingers = new Map<number, { x: number; y: number }>()
   private from = 0
+  /** After each pinch, the fingers have to go back or lift before the next one. */
+  private spent = false
   constructor(private readonly apart: boolean) {}
 
   touch(e: Touch) {
     if (e.kind === 'up') {
       this.fingers.delete(e.id)
       this.from = 0
+      this.spent = false
       return
     }
     if (e.kind === 'move' && !this.fingers.has(e.id)) return
@@ -174,10 +177,17 @@ class Pinch implements Gesture {
     const [a, b] = [...this.fingers.values()].slice(-2)
     const gap = Math.hypot(a.x - b.x, a.y - b.y)
     if (!this.from) this.from = gap
+    if (this.spent) {
+      const back = this.apart ? gap < this.from * 0.8 : gap > this.from * 1.25
+      if (back) this.spent = false
+      this.from = back ? gap : this.apart ? Math.max(this.from, gap) : Math.min(this.from, gap)
+      return
+    }
     const done = this.apart ? gap > this.from * 1.4 && gap > this.from + 0.14 : gap < this.from * 0.72
     if (done) {
       this.progress = Math.min(1, this.progress + 1 / PINCHES)
       this.from = gap
+      this.spent = true
     } else this.from = this.apart ? Math.min(this.from, gap) : Math.max(this.from, gap)
   }
 }

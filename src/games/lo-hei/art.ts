@@ -28,8 +28,9 @@ export const ART: Record<IngredientId, string> = {
     ${[[34, 40], [54, 36], [44, 54], [64, 54], [36, 68], [56, 70]].map(([x, y]) => `<rect x="${x - 8}" y="${y - 6}" width="16" height="12" rx="4" fill="#f6c04d" transform="rotate(${x * 7} ${x} ${y})"/>`).join('')}`,
   pomelo: `<path d="M50 8c12 0 14 10 24 20 12 12 18 22 16 36-3 18-20 30-40 30S13 82 10 64c-2-14 4-24 16-36C36 18 38 8 50 8z" fill="#cddc5b"/>${leaf('M50 12c4-10 16-12 24-8-4 9-14 13-24 8z')}
     <path d="M30 56h.1M42 72h.1M60 60h.1M70 74h.1M50 40h.1" stroke-width="5" fill="none"/>`,
-  grapefruit: `<circle cx="50" cy="52" r="41" fill="#f79b3c"/><circle cx="50" cy="52" r="34" fill="#ffe9dc" stroke="none"/>
-    ${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<path d="M50 48L40 24c6-4 14-4 20 0z" transform="rotate(${a} 50 52)" fill="#f2647a" stroke="none"/>`).join('')}`,
+  // Whole, because the lime is the one that is cut in half.
+  grapefruit: `<circle cx="50" cy="52" r="41" fill="#f79b3c"/><path d="M64 20c22 14 26 42 10 60-10 10-24 13-36 9 28-6 42-36 26-69z" fill="#ee6b4d" stroke="none"/><circle cx="50" cy="52" r="41" fill="none"/>
+    <path d="M28 44h.1M38 62h.1M26 64h.1M46 80h.1M52 42h.1M60 62h.1M38 30h.1" stroke-width="4" fill="none"/><path d="M50 17l5-7 3 6 8-1-5 6 4 6-8-1-6 5-3-6-8 0 5-5-3-6z" fill="#4fa53d"/>`,
   coriander: `<path d="M50 96C50 74 48 60 50 44M50 70C40 62 32 56 26 50M50 66c10-6 18-12 24-18" fill="none" stroke="#2f7a33" stroke-width="5"/>
     ${[[50, 27], [24, 44], [77, 42]].map(([x, y]) => {
       const lobes = [[0, 0], [0, -11], [-11, -2], [11, -2], [-6, 9], [6, 9]].map(([a, b]) => `<circle cx="${x + a}" cy="${y + b}" r="9"/>`).join('')

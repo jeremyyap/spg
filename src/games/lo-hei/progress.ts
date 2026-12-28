@@ -17,30 +17,40 @@ const hex = (n: number) => `#${n.toString(16).padStart(6, '0')}`
 
 let ids = 0
 
-/** The right half of the pomelo's outline, as three curves from the top to the bottom. */
-const HALF = [
-  [[50, 8], [62, 8], [64, 18], [74, 28]],
-  [[74, 28], [86, 40], [92, 50], [90, 64]],
-  [[90, 64], [87, 82], [70, 94], [50, 94]],
-].flatMap(([a, b, c, d]) => Array.from({ length: 9 }, (_, i) => {
+/** The right half of an outline, given as curves from the top to the bottom. */
+const outline = (curves: number[][][]) => curves.flatMap(([a, b, c, d]) => Array.from({ length: 9 }, (_, i) => {
   const t = i / 8
   const at = (k: number) => a[k] * (1 - t) ** 3 + 3 * b[k] * t * (1 - t) ** 2 + 3 * c[k] * t * t * (1 - t) + d[k] * t ** 3
   return [at(0), at(1)]
 }))
 
-/** The pomelo's rind opens in six segments, the way you really peel one. */
-function peel(): Progress {
+const FRUITS = {
+  pomelo: {
+    half: outline([[[50, 8], [62, 8], [64, 18], [74, 28]], [[74, 28], [86, 40], [92, 50], [90, 64]], [[90, 64], [87, 82], [70, 94], [50, 94]]]),
+    rind: '#cddc5b', flesh: '#ffe08f', lines: '#fff6d8',
+    top: 'M50 12c4-10 16-12 24-8-4 9-14 13-24 8z',
+  },
+  grapefruit: {
+    half: outline([[[50, 11], [72.6, 11], [91, 29.4], [91, 52]], [[91, 52], [91, 74.6], [72.6, 93], [50, 93]]]),
+    rind: '#f79b3c', flesh: '#f2647a', lines: '#ffd9d2',
+    top: 'M50 17l5-7 3 6 8-1-5 6 4 6-8-1-6 5-3-6-8 0 5-5-3-6z',
+  },
+}
+
+/** The rind opens in six segments, the way you really peel a pomelo. */
+function peel(food: keyof typeof FRUITS): Progress {
+  const { half, rind, flesh, lines, top } = FRUITS[food]
   const EDGES = [-1, -0.72, -0.36, 0, 0.36, 0.72, 1]
   const ORDER = [0, 5, 1, 4, 2, 3]
   const FALL = [-98, -70, -42, 42, 70, 98]
-  const line = (u: number) => HALF.map(([x, y]) => `${(50 + u * (x - 50)).toFixed(1)} ${y.toFixed(1)}`)
+  const line = (u: number) => half.map(([x, y]) => `${(50 + u * (x - 50)).toFixed(1)} ${y.toFixed(1)}`)
   const petal = (n: number) => `M${line(EDGES[n]).join('L')}L${line(EDGES[n + 1]).reverse().join('L')}z`
-  const closed = FALL.map((_, n) => `<path class="closed" d="${petal(n)}" fill="#cddc5b"/>`).join('')
+  const closed = FALL.map((_, n) => `<path class="closed" d="${petal(n)}" fill="${rind}"/>`).join('')
   // Lying open, a segment is a short petal with the white inside facing up.
-  const opened = FALL.map(() => `<g class="opened"><path d="M0 0C-19-10-17-40 0-54C17-40 19-10 0 0z" fill="#cddc5b"/><path d="M0-5C-11-13-11-36 0-46C11-36 11-13 0-5z" fill="#fffdf0" stroke="none"/></g>`).join('')
-  const root = svg(`<g class="whole">${ART.pomelo}</g><g class="peeled">${opened}
-    <ellipse cx="50" cy="56" rx="33" ry="35" fill="#ffe08f"/><path d="M50 22C28 34 26 74 47 90M50 22C72 34 74 74 53 90M50 22V90" fill="none" stroke="#fff6d8" stroke-width="4"/>
-    ${closed}<path class="leaf" d="M50 12c4-10 16-12 24-8-4 9-14 13-24 8z" fill="#4fa53d"/></g>`)
+  const opened = FALL.map(() => `<g class="opened"><path d="M0 0C-19-10-17-40 0-54C17-40 19-10 0 0z" fill="${rind}"/><path d="M0-5C-11-13-11-36 0-46C11-36 11-13 0-5z" fill="#fffdf0" stroke="none"/></g>`).join('')
+  const root = svg(`<g class="whole">${ART[food]}</g><g class="peeled">${opened}
+    <ellipse cx="50" cy="56" rx="33" ry="35" fill="${flesh}"/><path d="M50 22C28 34 26 74 47 90M50 22C72 34 74 74 53 90M50 22V90" fill="none" stroke="${lines}" stroke-width="4"/>
+    ${closed}<path class="leaf" d="${top}" fill="#4fa53d"/></g>`)
   const [whole, peeled, leaf] = ['.whole', '.peeled', '.leaf'].map((q) => root.querySelector(q)!)
   const on = [...root.querySelectorAll('.closed')]
   const off = [...root.querySelectorAll('.opened')]
@@ -176,44 +186,6 @@ function slice(): Progress {
   }
 }
 
-/** The skin of a halved grapefruit comes off as one strip, the way the finger goes round. */
-function unwind(): Progress {
-  const R = 37.5
-  const point = (turn: number, r = R) => [50 - Math.sin(turn) * r, 52 - Math.cos(turn) * r]
-  const root = svg(`<circle cx="50" cy="52" r="34" fill="#ffe9dc"/>
-    ${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<g transform="rotate(${a} 50 52)"><path class="wedge" d="M50 48L40 24c6-4 14-4 20 0z" fill="#f2647a" stroke="none"/></g>`).join('')}
-    <g fill="none" stroke-linecap="butt"><path class="skin" stroke-width="11"/><path class="skin" stroke="#f79b3c" stroke-width="6"/></g>
-    <g fill="none"><path class="strip" stroke-width="11"/><path class="strip" stroke="#f79b3c" stroke-width="6"/></g>`)
-  const skin = root.querySelectorAll('.skin')
-  const strip = root.querySelectorAll('.strip')
-  const wedges = root.querySelectorAll('.wedge')
-  return {
-    root,
-    draw(p) {
-      const from = p * 2 * Math.PI
-      const on: string[] = []
-      for (let i = 0; i <= 60; i++) on.push(point(from + ((2 * Math.PI - from) * i) / 60).map((v) => v.toFixed(1)).join(' '))
-      skin.forEach((e) => e.setAttribute('d', p < 0.99 ? `M${on.join('L')}${p ? '' : 'z'}` : ''))
-      // The loose end leaves the fruit where the skin still holds, and curls up.
-      const off: string[] = []
-      if (p > 0.01) {
-        let [x, y] = point(from)
-        let way = Math.PI - from
-        const long = Math.min(from * R, 62)
-        for (let d = 0; d <= long; d += 2) {
-          off.push(`${x.toFixed(1)} ${y.toFixed(1)}`)
-          x += Math.cos(way + Math.PI) * 2
-          y += Math.sin(way + Math.PI) * 2
-          way -= 0.05 + d * 0.0022
-        }
-      }
-      strip.forEach((e) => e.setAttribute('d', off.length > 1 && p < 0.99 ? `M${off.join('L')}` : ''))
-      const apart = ease((p - 0.8) * 5) * 1.5
-      wedges.forEach((w) => w.setAttribute('transform', `translate(0 ${-apart})`))
-    },
-  }
-}
-
 /** Six blows of a pestle, and the peanut goes from cracked to crushed. */
 function pound(): Progress {
   const BLOWS = 6
@@ -288,10 +260,10 @@ function pour(food: 'plum' | 'oil'): Progress {
   }
 }
 
-/** Two squeezes flatten the lime, and the juice drips into a puddle. */
+/** Three squeezes flatten the lime, and the juice drips into a puddle. */
 function squeeze(): Progress {
-  const SQUEEZES = 2
-  const drops = Array.from({ length: 8 }, (_, n) => ({ x: 30 + ((n * 0.618) % 1) * 40, late: (n % 4) * 0.13, squeeze: Math.floor(n / 4) }))
+  const SQUEEZES = 3
+  const drops = Array.from({ length: 12 }, (_, n) => ({ x: 30 + ((n * 0.618) % 1) * 40, late: (n % 4) * 0.13, squeeze: Math.floor(n / 4) }))
   const drop = '<path d="M0-8C5-1 5 5 0 5S-5-1 0-8z" fill="#d3ec6d" stroke-width="2.5"/>'
   const root = svg(`<ellipse class="juice" cx="50" cy="94" fill="#d3ec6d"/>${drops.map(() => `<g class="drop">${drop}</g>`).join('')}<g class="lime">${ART.lime}</g>`)
   const juice = root.querySelector('.juice')!
@@ -317,7 +289,7 @@ function squeeze(): Progress {
   }
 }
 
-/** Two pulls tear the packet in half, and the crackers tumble out. */
+/** Three pulls tear the packet in half, and the crackers tumble out. */
 function open(): Progress {
   const id = `open${ids++}`
   // The tear runs from the top left to the bottom right, across the way the fingers go.
@@ -360,8 +332,8 @@ const MAKERS: Record<Prepared, () => Progress> = {
   fish: slice,
   lime: squeeze,
   crackers: open,
-  pomelo: peel,
-  grapefruit: unwind,
+  pomelo: () => peel('pomelo'),
+  grapefruit: () => peel('grapefruit'),
   coriander: chop,
 }
 
