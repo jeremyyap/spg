@@ -79,6 +79,5 @@
   width: calc(var(--u) * 21); height: calc(var(--u) * 21); border-radius: 50%; background: var(--paper); border: calc(var(--u) * .8) solid var(--red);
 }
 [data-phase='plate'] .prompt { display: flex; }
-.prompt svg { width: calc(var(--u) * 10); height: calc(var(--u) * 10); overflow: visible; }
+.prompt svg { width: calc(var(--u) * 11); height: calc(var(--u) * 11); overflow: visible; }
 .prompt b { font-size: calc(var(--u) * 2); font-weight: 900; margin-top: calc(var(--u) * .5); line-height: 1.1; }
-.prompt .hanzi { font-size: calc(var(--u) * 1.7); line-height: 1.3; min-height: 1.3em; color: var(--red); }

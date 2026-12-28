@@ -256,14 +256,12 @@ export class LoHei {
         this.scene.emptyBowls()
         this.sound.drum()
         this.sound.drum(0.18, 0.6)
-        this.sound.say('捞起捞起')
         this.toPhones((s) => this.send(s.id, { t: 'look-up' }))
         break
       case 'toss':
         this.call()
         this.toPhones((s) => this.send(s.id, { t: 'mix', ms: TOSS_SECONDS * 1000 }))
         this.sound.gong()
-        this.sound.say('发啊', 1.2)
         this.bots.forEach((b) => (b.next = 0))
         break
       case 'settle':
@@ -281,8 +279,8 @@ export class LoHei {
     this.prompt++
     this.promptAt = performance.now()
     const id = this.plating.prompts[this.prompt].item
-    const { name, blessing } = ingredient(id)
-    this.card.replaceChildren(picture(id), el('b', {}, name), el('span', { lang: 'zh', class: 'hanzi' }, blessing ?? ''))
+    const { name } = ingredient(id)
+    this.card.replaceChildren(picture(id), el('b', {}, name))
     this.card.animate([{ transform: 'translate(-50%, -50%) scale(.6)' }, { transform: 'translate(-50%, -50%)' }], { duration: 160, easing: 'ease-out' })
     this.toPhones((s) => this.sendPrompt(s.id))
     // About one time in five, a bot taps the wrong thing or nothing.

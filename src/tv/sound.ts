@@ -4,28 +4,6 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a)
 
 /** What the TV plays. */
 export class Sound extends Synth {
-  private voice?: SpeechSynthesisVoice
-
-  unlock(): void {
-    super.unlock()
-    if (!('speechSynthesis' in window)) return
-    const find = () =>
-      (this.voice = speechSynthesis.getVoices().find((v) => /^zh[-_](SG|CN)/i.test(v.lang)))
-    find()
-    speechSynthesis.addEventListener('voiceschanged', find)
-  }
-
-  /** Speaks if this computer has a Mandarin voice, and does nothing if not. */
-  say(text: string, rate = 0.95) {
-    if (!this.voice) return
-    speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(text)
-    u.voice = this.voice
-    u.lang = this.voice.lang
-    u.rate = rate
-    speechSynthesis.speak(u)
-  }
-
   drum(delay = 0, gain = 0.8) {
     this.tone(150, 52, 0.32, gain, 'sine', delay)
     this.hiss(900, 300, 0.07, gain * 0.35, delay)
