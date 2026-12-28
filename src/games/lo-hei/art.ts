@@ -97,7 +97,7 @@ const TOUCHES: Record<Action, string> = {
   squeeze: pinch(false),
   open: pinch(true),
   peel: arrow('M52 27A60 60 0 1 0 104 25', head(104, 25, 198)) + dot(80, 20),
-  chop: `<circle class="ripple" cx="80" cy="80" r="34" fill="none" stroke="${RED}" stroke-width="7"/>` + dot(80, 80),
+  chop: arrow('M80 24V136', head(80, 136, 90)) + dot(80, 24),
 }
 
 /** A small moving picture of an action. */

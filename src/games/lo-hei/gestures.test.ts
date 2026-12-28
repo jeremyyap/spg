@@ -133,11 +133,14 @@ describe('touch', () => {
     for (let i = 0; i < 6; i++) finger(g, 1, path(10, (k) => [0.1 + k * 0.8, 0.5]))
     expect(g.progress).toBeLessThan(0.1)
   })
-  it('chops with six taps', () => {
+  it('chops with four swipes up or down, not with taps or swipes across', () => {
     const g = gestureFor('chop', true)
-    for (let i = 0; i < 6; i++) {
+    finger(g, 1, [[0.5, 0.5], [0.5, 0.5]])
+    finger(g, 1, path(10, (k) => [0.2 + 0.6 * k, 0.8]))
+    expect(g.progress).toBe(0)
+    for (let i = 0; i < 4; i++) {
       expect(isDone(g)).toBe(false)
-      finger(g, i, [[0.5, 0.5], [0.5, 0.5]])
+      finger(g, i, path(10, (k) => [0.5, i % 2 ? 1 - 0.4 * k : 0.6 + 0.4 * k]))
     }
     expect(isDone(g)).toBe(true)
   })

@@ -76,19 +76,19 @@ function peel(food: keyof typeof FRUITS): Progress {
 
 const KNIFE = `<g class="knife" stroke-width="2.5"><path d="M-4-36H4V-7L-1 0H-4z" fill="#dfe6e8"/><rect x="-5" y="-54" width="10" height="19" rx="3" fill="#7a4a24"/></g>`
 
-/** Six chops along the coriander turn it into a heap of small bits. */
+/** Four chops along the coriander turn it into a heap of small bits. */
 function chop(): Progress {
   const id = `chop${ids++}`
-  const CUTS = 6
+  const CUTS = 4
   const STEP = 100 / CUTS
   // The leaves lie on the left, so those bits are darker and there are more of them.
-  const bits = Array.from({ length: CUTS }, (_, cut) => Array.from({ length: cut < 3 ? 10 : 5 }, (_, i) => {
-    const n = cut * 10 + i
+  const bits = Array.from({ length: CUTS }, (_, cut) => Array.from({ length: cut < 2 ? 15 : 8 }, (_, i) => {
+    const n = cut * 20 + i
     const x = 50 + (cut * STEP + scatter(n) * STEP - 50) * 0.92
-    const tall = cut < 3 ? 60 : 26
+    const tall = cut < 2 ? 60 : 26
     const y = 54 + (((n * 0.618) % 1) - 0.5) * tall
     const size = 4.5 + scatter(n + 90) * 3
-    const color = cut < 3 ? (n % 2 ? '#3f9a42' : '#58b356') : '#2f7a33'
+    const color = cut < 2 ? (n % 2 ? '#3f9a42' : '#58b356') : '#2f7a33'
     return { cut, x, y, turn: scatter(n + 30) * 180, svg: `<g class="bit"><path d="M${-size} ${-size * 0.4}L${-size * 0.2} ${-size}L${size} ${-size * 0.3}L${size * 0.4} ${size * 0.9}L${-size * 0.7} ${size * 0.7}z" fill="${color}" stroke-width="2"/></g>` }
   })).flat()
   const root = svg(`<defs><clipPath id="${id}"><rect y="-30" width="160" height="160"/></clipPath></defs>

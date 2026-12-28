@@ -23,7 +23,7 @@ export const loHeiTutorial = (): TutorialInfo => ({
     {
       title: 'Plate',
       text: 'Tap what the TV shows.',
-      art: el('div', { class: 'mini-tray' }, ...TRAY.map((id) => el('i', id === 'fish' ? { class: 'asked' } : {}, picture(id))), el('div', { class: 'tap touches chop' }, tapDot())),
+      art: el('div', { class: 'mini-tray' }, ...TRAY.map((id) => el('i', id === 'fish' ? { class: 'asked' } : {}, picture(id))), el('div', { class: 'tap' }, tapDot())),
     },
     {
       title: 'Toss',

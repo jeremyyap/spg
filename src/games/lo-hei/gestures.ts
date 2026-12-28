@@ -42,10 +42,10 @@ const POUR_MS = 500
 const HOLD_MS = 900
 const RUB = 0.16
 const SLICES = 3
-const SLICE = 0.22
+const SWIPE = 0.22
 const PINCHES = 3
 const PEEL_TURNS = 1.5
-const CHOPS = 6
+const CHOPS = 4
 
 /** Counts changes of direction, whichever way the phone is held. */
 class Strokes implements Gesture {
@@ -143,21 +143,23 @@ class Hold implements Gesture {
   }
 }
 
-/** Each swipe across is one cut. Lift the finger, or cut back the other way. */
-class Slice implements Gesture {
+/** Each swipe is one cut. Lift the finger, or cut back the other way. */
+class Swipes implements Gesture {
   progress = 0
-  private readonly from = new Map<number, { x: number; way: number }>()
+  private readonly from = new Map<number, { at: number; way: number }>()
+  constructor(private readonly axis: 'x' | 'y', private readonly cuts: number) {}
 
   touch(e: Touch) {
-    if (e.kind === 'down') this.from.set(e.id, { x: e.x, way: 0 })
+    const p = e[this.axis]
+    if (e.kind === 'down') this.from.set(e.id, { at: p, way: 0 })
     const f = this.from.get(e.id)
     if (!f) return
-    const d = e.x - f.x
-    if (f.way && Math.sign(d) === f.way) f.x = e.x
-    else if (Math.abs(d) >= SLICE) {
+    const d = p - f.at
+    if (f.way && Math.sign(d) === f.way) f.at = p
+    else if (Math.abs(d) >= SWIPE) {
       f.way = Math.sign(d)
-      f.x = e.x
-      this.progress = Math.min(1, this.progress + 1 / SLICES)
+      f.at = p
+      this.progress = Math.min(1, this.progress + 1 / this.cuts)
     }
     if (e.kind === 'up') this.from.delete(e.id)
   }
@@ -237,23 +239,16 @@ class Circle implements Gesture {
   }
 }
 
-class Taps implements Gesture {
-  progress = 0
-  touch(e: Touch) {
-    if (e.kind === 'down') this.progress = Math.min(1, this.progress + 1 / CHOPS)
-  }
-}
-
 export function gestureFor(action: Action, canMove: boolean): Gesture {
   switch (action) {
     case 'grate': return canMove ? new Strokes(false) : new Rub('x')
     case 'pound': return canMove ? new Strokes(true) : new Rub('y')
     case 'pour': return canMove ? new Pour() : new Hold()
-    case 'slice': return new Slice()
+    case 'slice': return new Swipes('x', SLICES)
     case 'squeeze': return new Pinch(false)
     case 'open': return new Pinch(true)
     case 'peel': return new Circle()
-    case 'chop': return new Taps()
+    case 'chop': return new Swipes('y', CHOPS)
   }
 }
 

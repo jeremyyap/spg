@@ -6,6 +6,8 @@ body {
   -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
 }
 #ui {
+  /* Safari colours the area around its address bar after this. */
+  background: inherit;
   position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1.2rem;
   padding: max(1.4rem, env(safe-area-inset-top)) max(1.4rem, env(safe-area-inset-right)) max(1.4rem, env(safe-area-inset-bottom)) max(1.4rem, env(safe-area-inset-left));
   text-align: center;
