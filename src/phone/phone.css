@@ -24,21 +24,19 @@ form { width: 100%; max-width: 20rem; display: grid; gap: 1rem; }
 input { width: 100%; padding: .3rem; border: 0; border-radius: 0; background: #fff; color: var(--ink); font: 900 3rem 'Archivo Variable', sans-serif; letter-spacing: .15em; text-align: center; text-transform: uppercase; user-select: text; -webkit-user-select: text; }
 input::placeholder { color: #1c1a1f40; }
 
-/* Preparing an ingredient: its name, its picture with a guide in the corner, and the pile it turns into. */
-.station { width: 100%; display: grid; justify-items: center; gap: min(1.4rem, 2.4vh); }
+/* Preparing an ingredient: its name, and its picture with a guide in one corner and the next ingredient in the other. */
+/* One column of exactly this width, so that a wider circle sticks out evenly on both sides. */
+.station { width: 100%; display: grid; grid-template-columns: 100%; justify-items: center; gap: min(1.4rem, 2.4vh); }
 .name { font-size: clamp(1.7rem, 9vmin, 3.4rem); line-height: 1.1; font-weight: 900; font-stretch: 110%; letter-spacing: -.03em; }
-.lesson { width: min(78vw, 46vh); }
-.guide b { font-size: 1.05rem; }
+.lesson { width: min(97vw, 62vh); }
+.guide b, .next b { font-size: 1.05rem; }
 svg { display: block; width: 100%; height: 100%; overflow: visible; }
-.pile { display: flex; gap: .3rem; width: min(74vw, 46vh); }
-.pile i { flex: 1; height: 1.5rem; border: 2px solid var(--ink); opacity: .22; }
-.pile i.on { opacity: 1; }
 
 [data-screen='prep'] #ui { justify-content: space-evenly; gap: .4rem; }
 .count { font-size: 2.6rem; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
 
 [data-screen='tutorial'] #ui { justify-content: space-evenly; gap: .4rem; }
-[data-screen='tutorial'] .lesson, [data-screen='tutorial'] .pile { width: min(68vw, 40vh); }
+[data-screen='tutorial'] .lesson { width: min(94vw, 54vh); }
 button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font-weight: 700; }
 button[hidden] { display: none; }
 [data-screen='starting'] .big { font-size: clamp(5rem, 38vmin, 15rem); font-variant-numeric: tabular-nums; }
@@ -48,7 +46,7 @@ button[hidden] { display: none; }
 .who .plain { display: block; margin: 0 auto; font-size: 1rem; }
 .try { width: 100%; display: grid; justify-items: center; gap: .3rem; }
 [data-screen='lobby'] .big { font-size: 2.4rem; }
-[data-screen='lobby'] .lesson, [data-screen='lobby'] .pile { width: min(58vw, 32vh); }
+[data-screen='lobby'] .lesson { width: min(68vw, 36vh); }
 
 /* Plating */
 [data-screen='tray'] #ui, [data-screen='plate'] #ui { gap: .7rem; }
@@ -70,8 +68,7 @@ button[hidden] { display: none; }
   #ui { gap: .4rem; }
   [data-screen='prep'] #ui { flex-direction: row; }
   .station { grid-template-columns: 1fr auto; align-items: center; }
-  .station .lesson { grid-column: 2; grid-row: 1 / 3; width: 66vh; }
-  .station .pile { width: 100%; }
+  .station .lesson { grid-column: 2; grid-row: 1 / 3; width: 86vh; }
   [data-screen='lobby'] #ui { display: grid; grid-template-columns: 1fr 1.4fr; place-items: center; }
   [data-screen='lobby'] .try { grid-column: 2; grid-row: 1 / 4; }
   [data-screen='lobby'] .station .lesson { width: 50vh; }

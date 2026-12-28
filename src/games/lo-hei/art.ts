@@ -108,13 +108,13 @@ export function guide(action: Action, canMove: boolean): HTMLElement {
   return root
 }
 
-/** An ingredient, large, with the guide to its action in the corner. */
-export function lesson(id: IngredientId, corner: HTMLElement, food: SVGElement = picture(id)): HTMLElement {
+/** An ingredient, large, with the guide to its action in a corner and whatever else goes around it. */
+export function lesson(id: IngredientId, corner: HTMLElement, food: SVGElement = picture(id), ...more: HTMLElement[]): HTMLElement {
   const root = document.createElement('div')
   root.className = 'lesson'
   root.setAttribute('role', 'img')
   root.setAttribute('aria-label', ingredient(id).name)
-  root.append(food, corner)
+  root.append(food, corner, ...more)
   return root
 }
 

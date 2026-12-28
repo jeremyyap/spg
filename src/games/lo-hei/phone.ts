@@ -14,8 +14,6 @@ export interface PhoneScreen {
   sound: Synth
 }
 
-const PILE = 10
-
 /** One ingredient being prepared: its picture, how far along it is, and a guide for those who need it. */
 class Station {
   readonly root = el('div', { class: 'station' })
@@ -33,8 +31,8 @@ class Station {
   constructor(private readonly host: PhoneScreen, private readonly onDone: () => void) {}
 
   /** The guide waits a while in the game, so that knowing the moves pays off. */
-  set(id: IngredientId, guideNow: boolean) {
-    const { name, action, pieces } = ingredient(id)
+  set(id: IngredientId, next: IngredientId, guideNow: boolean) {
+    const { name, action } = ingredient(id)
     if (!action) return
     this.action = action
     this.gesture = gestureFor(action, this.host.canMove())
@@ -45,13 +43,9 @@ class Station {
     this.guideAt = performance.now() + GUIDE_MS
     this.food = progressOf(id)
     this.drawn = 0
-    const pile = el('div', { class: 'pile' })
-    for (let i = 0; i < PILE; i++)
-      pile.append(el('i', { style: `background:#${pieces.colors[i % pieces.colors.length].toString(16).padStart(6, '0')}` }))
     this.root.replaceChildren(
       el('p', { class: 'name' }, name),
-      lesson(id, this.guide, this.food?.root),
-      ...(this.food ? [] : [pile]))
+      lesson(id, this.guide, this.food.root, el('div', { class: 'next' }, picture(next), el('b', {}, 'Next'))))
   }
 
   motion(m: Motion) {
@@ -86,8 +80,6 @@ class Station {
     const stepped = Math.floor(g.progress * 8 + 0.001) > Math.floor(this.shown * 8 + 0.001)
     this.shown = g.progress
     this.guideAt = performance.now() + GUIDE_MS
-    const filled = Math.round(g.progress * PILE)
-    this.root.querySelectorAll('.pile i').forEach((i, n) => i.classList.toggle('on', n < filled))
     if (stepped) {
       this.root.querySelector('.lesson > svg')?.animate(
         [{ transform: 'scale(1.12) rotate(4deg)' }, { transform: 'none' }], { duration: 130, easing: 'ease-out' })
@@ -105,14 +97,14 @@ class Station {
 
   private sendOff(food: Progress) {
     food.draw(1)
-    // The next one already counts, and comes into view as this one leaves.
+    // The next one already counts. It grows out of its corner as this one leaves.
     this.root.querySelector('.lesson > svg')!.animate(
-      [{ opacity: 0, transform: 'scale(.7)' }, { opacity: 0, transform: 'scale(.7)', offset: 0.6 }, { opacity: 1, transform: 'none' }], { duration: 420 })
+      [{ transform: 'translate(-50%, -50%) scale(.25)' }, { transform: 'translate(-50%, -50%) scale(.25)', offset: 0.3 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' })
     const gone = el('div', { class: 'gone' }, food.root)
     this.root.querySelector('.lesson')!.append(gone)
     gone.animate(
-      [{ transform: 'none' }, { transform: 'none', offset: 0.4 }, { transform: 'translateY(-95%) scale(.15)', opacity: 0.3 }],
-      { duration: 380 }).onfinish = () => gone.remove()
+      [{ transform: 'none' }, { transform: 'none', offset: 0.3 }, { transform: 'translateY(95%) scale(.15)', opacity: 0.3 }],
+      { duration: 340 }).onfinish = () => gone.remove()
   }
 }
 
@@ -160,7 +152,7 @@ export class LoHeiPhone {
       this.mode = 'practice'
       this.list = list
       this.count = 0
-      this.station.set(list[0], true)
+      this.next()
     }
     return this.station.root
   }
@@ -244,7 +236,8 @@ export class LoHeiPhone {
   }
 
   private next() {
-    this.station.set(this.list[this.count % this.list.length], this.mode === 'practice')
+    const at = (n: number) => this.list[n % this.list.length]
+    this.station.set(at(this.count), at(this.count + 1), this.mode === 'practice')
   }
 
   private tick(now: number) {

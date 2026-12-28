@@ -3,8 +3,9 @@
 .lesson svg { display: block; width: 100%; height: 100%; overflow: visible; }
 /* A finished ingredient leaves while the next one can already be prepared. */
 .gone { position: absolute; inset: 13%; pointer-events: none; }
-.guide { position: absolute; top: -4%; right: -7%; width: 40%; aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 50%; background: #fff; }
-.guide b { position: absolute; top: calc(100% - .5em); left: 50%; translate: -50%; padding: .1em .5em; background: var(--ink); color: #fff; font-weight: 800; white-space: nowrap; }
+.guide { position: absolute; top: -3%; right: 0; width: 36%; aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 50%; background: #fff; }
+.next { position: absolute; top: -3%; left: 0; width: 28%; aspect-ratio: 1; padding: 5%; border: 3px solid var(--ink); border-radius: 50%; background: var(--paper); }
+.guide b, .next b { position: absolute; top: calc(100% - .5em); left: 50%; translate: -50%; padding: .1em .5em; background: var(--ink); color: #fff; font-weight: 800; white-space: nowrap; }
 
 /* Lengths are on the picture's own grid of 160 by 160. */
 .moves.grate .phone { animation: demo-side .34s ease-in-out infinite alternate; }
