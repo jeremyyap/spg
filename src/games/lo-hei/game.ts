@@ -2,8 +2,9 @@ import { el } from '../../shared/dom'
 import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
+import { ALL_DESIGNS } from './designs'
 import { ingredient } from './ingredients'
-import { PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, swap, TOSS_SECONDS, type Tally } from './rules'
+import { PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, shuffle, swap, TOSS_SECONDS, type Tally } from './rules'
 import type { LoHeiScene } from './scene'
 
 export interface Seat {
@@ -14,11 +15,13 @@ export interface Seat {
   bot: boolean
 }
 
-type Phase = 'ready' | 'prep' | 'tray' | 'plate' | 'tip' | 'toss' | 'settle' | 'done'
+type Phase = 'ready' | 'prep' | 'tray' | 'plate' | 'tip' | 'reveal' | 'call' | 'toss' | 'settle' | 'done'
 
 const READY_SECONDS = 4
 const TRAY_SECONDS = 3.5
-const TIP_SECONDS = 1.8
+const TIP_SECONDS = 1.4
+const REVEAL_SECONDS = 5
+const CALL_SECONDS = 1.6
 const SETTLE_SECONDS = 1.6
 /** How late a phone's message may arrive and still count. */
 const GRACE_MS = 600
@@ -33,6 +36,8 @@ export class LoHei {
   private beeped = 0
   private readonly list = prepList()
   private readonly plating = platingRound()
+  /** What each plate turns into. No two are the same. */
+  private readonly designs = shuffle(ALL_DESIGNS)
   private readonly tallies: Tally[]
   private readonly platedPrompts: Set<number>[]
   private readonly bots: { next: number; tap: number }[]
@@ -191,7 +196,13 @@ export class LoHei {
         }
         break
       case 'tip':
-        if (s > TIP_SECONDS) this.enter('toss')
+        if (s > TIP_SECONDS) this.enter('reveal')
+        break
+      case 'reveal':
+        if (s > REVEAL_SECONDS) this.enter('call')
+        break
+      case 'call':
+        if (s > CALL_SECONDS) this.enter('toss')
         break
       case 'toss':
         this.count(TOSS_SECONDS - s, 0)
@@ -250,18 +261,28 @@ export class LoHei {
         this.nextPrompt()
         break
       case 'tip':
+        this.scene.setCentreGap(0)
+        this.scene.emptyBowls()
+        this.toPhones((s) => this.send(s.id, { t: 'look-up' }))
+        break
+      case 'reveal':
+        title('Ta-da!')
+        this.scene.setBowls(false)
+        this.scene.setAbove(true)
+        this.scene.reveal(this.designs)
+        this.sound.poof()
+        this.sound.sparkle(0.7)
+        break
+      case 'call':
         title('Toss')
         this.call('Lo hei!', 'Shake!')
-        this.scene.setCentreGap(0)
+        this.scene.setAbove(false)
         this.scene.setTossing(true)
-        this.scene.emptyBowls()
         this.sound.drum()
         this.sound.drum(0.18, 0.6)
-        this.toPhones((s) => this.send(s.id, { t: 'look-up' }))
         break
       case 'toss':
         this.call()
-        this.scene.setBowls(false)
         this.toPhones((s) => this.send(s.id, { t: 'mix', ms: TOSS_SECONDS * 1000 }))
         this.sound.gong()
         this.bots.forEach((b) => (b.next = 0))

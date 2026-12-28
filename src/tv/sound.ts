@@ -22,6 +22,16 @@ export class Sound extends Synth {
     this.hiss(rnd(1800, 3200), 1200, 0.07, 0.12)
   }
 
+  poof() {
+    this.tone(190, 60, 0.4, 0.4)
+    this.hiss(500, 2600, 0.5, 0.35)
+    this.hiss(2400, 500, 0.9, 0.2, 0.35)
+  }
+
+  sparkle(delay = 0) {
+    ;[1047, 1319, 1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, f, 0.5, 0.09, 'triangle', delay + i * 0.09))
+  }
+
   prompt() {
     this.tone(880, 880, 0.09, 0.2, 'triangle')
     this.drum(0, 0.35)

@@ -1,9 +1,14 @@
 import * as THREE from 'three'
+import { arrange } from './arrange'
+import { DESIGNS, type DesignId } from './designs'
 import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
 
 export interface Rect { x: number; y: number; w: number; h: number }
 
+/** How many prepared and plated pieces a place shows. */
 const MAX_PIECES = 460
+/** How many pieces a design may have. */
+export const MAX_DESIGN_PIECES = 1000
 const PLATE_R = 1.95
 const PLATE_Y = 0.16
 /** How tall a guest's name is, in hundredths of the screen's width. See `.name` in tv.css. */
@@ -15,6 +20,14 @@ const BOWL_SPOTS = ALL_INGREDIENTS.filter((id) => ingredient(id).action).length
 const BOWL_SCALE = 0.6
 /** Where each plated ingredient's heap goes: around the edge, like the real thing. */
 const HEAPS = 8
+
+const PUFFS = 46
+/** The smoke hides the whole plate this long after it starts, and is gone by the end. */
+const COVERED_SECONDS = 0.6
+const SMOKE_SECONDS = 2
+const SPARKLES = 46
+/** The first ones fly out of the smoke. The others twinkle over the plate. */
+const FLYING = 22
 
 const lambert = (color: THREE.ColorRepresentation) => new THREE.MeshLambertMaterial({ color })
 const rand = (a: number, b: number) => a + Math.random() * (b - a)
@@ -39,6 +52,15 @@ interface Piece {
   leap: number
 }
 
+/** A puff of smoke or a sparkle. */
+interface Speck {
+  at: THREE.Vector3
+  /** Which way it drifts, and how far. */
+  drift: THREE.Vector3
+  size: number
+  delay: number
+}
+
 interface Bowl {
   group: THREE.Group
   pieces: number
@@ -51,6 +73,13 @@ class Place {
   private readonly boxes: THREE.InstancedMesh
   private readonly balls: THREE.InstancedMesh
   private readonly sticks: THREE.Group[] = []
+  private readonly smoke: THREE.InstancedMesh
+  private readonly sparkles: THREE.InstancedMesh
+  private puffs: Speck[] = []
+  private specks: Speck[] = []
+  private design?: Piece[]
+  private revealAt = Infinity
+  private sparkleUntil = Infinity
   private pieces: Piece[] = []
   private heaps = 0
   private readonly bowls = new Map<IngredientId, Bowl>()
@@ -99,10 +128,13 @@ class Place {
     }
 
     const material = new THREE.MeshLambertMaterial({ color: 0xffffff })
-    this.boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, MAX_PIECES)
-    this.balls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, MAX_PIECES)
-    for (const m of [this.boxes, this.balls]) {
-      m.castShadow = m.receiveShadow = true
+    this.boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), material, MAX_DESIGN_PIECES)
+    this.balls = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), material, MAX_DESIGN_PIECES)
+    this.smoke = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 2), smokeInk, PUFFS)
+    this.sparkles = new THREE.InstancedMesh(new THREE.ShapeGeometry(star), sparkleInk, SPARKLES)
+    this.sparkles.renderOrder = 1
+    for (const m of [this.boxes, this.balls, this.smoke, this.sparkles]) {
+      m.castShadow = m.receiveShadow = m === this.boxes || m === this.balls
       m.frustumCulled = false
       m.count = 0
       // Set up front, so that the shader includes instance colours from the start.
@@ -131,6 +163,7 @@ class Place {
   }
 
   add(id: IngredientId, where: 'bowl' | 'plate') {
+    if (this.revealAt < Infinity) return
     const { pieces: look } = ingredient(id)
     const angle = this.heaps * ((Math.PI * 2) / HEAPS) - Math.PI / 2
     const bowl = where === 'bowl' ? this.bowlFor(id) : undefined
@@ -180,8 +213,107 @@ class Place {
     this.busyUntil = this.time + 1.4
   }
 
-  update(dt: number) {
+  /** Hides the plate in a puff of smoke, and leaves a picture when it clears. */
+  reveal(id: DesignId) {
+    this.revealAt = this.time
+    this.design = arrange(DESIGNS[id]()).map((p) => {
+      const at = new THREE.Vector3(...p.position)
+      return {
+        ball: p.ball,
+        size: new THREE.Vector3(...p.size),
+        color: new THREE.Color(p.color),
+        from: at,
+        to: at,
+        turn: new THREE.Euler(...p.turn),
+        start: 0,
+        seconds: 0.01,
+        arc: 0,
+        bowl: false,
+        scale: [1, 1],
+        beat: rand(5.5, 8.5),
+        leap: rand(0.35, 1),
+      }
+    })
+    // Evenly spread, so that nothing shows through. The middle goes first.
+    this.puffs = Array.from({ length: PUFFS }, (_, i) => {
+      const r = Math.sqrt((i + 0.5) / PUFFS)
+      const a = i * 2.4
+      const [x, z] = [Math.cos(a) * r, Math.sin(a) * r]
+      return {
+        at: new THREE.Vector3(x * 1.85, 0.75 - r * 0.35 + rand(0, 0.2), z * 1.85),
+        drift: new THREE.Vector3(x * rand(0.3, 0.7), rand(0.3, 0.8), z * rand(0.3, 0.7)),
+        size: rand(0.44, 0.6),
+        delay: r * 0.16 + rand(0, 0.08),
+      }
+    })
+    this.specks = Array.from({ length: SPARKLES }, (_, i) => {
+      const a = rand(0, Math.PI * 2)
+      const r = Math.sqrt(Math.random())
+      const flies = i < FLYING
+      return {
+        at: flies ? new THREE.Vector3(Math.cos(a) * 0.5, 0.7, Math.sin(a) * 0.5) : new THREE.Vector3(Math.cos(a) * r * 1.9, rand(0.55, 1.1), Math.sin(a) * r * 1.9),
+        drift: new THREE.Vector3(Math.cos(a) * rand(1.2, 2.3), rand(0.7, 1.5), Math.sin(a) * rand(1.2, 2.3)),
+        size: flies ? rand(0.1, 0.2) : rand(0.12, 0.26),
+        delay: flies ? rand(0, 0.25) : rand(0, 1.3),
+      }
+    })
+    this.specks.forEach((_, i) => this.sparkles.setColorAt(i, sparkleColors[i % sparkleColors.length]))
+    this.sparkles.instanceColor!.needsUpdate = true
+  }
+
+  private updateReveal(facing: THREE.Quaternion) {
+    const age = this.time - this.revealAt
+    if (this.design && age > COVERED_SECONDS) {
+      this.pieces = this.design
+      this.design = undefined
+      this.busyUntil = this.time + 0.1
+    }
+    if (this.force && this.sparkleUntil === Infinity) this.sparkleUntil = this.time
+
+    this.smoke.count = age >= 0 && age < SMOKE_SECONDS ? this.puffs.length : 0
+    if (this.smoke.count) {
+      this.puffs.forEach((p, i) => {
+        const grow = Math.max(0, Math.min(1, (age - p.delay) / 0.3))
+        const leave = Math.max(0, Math.min(1, (age - COVERED_SECONDS - 0.1 - p.delay * 2.5) / 0.75))
+        dummy.position.copy(p.at).addScaledVector(p.drift, 1 - (1 - leave) ** 2)
+        dummy.position.y -= (1 - grow) * 0.4
+        dummy.rotation.set(i, i * 2, 0)
+        dummy.scale.setScalar(p.size * (1 - (1 - grow) ** 3) * (1 - leave * leave))
+        dummy.updateMatrix()
+        this.smoke.setMatrixAt(i, dummy.matrix)
+      })
+      this.smoke.instanceMatrix.needsUpdate = true
+    }
+
+    const glow = 1 - Math.max(0, Math.min(1, (this.time - this.sparkleUntil) / 0.5))
+    this.sparkles.count = age > COVERED_SECONDS && glow > 0 ? this.specks.length : 0
+    if (this.sparkles.count) {
+      this.specks.forEach((p, i) => {
+        const t = age - COVERED_SECONDS - p.delay
+        let shine: number
+        dummy.position.copy(p.at)
+        if (i < FLYING) {
+          const out = Math.max(0, Math.min(1, t / 1.5))
+          dummy.position.addScaledVector(p.drift, 1 - (1 - out) ** 3)
+          dummy.position.y -= out * out * 0.7
+          shine = Math.sin(out * Math.PI) ** 0.5
+        } else {
+          // Each one flashes, rests and flashes again.
+          shine = t > 0.5 ? Math.max(0, Math.sin((t - 0.5) * 3.4)) ** 2 : 0
+        }
+        dummy.quaternion.copy(facing)
+        dummy.rotateZ(t * 0.9)
+        dummy.scale.setScalar(p.size * shine * glow)
+        dummy.updateMatrix()
+        this.sparkles.setMatrixAt(i, dummy.matrix)
+      })
+      this.sparkles.instanceMatrix.needsUpdate = true
+    }
+  }
+
+  update(dt: number, facing: THREE.Quaternion) {
     this.time += dt
+    this.updateReveal(facing)
     this.energy = damp(this.energy, this.force, this.force > this.energy ? 9 : 3.2, dt)
     const tossing = this.energy > 0.01
     this.updateSticks(tossing)
@@ -262,12 +394,18 @@ class Place {
       // The bowls share theirs with every other place.
       if (o instanceof THREE.Mesh && o.geometry !== bowlShape && o.geometry !== bowlRim) o.geometry.dispose()
     })
-    this.boxes.dispose()
-    this.balls.dispose()
+    for (const m of [this.boxes, this.balls, this.smoke, this.sparkles]) m.dispose()
   }
 }
 
 const dummy = new THREE.Object3D()
+// Turn first, then tilt, so that pieces in a design lie flat whichever way they point.
+dummy.rotation.order = 'YXZ'
+const smokeInk = new THREE.MeshLambertMaterial({ color: 0xebe9ec })
+const star = new THREE.Shape(
+  Array.from({ length: 8 }, (_, i) => new THREE.Vector2(0, i % 2 ? 0.2 : 1).rotateAround(new THREE.Vector2(), (i * Math.PI) / 4)))
+const sparkleInk = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide, depthTest: false, transparent: true })
+const sparkleColors = [0xffd23c, 0xffffff, 0xffe98a].map((c) => new THREE.Color(c))
 const bowlShape = new THREE.LatheGeometry(
   [[0, 0.02], [0.24, 0.02], [0.42, 0.14], [0.52, 0.36], [0.47, 0.36], [0.37, 0.17], [0.2, 0.09], [0, 0.09]].map(([x, y]) => new THREE.Vector2(x, y)), 36)
 const bowlRim = new THREE.TorusGeometry(0.495, 0.026, 8, 40).rotateX(Math.PI / 2).translate(0, 0.36, 0)
@@ -293,6 +431,8 @@ export class LoHeiScene {
   private ring = 0
   private wide = 0
   private spin = 0
+  private above = 0
+  private height = 0
 
   constructor(canvas: HTMLCanvasElement) {
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: true })
@@ -317,7 +457,7 @@ export class LoHeiScene {
     }
     this.places = []
     this.winner = -1
-    this.centreGap = this.tall = this.ring = 0
+    this.centreGap = this.tall = this.ring = this.above = 0
     colors.forEach((c) => this.addPlace(c))
   }
 
@@ -345,6 +485,16 @@ export class LoHeiScene {
   /** Leaves room around the plates for the bowls. */
   setBowls(on: boolean) {
     this.ring = on ? 1 : 0
+  }
+
+  /** Looks at the plates from higher up. */
+  setAbove(on: boolean) {
+    this.above = on ? 1 : 0
+  }
+
+  /** Turns each plate into a picture. */
+  reveal(designs: DesignId[]) {
+    this.places.forEach((p, i) => p.reveal(designs[i]))
   }
 
   setForce(i: number, force: number) {
@@ -399,6 +549,7 @@ export class LoHeiScene {
     this.gap = damp(this.gap, this.centreGap, 5, dt)
     this.tallness = damp(this.tallness, this.tall, 4, dt)
     this.wide = damp(this.wide, this.ring, 4, dt)
+    this.height = damp(this.height, this.above, 4, dt)
     this.spin += dt
     this.renderer.setScissorTest(false)
     this.renderer.clear()
@@ -414,7 +565,7 @@ export class LoHeiScene {
       const rate = p.placed ? 6 : 1e6
       for (const k of ['x', 'y', 'w', 'h'] as const) p.rect[k] = damp(p.rect[k], to[k], rate, dt)
       p.placed = true
-      p.update(dt)
+      p.update(dt, this.camera.quaternion)
 
       for (const q of this.places) q.group.visible = q === p
       const shift = !won && cell.rows > 1 ? (cell.row ? -1 : 1) * this.gap * cell.side : 0
@@ -437,8 +588,8 @@ export class LoHeiScene {
     // Far enough back to fit the plate, and the bowls when they are out, both ways.
     const tall = this.tallness
     const wide = won ? 0.65 : this.wide
-    const distance = Math.max((2.3 + wide * 1.05 + tall * 0.75) / (tan * aspect), (1.95 + wide * 0.85 + tall * 1.35) / tan / (1 - Math.abs(clear) * 0.7)) * (1 + Math.abs(shift) * 1.3)
-    const pitch = won ? 0.72 : 0.92 - tall * 0.12
+    const distance = Math.max((2.3 + wide * 1.05 + tall * 0.75) / (tan * aspect), (1.95 + wide * 0.85 + tall * 1.35 + this.height * 0.16) / tan / (1 - Math.abs(clear) * 0.7)) * (1 + Math.abs(shift) * 1.3)
+    const pitch = won ? 0.72 : 0.92 - tall * 0.12 + this.height * 0.24
     const yaw = won ? Math.sin(this.spin * 0.35) * 0.5 : 0
     const at = new THREE.Vector3(won ? -1.75 * Math.min(1, aspect / 1.7) : 0, 0.2 + tall * 0.7, won ? 0 : wide * 0.24)
     const d = won ? distance * 1.08 : distance
