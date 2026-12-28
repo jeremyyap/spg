@@ -4,7 +4,10 @@ import type { Sound } from '../../tv/sound'
 import { picture } from './art'
 import { PICTURES } from './designs'
 import { ingredient } from './ingredients'
-import { PICTURE_SCORE, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, shuffle, swap, TOSS_SECONDS, type Tally } from './rules'
+import {
+  CALL_SECONDS, PICTURE_SCORE, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS,
+  shuffle, swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, type Tally,
+} from './rules'
 import type { LoHeiScene } from './scene'
 
 export interface Seat {
@@ -15,13 +18,8 @@ export interface Seat {
   bot: boolean
 }
 
-type Phase = 'ready' | 'prep' | 'tray' | 'plate' | 'tip' | 'reveal' | 'call' | 'toss' | 'settle' | 'done'
+type Phase = 'prep' | 'tray' | 'plate' | 'tip' | 'reveal' | 'call' | 'toss' | 'settle' | 'done'
 
-const READY_SECONDS = 4
-const TRAY_SECONDS = 3.5
-const TIP_SECONDS = 1.4
-const REVEAL_SECONDS = 5.5
-const CALL_SECONDS = 1.6
 const SETTLE_SECONDS = 1.6
 /** How late a phone's message may arrive and still count. */
 const GRACE_MS = 600
@@ -31,7 +29,7 @@ const FASTEST_PREP_MS = 250
 const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
 
 export class LoHei {
-  private phase: Phase = 'ready'
+  private phase: Phase = 'prep'
   private since = 0
   private beeped = 0
   private readonly list = prepList()
@@ -71,7 +69,7 @@ export class LoHei {
       this.hud.prepend(label)
     }
     root.append(this.hud)
-    this.enter('ready')
+    this.enter('prep')
   }
 
   destroy() {
@@ -138,12 +136,10 @@ export class LoHei {
   resume(id: string) {
     const i = this.seats.findIndex((s) => s.id === id)
     if (i < 0) return
-    const { name, color, ink } = this.seats[i]
-    this.send(id, { t: 'ready', name, color, ink })
     if (this.phase === 'prep') this.sendPrep(i)
     else if (this.phase === 'tray' || this.phase === 'plate') this.send(id, { t: 'tray', tray: this.trayNow() })
     else if (this.phase === 'toss') this.send(id, { t: 'mix', ms: Math.max(0, TOSS_SECONDS * 1000 - this.age) })
-    else if (this.phase !== 'ready') this.send(id, { t: 'look-up' })
+    else this.send(id, { t: 'look-up' })
     if (this.phase === 'plate') this.sendPrompt(id)
   }
 
@@ -174,10 +170,6 @@ export class LoHei {
   update() {
     const s = this.age / 1000
     switch (this.phase) {
-      case 'ready':
-        this.count(READY_SECONDS - s)
-        if (s > READY_SECONDS) this.enter('prep')
-        break
       case 'prep':
         this.count(PREP_SECONDS - s, 5)
         this.playBots()
@@ -233,17 +225,9 @@ export class LoHei {
     this.clock.textContent = ''
     const title = (text: string) => (this.title.textContent = text)
     switch (phase) {
-      case 'ready':
-        title('Lo Hei')
-        this.scene.setBowls(true)
-        this.call('Prepare your ingredients', 'Copy the hand on your phone.')
-        this.toPhones(({ id, name, color, ink }) => this.send(id, { t: 'ready', name, color, ink }))
-        this.sound.drum()
-        this.sound.drum(0.18, 0.6)
-        break
       case 'prep':
         title('Prepare')
-        this.call()
+        this.scene.setBowls(true)
         this.toPhones((_, i) => this.sendPrep(i))
         this.seats.forEach((_, i) => this.showMaking(i))
         this.sound.gong()

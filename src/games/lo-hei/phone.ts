@@ -112,7 +112,7 @@ export class LoHeiPhone {
     frame()
   }
 
-  // ---- Practice, in the lobby ----
+  // ---- Practice, in the lobby and the tutorial ----
 
   practise(list: IngredientId[]): HTMLElement {
     // Being sent the lobby again, say after a rename, shouldn't restart a try.
@@ -138,13 +138,9 @@ export class LoHeiPhone {
 
   on(m: LoHeiTvMsg) {
     switch (m.t) {
-      case 'ready':
-        this.mode = 'idle'
-        this.list = []
-        return this.host.show('ready', el('p', { class: 'big' }, 'Get ready'), el('p', { class: 'small' }, 'Copy the hand. Prepare as many as you can.'))
       case 'prep': {
         // After a dropped connection this phone may be ahead of the TV.
-        const same = this.list.join() === m.list.join()
+        const same = this.mode !== 'practice' && this.list.join() === m.list.join()
         this.count = Math.max(m.done, same ? this.count : 0)
         this.list = m.list
         this.mode = 'prep'

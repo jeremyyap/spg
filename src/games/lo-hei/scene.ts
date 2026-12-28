@@ -201,7 +201,7 @@ class Place {
 
   /** Tips everything that was prepared onto the plate. */
   emptyBowls() {
-    this.bowlsGoneAt = this.time + 1.1
+    this.bowlsGoneAt = this.time + 0.8
     for (const p of this.pieces) {
       if (!p.bowl) continue
       const a = rand(0, Math.PI * 2)
@@ -210,8 +210,8 @@ class Place {
       p.scale = [BOWL_SCALE, 1]
       p.from = p.to
       p.to = new THREE.Vector3(Math.cos(a) * r * 1.35, PLATE_Y + 0.05 + (1 - r) * 0.75 + rand(0, 0.1), Math.sin(a) * r * 1.35)
-      p.start = this.time + rand(0, 0.45)
-      p.seconds = 0.55
+      p.start = this.time + rand(0, 0.3)
+      p.seconds = 0.5
       p.arc = rand(1.3, 2.1)
     }
     this.busyUntil = this.time + 1.4

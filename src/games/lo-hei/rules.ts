@@ -1,6 +1,13 @@
 import { ACTIONS, ALL_INGREDIENTS, ingredient, type Action, type IngredientId } from './ingredients'
 
-export const PREP_SECONDS = 20
+/** These add up to the 45 seconds that every minigame gets. */
+export const PREP_SECONDS = 23
+/** A moment to find the ingredients on the phone before the TV asks for one. */
+export const TRAY_SECONDS = 2
+/** The bowls are emptied, the smoke clears to show the picture, and the TV calls the toss. */
+export const TIP_SECONDS = 0.8
+export const REVEAL_SECONDS = 3.2
+export const CALL_SECONDS = 1
 export const TOSS_SECONDS = 5
 
 /** How long each ingredient stays up. They come faster and add up to 10 seconds. */

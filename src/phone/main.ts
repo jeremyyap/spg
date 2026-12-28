@@ -8,6 +8,7 @@ import { Synth } from '../shared/synth'
 import { LoHeiPhone } from '../games/lo-hei/phone'
 import { prepList } from '../games/lo-hei/rules'
 import { Sensors, watchFingers } from './sensors'
+import { PhoneTutorial } from './tutorial'
 
 const ui = document.querySelector<HTMLElement>('#ui')!
 const code = (new URLSearchParams(location.search).get('r') ?? '').toUpperCase()
@@ -117,9 +118,12 @@ function onTv(m: TvMsg) {
       game.stop()
       return show('final', big(ordinal(m.rank)), small(`${m.score} in Lo Hei, +${m.points} party ${m.points === 1 ? 'point' : 'points'}`),
         ...(m.lead ? [button('Play again', () => socket.send({ t: 'start' }))] : []))
-    case 'ready':
-      wear(m)
-      return game.on(m)
+    case 'seat':
+      return wear(m)
+    case 'tutorial':
+      return showTutorial(m.ready)
+    case 'starting':
+      return showStarting(m.ms)
     default:
       return game.on(m)
   }
@@ -141,6 +145,27 @@ function showLobby(name: string, lead: boolean) {
     }, 'plain'))
   parts.push(lead ? button('Start', () => socket.send({ t: 'start' })) : small('The first guest starts the game.'))
   show('lobby', ...parts)
+}
+
+let tutorial: PhoneTutorial | undefined
+
+function showTutorial(ready: boolean) {
+  // The TV answers a tap on Ready, and that shouldn't redraw the practice.
+  if (tutorial && ready && document.body.dataset.screen === 'tutorial') return tutorial.setReady()
+  tutorial = new PhoneTutorial(game.practise(practice), ready, () => socket.send({ t: 'ready' }))
+  show('tutorial', ...tutorial.nodes)
+}
+
+function showStarting(ms: number) {
+  game.stop()
+  const clock = big('')
+  const end = performance.now() + ms
+  const count = () => {
+    clock.textContent = String(Math.max(1, Math.ceil((end - performance.now()) / 1000)))
+    if (clock.isConnected && performance.now() < end) setTimeout(count, 100)
+  }
+  show('starting', small('Get ready'), clock)
+  count()
 }
 
 // A long press shouldn't bring up a menu.

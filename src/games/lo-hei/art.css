@@ -1,0 +1,34 @@
+/* An ingredient with the hand that shows what to do to it, on the phone and the TV. */
+.board { position: relative; z-index: 1; aspect-ratio: 1; }
+.food { position: absolute; inset: 0; padding: 15%; border-radius: 50%; background: var(--paper); }
+.board svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.hand { position: absolute; left: 50%; top: 50%; width: 46%; aspect-ratio: 100 / 104; }
+.hand svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+
+.hand.phone { translate: -20% -30%; }
+.hand.finger { translate: -50% -6%; }
+.grate.phone { animation: side .34s ease-in-out infinite alternate; }
+.pound.phone { animation: upright .3s cubic-bezier(.6, 0, .9, .5) infinite alternate; }
+.pour.phone { transform-origin: 50% 40%; animation: tip 1s ease-in-out infinite; }
+.grate.finger { animation: side .34s ease-in-out infinite alternate; }
+.pound.finger { animation: upright .34s ease-in-out infinite alternate; }
+.pour.finger { animation: hold 1.2s ease-in-out infinite; }
+.slice { animation: slice .62s ease-in infinite; }
+.peel { animation: circle .95s linear infinite; }
+.chop { animation: tap .24s ease-in infinite alternate; }
+.squeeze svg, .open svg { transform-origin: 50% 6%; animation: left .7s ease-in-out infinite; }
+.squeeze svg + svg, .open svg + svg { animation-name: right; }
+.squeeze svg { animation-direction: reverse; }
+@keyframes side { from { transform: translateX(-62%); } to { transform: translateX(62%); } }
+@keyframes upright { from { transform: translateY(-50%); } to { transform: translateY(38%); } }
+@keyframes tip { 0%, 15% { transform: rotate(0); } 50%, 85% { transform: rotate(118deg); } 100% { transform: rotate(0); } }
+@keyframes hold { 0%, 100% { transform: translateY(-30%); } 25%, 80% { transform: none; } }
+@keyframes slice { 0% { transform: translateX(-95%); opacity: 0; } 15%, 80% { opacity: 1; } 100% { transform: translateX(95%); opacity: 0; } }
+@keyframes tap { from { transform: translateY(-26%); } to { transform: none; } }
+@keyframes circle {
+  0%, 100% { transform: translate(0, -62%); } 12.5% { transform: translate(44%, -44%); } 25% { transform: translate(62%, 0); }
+  37.5% { transform: translate(44%, 44%); } 50% { transform: translate(0, 62%); } 62.5% { transform: translate(-44%, 44%); }
+  75% { transform: translate(-62%, 0); } 87.5% { transform: translate(-44%, -44%); }
+}
+@keyframes left { from { transform: translateX(-10%) rotate(-14deg); } 70%, to { transform: translateX(-85%) rotate(-34deg); } }
+@keyframes right { from { transform: translateX(10%) rotate(14deg); } 70%, to { transform: translateX(85%) rotate(34deg); } }

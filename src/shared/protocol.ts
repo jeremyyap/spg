@@ -6,6 +6,8 @@ export type PhoneMsg =
   | { t: 'rename' }
   | { t: 'start' }
   | { t: 'bye' }
+  /** Done with the tutorial. */
+  | { t: 'ready' }
   | LoHeiPhoneMsg
 
 export type LoHeiPhoneMsg =
@@ -23,11 +25,16 @@ export type TvMsg =
   | { t: 'full' }
   | { t: 'lobby'; name: string; color: string; ink: string; lead: boolean }
   | { t: 'next-game' }
+  /** The next minigame's tutorial is on, until everyone is ready. */
+  | { t: 'tutorial'; ready: boolean }
+  /** Everyone is ready, and the game starts in this long. */
+  | { t: 'starting'; ms: number }
+  /** Which seat this phone has, for one that joins again halfway. */
+  | { t: 'seat'; color: string; ink: string }
   | { t: 'final'; rank: number; score: number; points: number; lead: boolean }
   | LoHeiTvMsg
 
 export type LoHeiTvMsg =
-  | { t: 'ready'; name: string; color: string; ink: string }
   | { t: 'prep'; list: IngredientId[]; done: number; ms: number }
   | { t: 'tray'; tray: IngredientId[] }
   /** `next` takes the place of `item` once it has been tapped or missed. */

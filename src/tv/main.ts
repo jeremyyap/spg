@@ -3,12 +3,14 @@ import '../shared/base.css'
 import './tv.css'
 import { LoHei, type Seat } from '../games/lo-hei/game'
 import { LoHeiScene } from '../games/lo-hei/scene'
+import { loHeiTutorial } from '../games/lo-hei/tutorial'
 import { el } from '../shared/dom'
 import { RoomSocket } from '../shared/net'
 import { NAMES, SEAT_COLORS } from '../shared/palette'
 import { randomId, type PhoneMsg, type TvMsg } from '../shared/protocol'
 import { ordinal, rank } from '../shared/ranking'
 import { Sound } from './sound'
+import { Tutorial } from './tutorial'
 
 /** Someone playing alone still gets an opponent. */
 const MIN_SEATS = 2
@@ -27,6 +29,8 @@ let code = ''
 let screen: 'title' | 'lobby' | 'playing' | 'results' = 'title'
 let guests: Guest[] = []
 let game: LoHei | undefined
+/** Runs before the game does. */
+let tutorial: Tutorial | undefined
 /** Kept so that a phone that reconnects after the game can be told how it did. */
 let finals = new Map<string, TvMsg>()
 
@@ -92,7 +96,10 @@ function onPhone(id: string, m: PhoneMsg) {
     case 'start':
       if (id === lead()) start()
       return
+    case 'ready':
+      return tutorial?.onPhone(id, m)
     default:
+      if (tutorial) return tutorial.onPhone(id, m)
       return game?.onPhone(id, m)
   }
 }
@@ -118,7 +125,11 @@ function tellPhones(only?: string) {
     const { name, color, ink } = g
     if (screen === 'lobby') send(g.id, { t: 'lobby', name, color, ink, lead: g.id === lead() })
     else if (!playing.some((s) => s.id === g.id)) send(g.id, { t: 'next-game' })
-    else if (screen === 'playing') game?.resume(g.id)
+    else if (screen === 'playing') {
+      send(g.id, { t: 'seat', color, ink })
+      if (tutorial) tutorial.resume(g.id)
+      else game?.resume(g.id)
+    }
     else {
       const final = finals.get(g.id)
       if (final?.t === 'final') send(g.id, { ...final, lead: g.id === lead() })
@@ -240,7 +251,12 @@ function start() {
   finals = new Map()
   scene.setPlaces(playing.map((p) => p.color))
   ui.replaceChildren()
-  game = new LoHei(playing, scene, sound, ui, send, showResults)
+  tutorial = new Tutorial(loHeiTutorial(), playing, ui, sound, send, (id) => guests.some((g) => g.id === id && g.online), () => {
+    tutorial?.destroy()
+    tutorial = undefined
+    game = new LoHei(playing, scene, sound, ui, send, showResults)
+  })
+  tellPhones()
 }
 
 function showResults(results: { score: number; tieBreak: number }[]) {
@@ -292,6 +308,7 @@ function boot() {
   scene.renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
     last = now
+    tutorial?.update()
     game?.update()
     fitScene()
     scene.update(dt)

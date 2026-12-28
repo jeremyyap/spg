@@ -1,3 +1,4 @@
+import './art.css'
 import type { Action, IngredientId } from './ingredients'
 
 const INK = '#1c1a1f'

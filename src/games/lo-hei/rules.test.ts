@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
+import { PLAY_SECONDS } from '../../shared/format'
 import { rank } from '../../shared/ranking'
 import { ACTIONS, ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
-import { PLATE_SECONDS, platingRound, prepList, result, swap, TRAY_SIZE } from './rules'
+import { CALL_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS, swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, TRAY_SIZE } from './rules'
+
+describe('the clock', () => {
+  it('fills the 45 seconds of a minigame', () => {
+    const plate = PLATE_SECONDS.reduce((a, b) => a + b)
+    expect(PREP_SECONDS + TRAY_SECONDS + plate + TIP_SECONDS + REVEAL_SECONDS + CALL_SECONDS + TOSS_SECONDS).toBeCloseTo(PLAY_SECONDS)
+  })
+})
 
 describe('prepList', () => {
   it('has every action equally often, never twice in a row, and never grate next to pound', () => {

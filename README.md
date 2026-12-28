@@ -6,9 +6,11 @@ A 3D party game for a TV or laptop, with phones as the controllers. The first mi
 
 Everyone makes their own plate of yusheng. The TV shows all the plates side by side.
 
-1. **Prepare, 20 seconds.** Everyone gets the same ingredients in the same order. Copy the hand on your phone to prepare each one, for a point each.
-2. **Plate, 10 seconds.** Tap the ingredient that the TV shows, for a point each. The phone shows 9 of the 17 ingredients, and each one asked for is swapped for a new one in the same spot. The fish is always asked for. A wrong tap locks you out for half a second.
-3. **Reveal.** A puff of smoke covers each plate, and the ingredients turn into a picture: one of the 12 zodiac animals, a peacock, a merlion, an otter or an orchid. No two plates get the same picture. A score below 10 gets a classic lo hei instead.
+It starts with a tutorial. The TV shows the controls, everyone tries them on their phone, and the game begins when everyone has tapped Ready. Then it plays for 45 seconds, like every minigame.
+
+1. **Prepare, 23 seconds.** Everyone gets the same ingredients in the same order. Copy the hand on your phone to prepare each one, for a point each.
+2. **Plate, 12 seconds.** Tap the ingredient that the TV shows, for a point each. The phone shows 9 of the 17 ingredients, and each one asked for is swapped for a new one in the same spot. The fish is always asked for. A wrong tap locks you out for half a second.
+3. **Reveal, 5 seconds.** A puff of smoke covers each plate, and the ingredients turn into a picture: one of the 12 zodiac animals, a peacock, a merlion, an otter or an orchid. No two plates get the same picture. A score below 10 gets a classic lo hei instead.
 4. **Toss, 5 seconds.** Shake! No points, just luck.
 
 The most points wins, and a tie goes to the faster plater.
@@ -56,6 +58,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/tv/` | The big screen: room, lobby, results and sound. |
 | `src/phone/` | The controller: joining, motion sensors and fingers. |
 | `src/games/lo-hei/` | The minigame. |
+| `src/tv/tutorial.ts` | The tutorial before every minigame. Each game supplies its own steps. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
 To tune Lo Hei, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.

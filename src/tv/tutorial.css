@@ -1,0 +1,18 @@
+.tutorial {
+  position: absolute; inset: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.6);
+  padding: calc(var(--u) * 7.2) calc(var(--u) * 3.2) calc(var(--u) * 2.4); background: var(--paper);
+}
+.tutorial .goal { font-size: calc(var(--u) * 2.6); font-weight: 800; text-align: center; }
+.steps { flex: 1; min-height: 0; list-style: none; padding: 0; display: grid; gap: calc(var(--u) * 2.4); }
+.steps > li { min-height: 0; display: flex; flex-direction: column; text-align: center; }
+.steps .art { flex: 1; min-height: 0; margin-bottom: calc(var(--u) * 1.4); display: grid; place-items: center; }
+.steps h2 { font-size: calc(var(--u) * 3.6); line-height: 1.1; font-weight: 900; font-stretch: 115%; letter-spacing: -.02em; color: var(--red); }
+.steps li > p { margin-top: calc(var(--u) * .4); font-size: calc(var(--u) * 1.9); font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.tutorial footer { display: flex; align-items: center; justify-content: center; gap: calc(var(--u) * 1.6); }
+.tutorial footer > b { font-size: calc(var(--u) * 1.8); font-weight: 800; white-space: nowrap; }
+.tutorial footer ul { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: calc(var(--u) * .6); }
+.tutorial footer li { padding: calc(var(--u) * .4) calc(var(--u) * 1); font-size: calc(var(--u) * 1.4); font-weight: 700; white-space: nowrap; }
+.tutorial footer li:not(.done) { opacity: .5; }
+.tutorial .done::after { content: ' ✓'; font-weight: 900; }
+.tutorial .away { text-decoration: line-through; }
+.tutorial .plain { margin: 0; white-space: nowrap; }
