@@ -241,7 +241,7 @@ export class BakKwaPractice extends Grilling implements TutorialInfo {
   }
 }
 
-/** 45 seconds of grilling. Everyone gets the same slices in the same order. */
+/** A minute of grilling. Everyone gets the same slices in the same order. */
 export class BakKwa extends Grilling implements Minigame {
   private phase: 'cook' | 'last' | 'done' = 'cook'
   private since = performance.now()

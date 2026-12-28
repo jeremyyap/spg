@@ -283,7 +283,7 @@ export class LoHei implements Minigame {
     this.card.animate([{ transform: 'translate(-50%, -50%) scale(.6)' }, { transform: 'translate(-50%, -50%)' }], { duration: 160, easing: 'ease-out' })
     this.toPhones((s) => this.sendPrompt(s.id))
     // About one time in five, a bot taps the wrong thing or nothing.
-    this.bots.forEach((b) => (b.tap = Math.random() < 0.2 ? Infinity : 480 + Math.random() * 500))
+    this.bots.forEach((b) => (b.tap = Math.random() < 0.2 ? Infinity : 700 + Math.random() * 900))
     this.sound.prompt()
   }
 

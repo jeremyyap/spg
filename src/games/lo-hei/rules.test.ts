@@ -5,7 +5,7 @@ import { ACTIONS, ALL_INGREDIENTS, ingredient, type IngredientId } from './ingre
 import { CALL_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS, swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, TRAY_SIZE } from './rules'
 
 describe('the clock', () => {
-  it('fills the 45 seconds of a minigame', () => {
+  it('fills the time that every minigame gets', () => {
     const plate = PLATE_SECONDS.reduce((a, b) => a + b)
     expect(PREP_SECONDS + TRAY_SECONDS + plate + TIP_SECONDS + REVEAL_SECONDS + CALL_SECONDS + TOSS_SECONDS).toBeCloseTo(PLAY_SECONDS)
   })
@@ -29,7 +29,7 @@ describe('prepList', () => {
 })
 
 describe('platingRound', () => {
-  it('asks for eight different things that are on the tray, one of them the fish, for ten seconds', () => {
+  it('asks for eight different things that are on the tray, one of them the fish, for 18 seconds', () => {
     for (let n = 0; n < 200; n++) {
       const { tray, prompts } = platingRound()
       const seen = new Set<IngredientId>(tray)
@@ -48,7 +48,7 @@ describe('platingRound', () => {
       expect(new Set(prompts.map((p) => p.item)).size).toBe(8)
       expect(prompts.map((p) => p.item)).toContain('fish')
     }
-    expect(PLATE_SECONDS.reduce((a, b) => a + b)).toBeCloseTo(10)
+    expect(PLATE_SECONDS.reduce((a, b) => a + b)).toBeCloseTo(18)
   })
 })
 

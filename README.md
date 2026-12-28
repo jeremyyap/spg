@@ -1,17 +1,17 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei** and **Bak Kwa Grill**. Each one starts with a tutorial that waits until everyone is ready, then plays for 45 seconds.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei** and **Bak Kwa Grill**. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo Hei
 
 Everyone makes their own plate of yusheng. The TV shows all the plates side by side.
 
-It starts with a tutorial. The TV shows the controls, everyone tries them on their phone, and the game begins when everyone has tapped Ready. Then it plays for 45 seconds, like every minigame.
+It starts with a tutorial. The TV shows the controls, everyone tries them on their phone, and the game begins when everyone has tapped Ready. Then it plays for a minute, like every minigame.
 
-1. **Prepare, 23 seconds.** Everyone gets the same ingredients in the same order. Copy the hand on your phone to prepare each one, for a point each.
-2. **Plate, 12 seconds.** Tap the ingredient that the TV shows, for a point each. The phone shows 9 of the 17 ingredients, and each one asked for is swapped for a new one in the same spot. The fish is always asked for. A wrong tap locks you out for half a second.
-3. **Reveal, 5 seconds.** A puff of smoke covers each plate, and the ingredients turn into a picture: one of the 12 zodiac animals, a peacock, a merlion, an otter or an orchid. No two plates get the same picture. A score below 10 gets a classic lo hei instead.
-4. **Toss, 5 seconds.** Shake! No points, just luck.
+1. **Prepare, 27 seconds.** Everyone gets the same ingredients in the same order. Copy the hand on your phone to prepare each one, for a point each.
+2. **Plate, 21 seconds.** Tap the ingredient that the TV shows, for a point each. The phone shows 9 of the 17 ingredients, and each one asked for is swapped for a new one in the same spot. The fish is always asked for. A wrong tap locks you out for half a second.
+3. **Reveal, 6 seconds.** A puff of smoke covers each plate, and the ingredients turn into a picture: one of the 12 zodiac animals, a peacock, a merlion, an otter or an orchid. No two plates get the same picture. A score below 10 gets a classic lo hei instead.
+4. **Toss, 6 seconds.** Shake! No points, just luck.
 
 The most points wins, and a tie goes to the faster plater.
 
@@ -38,7 +38,7 @@ Your phone is the slice of bak kwa. Hold it flat and sideways, with a hand on ea
 - Thin slices cook fast, thick ones cook slowly, and sugary ones are perfect for only a moment.
 - How fast you flip is never measured. The time counts from when the phone starts to move, so slow and safe scores the same.
 
-The most points after 45 seconds wins, and a tie goes to whoever had more perfect sides. A phone that can't feel itself turning swipes to flip and taps to lift.
+The most points after a minute wins, and a tie goes to whoever had more perfect sides. A phone that can't feel itself turning swipes to flip and taps to lift.
 
 ## Run it at home
 
