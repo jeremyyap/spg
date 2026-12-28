@@ -8,8 +8,8 @@ export type Kind = 'plain' | 'thin' | 'thick' | 'sugary'
 /** How long after a move the phone ignores everything, so hands can find their place. */
 export const REGRIP_MS = 1000
 /** How long the meat is in the air after each move. */
-export const FLIP_MS = 550
-export const SERVE_MS = 1150
+export const FLIP_MS = 450
+export const SERVE_MS = 1000
 
 /**
  * When a side reaches each stage, in ms after it lands on the grill. Before
@@ -17,10 +17,10 @@ export const SERVE_MS = 1150
  */
 export interface Timing { early: number; perfect: number; late: number; burnt: number }
 export const TIMING: Record<Kind, Timing> = {
-  plain: { early: 1400, perfect: 1950, late: 2950, burnt: 3650 },
-  thin: { early: 1050, perfect: 1450, late: 2300, burnt: 2850 },
-  thick: { early: 2400, perfect: 3050, late: 4250, burnt: 5050 },
-  sugary: { early: 1450, perfect: 1950, late: 2600, burnt: 3150 },
+  plain: { early: 1050, perfect: 1500, late: 2500, burnt: 3100 },
+  thin: { early: 800, perfect: 1150, late: 2000, burnt: 2500 },
+  thick: { early: 1700, perfect: 2300, late: 3500, burnt: 4200 },
+  sugary: { early: 1050, perfect: 1500, late: 2150, burnt: 2650 },
 }
 
 export interface Slice { kind: Kind; flips: Flip[] }
