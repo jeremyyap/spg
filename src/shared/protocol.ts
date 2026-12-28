@@ -18,8 +18,6 @@ export type PhoneMsg =
 export type LoHeiPhoneMsg =
   /** How many ingredients this phone has prepared so far. */
   | { t: 'prepared'; count: number }
-  /** Time is up, and there is nothing left to finish. */
-  | { t: 'prep-over' }
   /** A correct tap on prompt number `prompt`, `ms` after it came up. */
   | { t: 'plated'; prompt: number; ms: number }
   /** How hard this phone is tossing, from 0 to 1. */

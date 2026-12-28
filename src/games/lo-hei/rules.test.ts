@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { PLAY_SECONDS } from '../../shared/format'
 import { rank } from '../../shared/ranking'
 import { ACTIONS, ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
-import { CALL_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS, swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, TRAY_SIZE } from './rules'
+import { CALL_SECONDS, LAST_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS, swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, TRAY_SIZE } from './rules'
 
 describe('the clock', () => {
   it('fills the time that every minigame gets', () => {
     const plate = PLATE_SECONDS.reduce((a, b) => a + b)
-    expect(PREP_SECONDS + TRAY_SECONDS + plate + TIP_SECONDS + REVEAL_SECONDS + CALL_SECONDS + TOSS_SECONDS).toBeCloseTo(PLAY_SECONDS)
+    expect(PREP_SECONDS + LAST_SECONDS + TRAY_SECONDS + plate + TIP_SECONDS + REVEAL_SECONDS + CALL_SECONDS + TOSS_SECONDS).toBeCloseTo(PLAY_SECONDS)
   })
 })
 

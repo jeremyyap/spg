@@ -270,10 +270,9 @@ export class LoHeiPhone {
     this.next()
   }
 
-  /** What has been started may still be finished. A finger on the screen is a start. */
+  /** What is already under way may still be finished. */
   private timeUp(now: number) {
-    const busy = this.station.started || (this.lastTouch && this.lastTouch.kind !== 'up')
-    if (this.mode === 'prep' && busy) {
+    if (this.mode === 'prep' && this.station.started) {
       this.mode = 'last'
       this.stopAt = now + LAST_SECONDS * 1000
       this.counter.textContent = 'Last one!'
@@ -281,7 +280,6 @@ export class LoHeiPhone {
       return
     }
     this.mode = 'idle'
-    this.host.send({ t: 'prep-over' })
     this.host.show('look', el('p', { class: 'big' }, String(this.count)), el('p', { class: 'small' }, 'prepared. Now look at the TV.'))
   }
 

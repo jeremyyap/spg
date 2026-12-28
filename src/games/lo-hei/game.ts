@@ -31,8 +31,6 @@ export class LoHei implements Minigame {
   private readonly tallies: Tally[]
   private readonly platedPrompts: Set<number>[]
   private readonly bots: { next: number; tap: number }[]
-  /** Who has nothing left to finish once time is up. */
-  private readonly finished: boolean[]
   private prompt = -1
   private promptAt = 0
 
@@ -54,7 +52,6 @@ export class LoHei implements Minigame {
   ) {
     this.tallies = seats.map(() => ({ prepared: 0, plated: 0, tapMs: 0 }))
     this.platedPrompts = seats.map(() => new Set())
-    this.finished = seats.map((s) => !!s.bot)
     this.bots = seats.map(() => ({ next: 1500 + Math.random() * 1200, tap: 0 }))
     for (const s of seats) {
       const score = el('b', {}, '0')
@@ -87,10 +84,6 @@ export class LoHei implements Minigame {
       const elapsed = this.phase === 'prep' ? this.age : PREP_SECONDS * 1000
       if (!open || !Number.isInteger(m.count) || m.count > elapsed / FASTEST_PREP_MS) return
       while (tally.prepared < m.count) this.prepared(i)
-    } else if (m.t === 'prep-over') {
-      // Their clock can be a little ahead of this one, so any phase will do.
-      this.finished[i] = true
-      if (this.phase === 'last') this.labels[i].now.replaceChildren()
     } else if (m.t === 'plated') {
       const late = m.prompt === this.prompt - 1 && performance.now() - this.promptAt < GRACE_MS
       const last = this.phase === 'tip' && m.prompt === this.prompt && this.age < GRACE_MS
@@ -174,8 +167,7 @@ export class LoHei implements Minigame {
         if (s > PREP_SECONDS) this.enter('last')
         break
       case 'last':
-        this.count(LAST_SECONDS - s, 0)
-        if (s > LAST_SECONDS || this.finished.every(Boolean)) this.enter('tray')
+        if (s > LAST_SECONDS) this.enter('tray')
         break
       case 'tray':
         this.count(TRAY_SECONDS - s)
@@ -235,8 +227,7 @@ export class LoHei implements Minigame {
         this.sound.gong()
         break
       case 'last':
-        title('Last one!')
-        this.finished.forEach((done, i) => done && this.labels[i].now.replaceChildren())
+        title("Time's up!")
         break
       case 'tray':
         title('Plate')
