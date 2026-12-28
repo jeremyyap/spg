@@ -633,9 +633,9 @@ export class BakKwaScene implements PartyScene {
     const pitch = won ? 0.6 : 0.8
     const yaw = won ? Math.sin(this.spin * 0.35) * 0.45 : 0
     const at = new THREE.Vector3(won ? 0.9 - 2.3 * Math.min(1, aspect / 1.7) : 0.52, 0.35, won ? 0 : 0.42)
-    // Close up, the plate may leave the picture. The arrows reach 1.95 above the slice, and the grill 1.5 below it.
+    // Close up, the plate may leave the picture. The arrows reach 2.1 above the slice, and the grill 1.5 below it.
     const top = isNarrow(r, u) ? NAME * u : u * 0.6
-    const px = Math.min(w / 3.9, (h - top - CARD * u * cardScale(r, u)) / 3.45)
+    const px = Math.min(w / 4.1, (h - top - CARD * u * cardScale(r, u)) / 3.6)
     d += (h / (2 * tan * px) - d) * close
     at.lerp(MEAT, close)
     this.camera.aspect = aspect
@@ -644,7 +644,7 @@ export class BakKwaScene implements PartyScene {
       at.y + Math.sin(pitch) * d,
       at.z + Math.cos(yaw) * Math.cos(pitch) * d)
     this.camera.lookAt(at)
-    if (close) this.camera.setViewOffset(w, h, 0, (h / 2 - top - 1.95 * px) * close, w, h)
+    if (close) this.camera.setViewOffset(w, h, 0, (h / 2 - top - 2.1 * px) * close, w, h)
     else this.camera.clearViewOffset()
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
