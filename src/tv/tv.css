@@ -93,31 +93,10 @@
 .grills { position: fixed; inset: 0; pointer-events: none; }
 .cue-box { transform-origin: bottom; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * .5); display: flex; justify-content: center; }
 .cue { display: flex; align-items: center; gap: calc(var(--u) * .5); height: calc(var(--u) * 5.8); padding: 0 calc(var(--u) * .7); background: var(--paper); color: #1c1a1f; }
-.cue b { max-width: min-content; font-size: calc(var(--u) * 2); line-height: 1; font-weight: 900; font-stretch: 105%; }
-.cue .arrow { width: calc(var(--u) * 4.7); height: calc(var(--u) * 4.7); color: var(--red); }
-.cue.ready b { max-width: none; }
+.cue b { font-size: calc(var(--u) * 2.1); line-height: 1; font-weight: 900; font-stretch: 105%; white-space: nowrap; }
+.cue svg { width: calc(var(--u) * 7.9); height: calc(var(--u) * 5.4); overflow: visible; color: var(--red); }
 .cue.lift, .cue.ready { background: var(--red); color: #fff; }
-.cue.lift .arrow { color: #fff; }
-.demo { position: relative; width: calc(var(--u) * 7.2); height: calc(var(--u) * 5.1); perspective: calc(var(--u) * 26); }
-.demo .slab { position: absolute; left: 14%; right: 14%; top: 16%; bottom: 16%; }
-.demo .slab svg { display: block; width: 100%; height: 100%; }
-.demo .grip { position: absolute; width: 26%; top: 28%; }
-.demo .grip.l { left: 0; }
-.demo .grip.r { right: 0; scale: -1 1; }
-/* Seen from a little above, so that "away" goes into the screen. */
-.demo .slab { transform: rotateX(38deg); animation: 1.5s ease-in-out infinite; }
-.away .slab { animation-name: go-away; }
-.towards .slab { animation-name: go-towards; }
-.left .slab { animation-name: go-left; }
-.right .slab { animation-name: go-right; }
-.lift .slab, .lift .grip { animation: go-up 1.1s ease-in-out infinite; }
-.left .grip, .right .grip { animation: let-go 1.5s ease-in-out infinite; }
-@keyframes go-away { 0%, 20% { transform: rotateX(38deg); } 70%, 100% { transform: rotateX(218deg); } }
-@keyframes go-towards { 0%, 20% { transform: rotateX(38deg); } 70%, 100% { transform: rotateX(-142deg); } }
-@keyframes go-right { 0%, 20% { transform: rotateX(38deg) rotateY(0); } 70%, 100% { transform: rotateX(38deg) rotateY(180deg); } }
-@keyframes go-left { 0%, 20% { transform: rotateX(38deg) rotateY(0); } 70%, 100% { transform: rotateX(38deg) rotateY(-180deg); } }
-@keyframes go-up { 0%, 20% { translate: 0 18%; } 70%, 100% { translate: 0 -22%; } }
-@keyframes let-go { 0%, 18%, 75%, 100% { opacity: 1; translate: 0 0; } 30%, 60% { opacity: .25; translate: 0 30%; } }
+.cue.lift svg { color: #fff; }
 
 /* Off to the side, so that it never hides the meat. A label sets its own --ink, so these colours are fixed. */
 .pop { transform-origin: top right; position: absolute; right: 0; top: calc(var(--u) * 4.3); padding: calc(var(--u) * .4) calc(var(--u) * .9); background: #1c1a1f; color: #fff; font-size: calc(var(--u) * 2.1); font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; white-space: nowrap; }
