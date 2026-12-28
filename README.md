@@ -30,7 +30,7 @@ Five-spice, pepper, pickled ginger and sesame come ready to use, so they only ap
 
 ## Bak Kwa Grill
 
-Your phone is the slice of bak kwa. Hold it flat and sideways, with a hand on each end, and flip it the way the TV says: away, towards you, left or right. For left and right, let go with one hand and grab the other end. When a slice is done, the TV says to lift it off the grill.
+Your phone is the slice of bak kwa. Hold it flat and sideways so that its words face you, with a hand on each end, and flip it the way the TV says: away, towards you, left or right. For left and right, let go with one hand and grab the other end. When a slice is done, the TV says to lift it off the grill. Practice slices keep coming until everyone is ready.
 
 - Flip when the edges glow gold. Perfect is worth 2 points, a little early or late is worth 1, and raw or burnt is worth 0. The glow fades as the time for perfect runs out, and the meat turns dark a moment later.
 - A wrong flip scores nothing, and the slice moves on to its next step.

@@ -61,8 +61,6 @@ export type LoHeiTvMsg =
 export type BakKwaTvMsg =
   /** For a phone that comes back halfway: hold it flat again. */
   | { t: 'bk-hold' }
-  /** The practice slice is done, so the phone may show its Ready button. */
-  | { t: 'bk-learnt' }
   /**
    * A side has landed on the grill, `elapsed` ms ago. The phone ignores its
    * sensors for `lock` ms, and the other times are for its sounds. The `first`

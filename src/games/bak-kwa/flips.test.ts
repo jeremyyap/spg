@@ -15,12 +15,13 @@ class Hands {
   starts = 0
   cancels = 0
   readonly reader: FlipReader
+  private readonly text: Vec
 
-  constructor(private readonly o: { topLeft: boolean; iphone: boolean; tilt?: number; wrongScreen?: boolean; noise?: number; upright?: boolean; over?: boolean }) {
+  constructor(private readonly o: { topLeft: boolean; iphone: boolean; tilt?: number; noise?: number; upright?: boolean; over?: boolean }) {
     this.axes = o.upright ? [[1, 0, 0], [0, 1, 0], [0, 0, 1]] : o.topLeft ? [[0, 1, 0], [-1, 0, 0], [0, 0, 1]] : [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
-    const right: Vec = o.upright ? [1, 0, 0] : [0, o.topLeft !== !!o.wrongScreen ? -1 : 1, 0]
+    const right: Vec = o.upright ? [1, 0, 0] : [0, o.topLeft ? -1 : 1, 0]
     // The text on an upright page is made for the top on the left. `over` turns it upside down.
-    const text: Vec = [0, (o.upright || o.topLeft) !== !!o.over ? -1 : 1, 0]
+    const text: Vec = this.text = [0, (o.upright || o.topLeft) !== !!o.over ? -1 : 1, 0]
     this.reader = new FlipReader(
       { start: () => this.starts++, cancel: () => this.cancels++, move: (move, at, clear) => this.got.push({ move, at, clear }) },
       () => ({ right, long: [0, 1, 0], text }))
@@ -94,6 +95,12 @@ class Hands {
     this.twist([1, 0, 0], lean - tip, 300)
   }
 
+  /** Turns it face up and round until its words can be read. */
+  faceWords() {
+    if (this.axes[2][2] < 0) this.twist([1, 0, 0], 180, 500)
+    if (this.axes[1][0] * this.text[1] * (this.reader.over ? -1 : 1) < 0) this.twist([0, 0, 1], 180, 600)
+  }
+
   /** Raises or lowers the phone by `height` metres. */
   raise(height: number, ms: number) {
     const T = ms / 1000
@@ -161,10 +168,9 @@ describe.each(holds)('held with top left: $topLeft, iPhone: $iphone', (how) => {
 })
 
 describe('which way round', () => {
-  // Someone taps Ready with the phone upright, then turns it either way and holds it
-  // flat. An iPhone's page doesn't turn while it is flat, so the screen can't tell.
-  it.each([true, false].flatMap((topLeft) => [true, false].flatMap((iphone) => [0, 8, -8].map((lean) => ({ topLeft, iphone, lean })))))(
-    'follows the phone from upright to sideways: $topLeft $iphone, leaning $lean', ({ topLeft, iphone, lean }) => {
+  // Someone taps Ready with the phone upright, then turns it until the words face them.
+  it.each([true, false].flatMap((iphone) => [0, 8, -8].map((lean) => ({ topLeft: true, iphone, lean }))))(
+    'goes by the words after a turn from upright to sideways: iPhone $iphone, leaning $lean', ({ topLeft, iphone, lean }) => {
       const h = new Hands({ topLeft, iphone, upright: true, tilt: 40 })
       h.twist([1, 0, 0], lean - 40, 300)
       h.twist([0, 0, 1], topLeft ? 90 : -90, 400)
@@ -195,8 +201,8 @@ describe('which way round', () => {
 
   // Tipping the phone to tap Ready, then turning it while tipped, looks like a sideways hold.
   it('gets the first flip right after a tap on Ready with the phone upright', () => {
-    for (const { topLeft, iphone } of holds) for (const over of [false, true]) for (const lean of [0, 35, -35]) for (const f of FLIPS) {
-      const h = new Hands({ topLeft, iphone, tilt: 15, over })
+    for (const { topLeft, iphone } of holds) for (const lean of [0, 35, -35]) for (const f of FLIPS) {
+      const h = new Hands({ topLeft, iphone, tilt: 15 })
       for (const p of FLIPS) {
         h.next()
         h.turn(p)
@@ -220,7 +226,7 @@ describe('which way round', () => {
 
   it('keeps its bearings from one game to the next, whatever the hands do in between', () => {
     for (let n = 0; n < 60; n++) {
-      const h = new Hands({ topLeft: n % 2 > 0, iphone: n % 4 > 1, tilt: 15, over: n % 8 > 3 })
+      const h = new Hands({ topLeft: n % 2 > 0, iphone: n % 4 > 1, tilt: 15 })
       const some = Array.from({ length: 7 }, () => FLIPS[Math.floor(Math.random() * 4)])
       for (const round of [FLIPS, some, FLIPS, some]) {
         const before = h.got.length
@@ -229,21 +235,70 @@ describe('which way round', () => {
           h.turn(f)
         }
         expect(h.got.slice(before).map((g) => g.move)).toEqual(round)
+        h.hold(500)
         // Turn it upright, tip it to read, tap a button, and take it by both ends again.
         const side = Math.random() < 0.5 ? 1 : -1
         const way = Math.random() * 2 * Math.PI
         const axis: Vec = [Math.cos(way), Math.sin(way), 0]
-        h.hold(500)
         h.twist([0, 0, 1], 90 * side, 500)
         h.twist(axis, 40, 300)
         h.hold(Math.random() * 2000)
         h.reader.calibrate()
         h.hold(Math.random() * 1000)
         h.twist(axis, -40, 300)
-        h.twist([0, 0, 1], (Math.random() < 0.5 ? 90 : -90) * side, 500)
-        h.reader.calibrate()
+        h.twist([0, 0, 1], 90 * (Math.random() < 0.5 ? 1 : -1), 500)
+        h.faceWords()
       }
     }
+  })
+
+  it('turns the words round for someone who never let go', () => {
+    for (const { topLeft, iphone } of holds) for (const first of FLIPS) {
+      const h = new Hands({ topLeft, iphone, tilt: 10 })
+      // These leave it face up, with the words upside down.
+      for (const f of ['away', 'left'] as const) {
+        h.next()
+        h.turn(f)
+      }
+      h.hold(2000)
+      h.reader.calibrate()
+      expect(h.reader.over).toBe(true)
+      h.next()
+      h.turn(first)
+      expect(h.got.at(-1)?.move).toBe(first)
+    }
+  })
+
+  it('turns the words round when they came up in the middle of a flip', () => {
+    for (const { topLeft, iphone } of holds) for (const last of ['left', 'right'] as const) {
+      const h = new Hands({ topLeft, iphone, tilt: 10 })
+      h.next()
+      h.turn('away')
+      h.hold(1000)
+      h.turn(last, 300, 90)
+      h.reader.calibrate()
+      h.turn(last, 300, 90)
+      h.hold(1200)
+      expect(h.reader.over).toBe(true)
+      h.next()
+      h.turn('towards')
+      expect(h.got.at(-1)?.move).toBe('towards')
+    }
+  })
+
+  it('goes by the words even without a practice, and can be put right if they are upside down', () => {
+    const h = new Hands({ topLeft: true, iphone: true, over: true, tilt: 10 })
+    h.next()
+    h.turn('away')
+    h.next()
+    h.turn('towards')
+    expect(h.got.map((g) => g.move)).toEqual(['towards', 'away'])
+    h.reader.swapSides()
+    h.hold(1000)
+    h.reader.calibrate()
+    h.next()
+    h.turn('away')
+    expect(h.got.at(-1)?.move).toBe('away')
   })
 
   it('does not take raising the phone into place for a lift', () => {
@@ -271,16 +326,6 @@ describe('which way round', () => {
       }
       expect(h.got.map((g) => g.move)).toEqual(asked)
     }
-  })
-
-  it('can be told that it has them the wrong way round', () => {
-    const h = new Hands({ topLeft: true, iphone: true, tilt: 0 })
-    h.reader.swapSides()
-    for (const f of FLIPS) {
-      h.next()
-      h.turn(f)
-    }
-    expect(h.got.map((g) => g.move)).toEqual(['towards', 'away', 'right', 'left'])
   })
 })
 
@@ -319,12 +364,6 @@ describe('forgiving', () => {
       h.turn(f, 300, 20)
     }
     expect(h.got.map((g) => g.move)).toEqual([...FLIPS, ...FLIPS])
-  })
-  it('trusts the tilt over a browser that has its rotation the wrong way round', () => {
-    const h = new Hands({ ...how, wrongScreen: true })
-    h.next()
-    h.turn('away')
-    expect(h.got[0]?.move).toBe('away')
   })
   it('works when held perfectly flat', () => {
     const h = new Hands({ ...how, tilt: 0 })

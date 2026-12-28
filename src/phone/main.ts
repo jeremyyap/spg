@@ -153,9 +153,6 @@ function onTv(m: TvMsg) {
       return showTutorial(m.ready, m.game)
     case 'starting':
       return showStarting(m.ms)
-    case 'bk-learnt':
-      bakKwa.learnt()
-      return tutorial?.allowReady()
   }
   if (isBakKwa(m)) bakKwa.on(m)
   else loHei.on(m)

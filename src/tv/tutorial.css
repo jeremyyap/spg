@@ -14,7 +14,7 @@
 .tutorial footer li { padding: calc(var(--u) * .4) calc(var(--u) * 1); font-size: calc(var(--u) * 1.4); font-weight: 700; white-space: nowrap; }
 .tutorial footer li:not(.done) { opacity: .5; }
 .tutorial .done::after { content: ' ✓'; font-weight: 900; }
-.tutorial .away { text-decoration: line-through; }
+.tutorial footer .away { text-decoration: line-through; }
 .tutorial .plain { margin: 0; white-space: nowrap; }
 
 /* The game's own scene shows through the middle, and `.grills` and the like go over it. */

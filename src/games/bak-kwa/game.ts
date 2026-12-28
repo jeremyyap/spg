@@ -5,7 +5,7 @@ import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { cue, WORDS } from './cue'
-import { beganAt, FLIP_MS, judge, OPPOSITE, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, TIMING, type Kind, type Move, type Verdict } from './rules'
+import { beganAt, FLIP_MS, judge, OPPOSITE, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, TIMING, type Kind, type Move, type Slice, type Verdict } from './rules'
 import type { BakKwaScene } from './scene'
 
 /** Time to read the screen and get a grip before the practice slice starts to cook. */
@@ -14,7 +14,7 @@ const READ_MS = 5000
 const LATE_SECONDS = 1
 /** The end, with a moment to look at the plates. */
 const LAST_SECONDS = 2.4
-const MOVES: Move[] = [...PRACTICE]
+const MOVES: Move[] = [...PRACTICE, 'lift']
 
 const SAYS: Record<Verdict, string> = {
   raw: 'Still raw!', early: 'Too early!', perfect: 'Perfect!', late: 'Too late!', burnt: 'Chao ta!',
@@ -43,6 +43,8 @@ interface Label { root: HTMLElement; score: HTMLElement; cue: HTMLElement; pop: 
 abstract class Grilling {
   protected readonly cooks: Cook[]
   protected readonly labels: Label[] = []
+  /** Where everyone is: which slice, and how many flips it has had. */
+  protected readonly at: { slice: number; flip: number }[]
   /** Goes over the scene: a name, what to do and how it went, for each grill. */
   readonly live = el('div', { class: 'grills' })
   private readonly sizzle: (gain: number) => void
@@ -54,6 +56,7 @@ abstract class Grilling {
     protected readonly send: (id: string, msg: BakKwaTvMsg) => void,
   ) {
     this.cooks = seats.map(() => ({ step: 0, sideAt: Infinity, told: false, plan: { move: 'lift', at: Infinity }, burnt: false, opposites: 0 }))
+    this.at = seats.map(() => ({ slice: 0, flip: 0 }))
     for (const s of seats) {
       const score = el('b', {}, '')
       const cueBox = el('div', { class: 'cue-box' })
@@ -70,10 +73,36 @@ abstract class Grilling {
   protected abstract readonly patience: number
   /** Moves that begin after this don't count. */
   protected endsAt = Infinity
-  protected abstract kind(i: number): Kind
-  protected abstract wanted(i: number): Move
+  protected abstract readonly slices: Slice[]
   /** A move was made. `ms` is how long the side had been cooking. */
   protected abstract moved(i: number, move: Move, ms: number): void
+
+  private slice(i: number) {
+    return this.slices[this.at[i].slice % this.slices.length]
+  }
+
+  protected kind(i: number): Kind {
+    return this.slice(i).kind
+  }
+
+  protected wanted(i: number): Move {
+    return this.slice(i).flips[this.at[i].flip] ?? 'lift'
+  }
+
+  /** On to the next side, or to the next slice after a lift. `done` is how cooked this side got. */
+  protected next(i: number, move: Move, done: number) {
+    const at = this.at[i]
+    if (this.wanted(i) === 'lift') {
+      at.slice++
+      at.flip = 0
+      this.scene.grill(i).serve(move, done, this.kind(i))
+      this.nextSide(i, SERVE_MS)
+    } else {
+      at.flip++
+      this.scene.grill(i).flip(move, done)
+      this.nextSide(i, FLIP_MS)
+    }
+  }
 
   protected stopCooking() {
     this.sizzle(0)
@@ -213,49 +242,36 @@ abstract class Grilling {
 }
 
 /**
- * The tutorial: one slice that takes every move once, with a ring that shows
- * the timing. Nothing counts, and each step waits until the move is right.
+ * The tutorial: a slice that takes every move once, and then ordinary ones for as
+ * long as people like. A ring shows the timing. Nothing counts, and each step
+ * waits until the move is right.
  */
 export class BakKwaPractice extends Grilling implements TutorialInfo {
   readonly title = 'Bak Kwa Grill'
-  readonly goal = 'Your phone is the meat. Hold it flat with both hands, and flip it when the edges glow.'
+  readonly goal = 'Your phone is the meat. Hold it flat, words facing you, and flip when the edges glow.'
   protected readonly patience = 2
-  private readonly learnt: number[]
+  protected readonly slices: Slice[] = [{ kind: 'plain', flips: PRACTICE }, ...sliceList()]
 
   constructor(...args: ConstructorParameters<typeof Grilling>) {
     super(...args)
-    this.learnt = this.seats.map(() => 0)
-    this.labels.forEach((l) => l.cue.append(el('div', { class: 'cue ready' }, el('b', {}, 'A hand on each end'))))
+    this.labels.forEach((l) => l.cue.append(el('div', { class: 'cue ready' }, el('b', {}, 'Words facing you'))))
     this.seats.forEach((_, i) => this.nextSide(i, READ_MS))
-  }
-
-  protected kind(): Kind {
-    return 'plain'
-  }
-
-  protected wanted(i: number) {
-    return PRACTICE[this.learnt[i]]
   }
 
   protected moved(i: number, move: Move, ms: number) {
     const correct = move === this.wanted(i)
-    const { verdict } = judge('plain', ms, correct)
+    const { verdict } = judge(this.kind(i), ms, correct)
     this.pop(i, correct ? SAYS[verdict] : `That was ${plainWord(move)}`, verdict, correct)
-    const done = stage('plain', ms)
-    if (correct) this.learnt[i]++
-    if (this.learnt[i] < PRACTICE.length) {
+    const done = stage(this.kind(i), ms)
+    if (!correct) {
       this.scene.grill(i).flip(move, done)
       return this.nextSide(i, FLIP_MS)
     }
-    this.scene.grill(i).serve(move, done, 'plain')
+    this.next(i, move, done)
+    // One slice is enough for a bot.
+    if (!this.seats[i].bot || !this.at[i].slice) return
     this.nextSide(i, Infinity)
-    this.labels[i].cue.replaceChildren(el('div', { class: 'cue ready' }, el('b', {}, this.seats[i].bot ? 'Ready' : 'Now tap Ready')))
-    if (!this.seats[i].bot) this.send(this.seats[i].id, { t: 'bk-learnt' })
-  }
-
-  override resume(id: string) {
-    super.resume(id)
-    if (this.learnt[this.seats.findIndex((s) => s.id === id)] >= PRACTICE.length) this.send(id, { t: 'bk-learnt' })
+    this.labels[i].cue.replaceChildren(el('div', { class: 'cue ready' }, el('b', {}, 'Ready')))
   }
 
   update() {
@@ -277,8 +293,8 @@ export class BakKwa extends Grilling implements Minigame {
   private since = performance.now()
   private beeped = 0
   private rested = false
-  private readonly slices = sliceList()
-  private readonly turns: { slice: number; flip: number; score: number; perfects: number }[]
+  protected readonly slices = sliceList()
+  private readonly turns: { score: number; perfects: number }[]
   private readonly title = el('b', { class: 'phase' }, 'Flip when the edges glow')
   private readonly clock = el('b', { class: 'clock' })
   private readonly bar = el('header', { class: 'bar' }, this.title, this.clock)
@@ -290,7 +306,7 @@ export class BakKwa extends Grilling implements Minigame {
     private readonly onDone: (results: Result[]) => void,
   ) {
     super(seats, scene, sound, send)
-    this.turns = seats.map(() => ({ slice: 0, flip: 0, score: 0, perfects: 0 }))
+    this.turns = seats.map(() => ({ score: 0, perfects: 0 }))
     root.append(this.hud)
     seats.forEach((_, i) => {
       scene.grill(i).place(this.kind(i))
@@ -300,20 +316,10 @@ export class BakKwa extends Grilling implements Minigame {
     sound.gong()
   }
 
-  protected kind(i: number) {
-    return this.slices[this.turns[i].slice % this.slices.length].kind
-  }
-
-  protected wanted(i: number): Move {
-    const { slice, flip } = this.turns[i]
-    return this.slices[slice % this.slices.length].flips[flip] ?? 'lift'
-  }
-
   protected moved(i: number, move: Move, ms: number) {
     if (this.phase === 'done' || (this.phase === 'last' && this.cooks[i].sideAt + ms > this.since)) return
     const turn = this.turns[i]
-    const wanted = this.wanted(i)
-    const correct = move === wanted
+    const correct = move === this.wanted(i)
     const { verdict, points } = judge(this.kind(i), ms, correct)
     const done = stage(this.kind(i), ms)
     turn.score += points
@@ -321,16 +327,7 @@ export class BakKwa extends Grilling implements Minigame {
     this.labels[i].score.textContent = String(turn.score)
     const text = correct ? SAYS[verdict] : `Not ${plainWord(move)}!`
     this.pop(i, points ? `${text} +${points}` : text, verdict, correct)
-    if (wanted === 'lift') {
-      turn.slice++
-      turn.flip = 0
-      this.scene.grill(i).serve(move, done, this.kind(i))
-      this.nextSide(i, SERVE_MS)
-    } else {
-      turn.flip++
-      this.scene.grill(i).flip(move, done)
-      this.nextSide(i, FLIP_MS)
-    }
+    this.next(i, move, done)
   }
 
   override resume(id: string) {

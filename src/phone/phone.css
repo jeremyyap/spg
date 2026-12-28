@@ -40,7 +40,6 @@ svg { display: block; width: 100%; height: 100%; overflow: visible; }
 [data-screen='tutorial'] #ui { justify-content: space-evenly; gap: .4rem; }
 [data-screen='tutorial'] .lesson { width: min(94vw, 54vh); }
 button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font-weight: 700; }
-button[hidden] { display: none; }
 [data-screen='starting'] .big { font-size: clamp(5rem, 38vmin, 15rem); font-variant-numeric: tabular-nums; }
 
 [data-screen='lobby'] #ui { justify-content: space-between; gap: .4rem; }
@@ -82,6 +81,11 @@ button[hidden] { display: none; }
 .flat { display: grid; justify-items: center; gap: 1rem; }
 @media (orientation: portrait) {
   .turned { position: fixed; left: 50%; top: 50%; width: 100vh; width: 100dvh; padding: 0 4rem; translate: -50% -50%; rotate: 90deg; pointer-events: none; }
+  .turned button { pointer-events: auto; }
+  .turned.over { rotate: -90deg; }
+}
+@media (orientation: landscape) {
+  .turned.over { rotate: 180deg; }
 }
 [data-screen='grill'] { background: var(--ink); color: #fff; }
 .swipe-slice { width: min(62vw, 50vh); aspect-ratio: 1; border-radius: 16%; background: #c4170f; border: .7rem solid #7d1c10; }

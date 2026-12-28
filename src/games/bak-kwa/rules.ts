@@ -55,8 +55,8 @@ export function sliceList(random = Math.random): Slice[] {
   })
 }
 
-/** The practice slice: every move once. */
-export const PRACTICE: Move[] = ['away', 'towards', 'left', 'right', 'lift']
+/** The first practice slice takes every flip once. */
+export const PRACTICE: Flip[] = ['away', 'towards', 'left', 'right']
 
 export type Verdict = 'raw' | 'early' | 'perfect' | 'late' | 'burnt'
 const VERDICTS: Verdict[] = ['raw', 'early', 'perfect', 'late', 'burnt']

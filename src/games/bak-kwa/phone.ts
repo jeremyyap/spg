@@ -33,7 +33,6 @@ export class BakKwaPhone {
   private sideAt = 0
   private playing = false
   private practising = false
-  private lesson?: HTMLElement
   private readonly flips: FlipReader
   private readonly swipes: SwipeReader
   private timers: number[] = []
@@ -45,8 +44,14 @@ export class BakKwaPhone {
       move,
       start: (at, clear) => this.playing && host.send({ t: 'bk-moving', step: this.step, on: true, ...this.times(at, clear) }),
       cancel: () => this.playing && host.send({ t: 'bk-moving', step: this.step, on: false }),
+      turnWords: () => document.querySelector('.flat.turned')?.classList.add('over'),
     }, screenRight)
     this.swipes = new SwipeReader({ move })
+    // A page that turns brings the words round by itself.
+    window.matchMedia('(orientation: portrait)').addEventListener('change', () => {
+      this.flips.over = false
+      document.querySelector('.flat.over')?.classList.remove('over')
+    })
   }
 
   stop() {
@@ -58,19 +63,13 @@ export class BakKwaPhone {
   practise(): HTMLElement {
     this.practising = true
     this.flips.calibrate()
-    return (this.lesson = this.hint())
-  }
-
-  /** The practice slice is done. The screen can be the right way up again, for the Ready button. */
-  learnt() {
-    this.lesson?.replaceChildren(el('p', { class: 'big' }, 'You’ve got it'))
-    this.lesson?.classList.remove('turned')
+    return this.hint()
   }
 
   /** The countdown, while the hands find their place. */
   getReady(clock: HTMLElement): HTMLElement {
     this.flips.calibrate()
-    return this.flat(el('p', { class: 'small' }, this.host.canFlip() ? 'Hold me flat, a hand on each end' : 'Get ready to swipe'), clock)
+    return this.flat(el('p', { class: 'small' }, this.host.canFlip() ? 'Turn me so you can read this. Hold me flat, a hand on each end.' : 'Get ready to swipe'), clock)
   }
 
   motion(m: Motion) {
@@ -148,18 +147,20 @@ export class BakKwaPhone {
     })
     at(m.late, () => sizzle(0.7))
     at(m.burnt, () => sound.hiss(300, 1200, 0.5, 0.5))
+    // Nobody is flipping this one, so the phone may have been put down.
+    at(m.burnt + 3000, () => sizzle(0))
   }
 
   // ---- Screens ----
 
   private hint() {
     return this.host.canFlip()
-      ? this.flat(el('p', { class: 'big' }, 'Eyes on the TV'), el('p', { class: 'small' }, 'Hold me flat, a hand on each end. Hold on tight. Slow flips score the same.'))
+      ? this.flat(el('p', { class: 'big' }, 'Turn me so you can read this'), el('p', { class: 'small' }, 'Hold me flat and tight, a hand on each end, and watch the TV.'))
       : this.flat(el('div', { class: 'swipe-slice' }), el('p', { class: 'small' }, 'Swipe the way the arrow points. Tap to lift.'))
   }
 
   /** Text for a phone that is held sideways, unless it is only swiped. */
   private flat(...children: Node[]) {
-    return el('div', { class: this.host.canFlip() ? 'flat turned' : 'flat' }, ...children)
+    return el('div', { class: !this.host.canFlip() ? 'flat' : this.flips.over ? 'flat turned over' : 'flat turned' }, ...children)
   }
 }

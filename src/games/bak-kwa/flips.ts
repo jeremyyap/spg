@@ -11,6 +11,8 @@ export interface MoveListener {
    * to see. Hands that wait often tip a little early, so the first can be wrong.
    */
   move(move: Move, firstSign: number, clear: number): void
+  /** The words should turn round, because `over` has changed. */
+  turnWords?(): void
 }
 
 // Everything that decides what counts as a move. Speed is never looked at.
@@ -22,8 +24,8 @@ const LIFT_SEEN = 0.03 // metres; by here nobody can miss it
 const LIFT_TILT = 25 // degrees; tilting more than this is a flip
 const CALM = 35 // degrees per second
 const CALM_MS = 220
-const CLEAR_TIP = 0.22 // from 0 for level to 1 for upright
 const TRUST_MS = 120_000 // How long following the phone's turns stays exact enough
+const LANDED_MS = 1500 // By now a flip that was under way is over
 const FLAT = 0.6 // how much of "up" goes through the screen, from 0 to 1
 
 const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -52,6 +54,9 @@ export class FlipReader {
   private long: Vec = [0, 1, 0]
   /** True until the first move, while the player can still read the screen. */
   private fresh = true
+  /** The words are shown upside down on the page. */
+  over = false
+  private askedAt = 0
   private lifts = true
   /** It has just read moves, so it knows left from right, and only has to follow the phone. */
   private proven = false
@@ -86,8 +91,15 @@ export class FlipReader {
    */
   constructor(private readonly on: MoveListener, private readonly screenRight: () => { right: Vec; long: Vec; text: Vec }) {}
 
-  /** The player may look at the screen and change grip again, so follow that until the next move. */
+  /**
+   * The player may look at the screen and change grip again, so follow that until the
+   * next move. Someone who still holds the phone from the last round gets the words
+   * their way round. After that the words stay, so that people can go by them.
+   */
   calibrate() {
+    this.over = false
+    this.over = this.wordsAreOver()
+    this.askedAt = this.last
     this.fresh = true
     this.rest = undefined
     this.disarm()
@@ -126,7 +138,6 @@ export class FlipReader {
     const trust = rate > 90 ? 0.01 : 0.1
     this.up = unit(plus(times(this.up, 1 - trust), times(felt, trust)))
     this.square()
-    if (this.fresh && !this.proven && !this.tipping && rate < CALM) this.learn(felt)
 
     this.findRest(t, rate)
     if (!this.rest) return
@@ -190,27 +201,22 @@ export class FlipReader {
   }
 
   /**
-   * People tip a screen towards themselves to read it, so its far side is the
-   * higher one. That shows which way round the phone is, even upright. The page
-   * can't: with rotation locked, or held flat, it doesn't turn with the phone.
-   * When there is no clear tip, following every turn has to do. Once it
-   * knows, it only follows, because a tap on a button can tip the phone any way.
+   * The first move is starting. Players are told to hold the phone so that its words
+   * face them, so the words say which side is right. If the screen is face down
+   * nobody can read them, and following the phone has to do.
    */
-  private learn(up: Vec) {
-    if (up[2] < FLAT || Math.hypot(up[0], up[1]) < CLEAR_TIP) return
-    this.right = cross(unit([up[0], up[1], 0]), up)
+  private settleSides() {
+    this.right = this.up[2] > 0 ? this.words() : times(this.long, dot(this.right, this.long) < 0 ? -1 : 1)
     this.square()
   }
 
-  /**
-   * The first move is starting, so the hands are on the two ends by now. If tips on
-   * the way there left it unsure, go by the words that say how to hold the phone.
-   */
-  private settleSides() {
-    const along = dot(this.right, this.long)
-    const sure = Math.abs(along) > (this.proven ? 0.35 : 0.8)
-    this.right = sure || this.up[2] < 0 ? times(this.long, along < 0 ? -1 : 1) : this.screenRight().text
-    this.square()
+  private wordsAreOver() {
+    return this.proven && this.up[2] > FLAT && dot(this.right, this.words()) < -0.8
+  }
+
+  /** The right-hand side of the words, seen from the phone. */
+  private words(): Vec {
+    return times(this.screenRight().text, this.over ? -1 : 1)
   }
 
   private square() {
@@ -225,6 +231,11 @@ export class FlipReader {
     const settled = t - this.calmSince > CALM_MS || (!this.rest && t - this.flatSince > 700)
     if (!settled) return
     this.rest = this.up
+    // The words came up in the middle of a flip, and now they are upside down.
+    if (this.fresh && !this.over && t - this.askedAt < LANDED_MS && this.wordsAreOver()) {
+      this.over = true
+      this.on.turnWords?.()
+    }
     // The long side goes from hand to hand, which removes any drift. Between moves the
     // phone may also be upright, to tap a button, so only when it is close.
     if (Math.abs(dot(this.right, this.long)) > 0.8) {

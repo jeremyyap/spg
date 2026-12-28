@@ -9,14 +9,14 @@ export class PhoneTutorial {
   readonly nodes: Node[]
 
   constructor(
-    practice: Node,
+    practice: HTMLElement,
     private isReady: boolean,
     onReady: () => void,
-    /** For a game whose practice comes first: the button stays away until `allowReady`. */
-    held = false,
+    /** For a phone held sideways: the button goes with the practice, away from the hands on each end. */
+    inside = false,
   ) {
-    this.nodes = [practice, this.button]
-    this.button.hidden = held && !isReady
+    this.nodes = inside ? [practice] : [practice, this.button]
+    if (inside) practice.append(this.button)
     this.button.addEventListener('click', () => {
       if (this.isReady) return
       onReady()
@@ -26,13 +26,8 @@ export class PhoneTutorial {
     else this.button.textContent = 'Ready'
   }
 
-  allowReady() {
-    this.button.hidden = false
-  }
-
   setReady() {
     this.isReady = true
-    this.button.hidden = false
     this.button.textContent = 'Waiting for the others'
     this.button.classList.add('waiting')
   }
