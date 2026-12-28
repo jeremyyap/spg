@@ -11,7 +11,7 @@ class Hands {
   t = 0
   /** The phone's x, y and z axes in the world. */
   axes: [Vec, Vec, Vec]
-  readonly got: { move: Move; at: number }[] = []
+  readonly got: { move: Move; at: number; clear: number }[] = []
   starts = 0
   cancels = 0
   readonly reader: FlipReader
@@ -20,7 +20,7 @@ class Hands {
     this.axes = o.upright ? [[1, 0, 0], [0, 1, 0], [0, 0, 1]] : o.topLeft ? [[0, 1, 0], [-1, 0, 0], [0, 0, 1]] : [[0, -1, 0], [1, 0, 0], [0, 0, 1]]
     const right: Vec = o.upright ? [1, 0, 0] : [0, o.topLeft !== !!o.wrongScreen ? -1 : 1, 0]
     this.reader = new FlipReader(
-      { start: () => this.starts++, cancel: () => this.cancels++, move: (move, at) => this.got.push({ move, at }) },
+      { start: () => this.starts++, cancel: () => this.cancels++, move: (move, at, clear) => this.got.push({ move, at, clear }) },
       () => ({ right, long: [0, 1, 0] }))
     // Tipped towards the player, to read the screen.
     this.rotate([1, 0, 0], o.tilt ?? 25)
@@ -216,6 +216,30 @@ describe('which way round', () => {
       h.turn(f)
     }
     expect(h.got.map((g) => g.move)).toEqual(['towards', 'away', 'right', 'left'])
+  })
+})
+
+describe('timing', () => {
+  // Waiting hands tremble, and often start to tip the phone before the glow.
+  it('knows when a flip really began, even after an early tip', () => {
+    const h = new Hands({ topLeft: true, iphone: true, tilt: 10 })
+    h.next()
+    h.twist([-1, 0, 0], 16, 300)
+    for (let i = 0; i < 8; i++) h.twist([i % 2 ? 1 : -1, 0, 0], 6, 120)
+    const from = h.t
+    h.turn('away')
+    expect(h.got[0].move).toBe('away')
+    expect(h.got[0].at).toBeLessThan(from - 1000)
+    expect(h.got[0].clear - from).toBeGreaterThan(0)
+    expect(h.got[0].clear - from).toBeLessThan(200)
+  })
+  it('knows when a lift really began', () => {
+    const h = new Hands({ topLeft: true, iphone: true })
+    h.next()
+    const from = h.t
+    h.raise(0.28, 450)
+    expect(h.got[0].clear - from).toBeGreaterThan(0)
+    expect(h.got[0].clear - from).toBeLessThan(250)
   })
 })
 

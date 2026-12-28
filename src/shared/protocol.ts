@@ -26,8 +26,11 @@ export type LoHeiPhoneMsg =
 export type BakKwaPhoneMsg =
   /** The phone has started to turn over, or went back without doing so. */
   | { t: 'bk-moving'; step: number; on: boolean }
-  /** A flip or lift that began `ms` after the side numbered `step` landed on the grill. */
-  | { t: 'bk-move'; step: number; move: Move; ms: number }
+  /**
+   * A flip or lift. The phone felt the first of it `ms` after the side numbered
+   * `step` landed, and it was plain to see at `clear`, which was `ago` ms ago.
+   */
+  | { t: 'bk-move'; step: number; move: Move; ms: number; clear: number; ago: number }
 
 /** What the TV sends to a phone. The relay itself sends 'tv-here' and 'tv-gone'. */
 export type TvMsg =

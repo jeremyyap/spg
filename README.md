@@ -32,8 +32,8 @@ Five-spice, pepper, pickled ginger and sesame come ready to use, so they only ap
 
 Your phone is the slice of bak kwa. Hold it flat and sideways, with a hand on each end, and flip it the way the TV says: away, towards you, left or right. For left and right, let go with one hand and grab the other end. When a slice is done, the TV says to lift it off the grill.
 
-- Flip when the edges glow gold. Perfect is worth 3 points, a little early or late is worth 1, and raw or burnt is worth 0.
-- A wrong flip still counts, but for 1 point at most.
+- Flip when the edges glow gold. Perfect is worth 2 points, a little early or late is worth 1, and raw or burnt is worth 0.
+- A wrong flip scores nothing, and the slice moves on to its next step.
 - Each slice needs 1 to 4 flips, and you don't know how many. Everyone gets the same slices in the same order.
 - Thin slices cook fast, thick ones cook slowly, and sugary ones are perfect for only a moment.
 - How fast you flip is never measured. The time counts from when the phone starts to move, so slow and safe scores the same.

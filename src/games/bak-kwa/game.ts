@@ -5,7 +5,7 @@ import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { cue, WORDS } from './cue'
-import { FLIP_MS, judge, OPPOSITE, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, TIMING, type Kind, type Move, type Verdict } from './rules'
+import { beganAt, FLIP_MS, judge, OPPOSITE, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, TIMING, type Kind, type Move, type Verdict } from './rules'
 import type { BakKwaScene } from './scene'
 
 /** Time to read the screen and get a grip before the practice slice starts to cook. */
@@ -68,6 +68,8 @@ abstract class Grilling {
 
   /** How many opposite moves in a row it takes to blame the phone. */
   protected abstract readonly patience: number
+  /** Moves that begin after this don't count. */
+  protected endsAt = Infinity
   protected abstract kind(i: number): Kind
   protected abstract wanted(i: number): Move
   /** A move was made. `ms` is how long the side had been cooking. */
@@ -110,9 +112,13 @@ abstract class Grilling {
     if (m.t === 'bye') this.hold(i, false)
     if ((m.t !== 'bk-moving' && m.t !== 'bk-move') || m.step !== c.step || !c.told) return
     if (m.t === 'bk-moving') this.hold(i, m.on)
-    else if (MOVES.includes(m.move) && Number.isFinite(m.ms))
-      // Nobody can start a move in the future.
-      this.moved(i, this.straighten(i, m.move), Math.max(0, Math.min(m.ms, performance.now() - c.sideAt)))
+    else if (MOVES.includes(m.move) && [m.ms, m.clear, m.ago].every(Number.isFinite)) {
+      // Nobody can start a move in the future, or after time is up.
+      const now = performance.now() - c.sideAt
+      const within = (ms: number) => Math.max(0, Math.min(ms, now, Math.max(m.ms, this.endsAt - c.sideAt)))
+      const lag = Math.max(0, now - Math.max(0, m.ago) - m.clear)
+      this.moved(i, this.straighten(i, m.move), within(beganAt(this.kind(i), within(m.ms), within(m.clear), lag)))
+    }
   }
 
   /**
@@ -354,7 +360,7 @@ export class BakKwa extends Grilling implements Minigame {
 
   private end() {
     this.phase = 'last'
-    this.since = performance.now()
+    this.since = this.endsAt = performance.now()
     this.title.textContent = 'Time’s up'
     this.stopCooking()
     this.sound.gong()

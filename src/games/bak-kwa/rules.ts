@@ -60,7 +60,7 @@ export const PRACTICE: Move[] = ['away', 'towards', 'left', 'right', 'lift']
 
 export type Verdict = 'raw' | 'early' | 'perfect' | 'late' | 'burnt'
 const VERDICTS: Verdict[] = ['raw', 'early', 'perfect', 'late', 'burnt']
-const POINTS: Record<Verdict, number> = { raw: 0, early: 1, perfect: 3, late: 1, burnt: 0 }
+const POINTS: Record<Verdict, number> = { raw: 0, early: 1, perfect: 2, late: 1, burnt: 0 }
 
 /** How cooked a side is: 0 raw, 1 early, 2 perfect, 3 late and 4 burnt, and everything in between. */
 export function stage(kind: Kind, ms: number): number {
@@ -71,8 +71,21 @@ export function stage(kind: Kind, ms: number): number {
   return n + Math.max(0, ms - at[n]) / (at[n + 1] - at[n])
 }
 
-/** A wrong move still counts for something, but never more than 1. */
+/**
+ * When a move counts from. The player goes by what the TV shows, and the phone
+ * can be wrong in two ways: hands tip early while they wait, and its clock runs
+ * behind when the connection is slow (by up to `lag` ms). So the move counts from
+ * the better of its first sign and when it was clear, on either clock.
+ */
+export function beganAt(kind: Kind, first: number, clear: number, lag: number): number {
+  const { perfect, late } = TIMING[kind]
+  const best = [first, clear].map((from) => (from >= perfect ? from : Math.min(perfect, from + lag)))
+  const worth = (ms: number) => POINTS[judge(kind, ms, true).verdict]
+  return best.find((ms) => ms >= perfect && ms < late) ?? (worth(best[1]) > worth(best[0]) ? best[1] : best[0])
+}
+
+/** A wrong move scores nothing. */
 export function judge(kind: Kind, ms: number, correct: boolean): { verdict: Verdict; points: number } {
   const verdict = VERDICTS[Math.floor(stage(kind, ms))]
-  return { verdict, points: correct ? POINTS[verdict] : Math.min(1, POINTS[verdict]) }
+  return { verdict, points: correct ? POINTS[verdict] : 0 }
 }

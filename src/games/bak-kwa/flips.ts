@@ -6,7 +6,11 @@ export interface MoveListener {
   start(at: number): void
   /** It went back without turning over. */
   cancel(): void
-  move(move: Move, startedAt: number): void
+  /**
+   * Two times say when a move began: the first sign of it, and when it was plain
+   * to see. Hands that wait often tip a little early, so the first can be wrong.
+   */
+  move(move: Move, firstSign: number, clear: number): void
 }
 
 // Everything that decides what counts as a move. Speed is never looked at.
@@ -14,6 +18,7 @@ const NEAR_REST = 10 // degrees; the move is timed from when the phone leaves th
 const STARTED = 35
 const TURNED = 120 // Far enough to be sure, before the hands finish the turn
 const LIFT_HEIGHT = 0.1 // metres
+const LIFT_SEEN = 0.03 // metres; by here nobody can miss it
 const LIFT_TILT = 25 // degrees; tilting more than this is a flip
 const CALM = 35 // degrees per second
 const CALM_MS = 220
@@ -68,6 +73,8 @@ export class FlipReader {
   private height = 0
   private pushed = 0
   private liftFrom = 0
+  private liftClear = 0
+  private clearAt = 0
 
   /** `screenRight` gives the right-hand side of the page, seen from the phone. It is only the first guess. */
   constructor(private readonly on: MoveListener, private readonly screenRight: () => { right: Vec; long: Vec }) {}
@@ -125,12 +132,13 @@ export class FlipReader {
 
     if (!this.started && tilt > STARTED) {
       this.started = true
+      this.clearAt = t
       this.on.start(this.leftRest)
     } else if (this.started && tilt < NEAR_REST) {
       this.started = false
       this.on.cancel()
     }
-    if (tilt > TURNED) this.finish(this.direction(), this.leftRest)
+    if (tilt > TURNED) this.finish(this.direction(), this.leftRest, this.clearAt)
     else this.watchLift(t, dt, tilt, dot(move, gravity) / pull)
   }
 
@@ -139,13 +147,13 @@ export class FlipReader {
     return this.aroundForward > 0 ? 'right' : 'left'
   }
 
-  private finish(move: Move, from: number) {
+  private finish(move: Move, from: number, clear: number) {
     this.disarm()
     this.fresh = false
     this.proven = true
     if (move !== 'lift') this.rest = undefined
     this.calmSince = this.flatSince = this.last
-    this.on.move(move, from)
+    this.on.move(move, from, clear)
   }
 
   /**
@@ -209,11 +217,12 @@ export class FlipReader {
     else if (t - this.pushed > 700) this.speed = 0
     if (this.speed < 0.03 || tilt > LIFT_TILT) {
       this.height = 0
-      this.liftFrom = t
+      this.liftFrom = this.liftClear = t
       return
     }
+    if (this.height < LIFT_SEEN) this.liftClear = t
     this.height += this.speed * dt
-    if (this.height > LIFT_HEIGHT && this.speed > 0.1) this.finish('lift', this.liftFrom)
+    if (this.height > LIFT_HEIGHT && this.speed > 0.1) this.finish('lift', this.liftFrom, this.liftClear)
   }
 }
 
@@ -245,18 +254,18 @@ export class SwipeReader {
     if (!from || e.id !== from.id) return
     const dx = e.x - from.x
     const dy = e.y - from.y
-    if (Math.hypot(dx, dy) > SWIPE) this.finish(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'away' : 'towards', from.t)
+    if (Math.hypot(dx, dy) > SWIPE) this.finish(Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : dy < 0 ? 'away' : 'towards', from.t, e.t)
     else if (e.kind === 'up') {
       this.finger = undefined
-      if (Math.hypot(dx, dy) < TAP && e.t - from.t < TAP_MS) this.finish('lift', from.t)
+      if (Math.hypot(dx, dy) < TAP && e.t - from.t < TAP_MS) this.finish('lift', from.t, from.t)
     }
   }
 
-  private finish(move: Move, at: number) {
+  private finish(move: Move, at: number, clear: number) {
     // Without a finger, the rest of this swipe does nothing.
     this.finger = undefined
     if (!this.armed) return
     this.armed = false
-    this.on.move(move, at)
+    this.on.move(move, at, clear)
   }
 }
