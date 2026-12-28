@@ -28,8 +28,8 @@ interface Cook {
   sideAt: number
   /** The side is on the grill, and the phone knows. */
   told: boolean
-  /** The phone is turning over right now, so the meat is off the grill since then. */
-  heldAt?: number
+  /** The phone is turning over right now, and this is how long the side had cooked when that began. */
+  heldMs?: number
   /** A bot's next move. */
   plan: { move: Move; at: number }
   burnt: boolean
@@ -87,13 +87,13 @@ abstract class Grilling {
     c.step++
     c.sideAt = performance.now() + ms
     c.told = c.burnt = false
-    this.hold(i, false)
+    this.hold(i)
     if (this.seats[i].bot && ms < Infinity) this.planBot(i)
   }
 
-  private hold(i: number, on: boolean) {
-    this.cooks[i].heldAt = on ? performance.now() : undefined
-    this.scene.grill(i).holding = on
+  private hold(i: number, ms?: number) {
+    this.cooks[i].heldMs = ms
+    this.scene.grill(i).holding = ms !== undefined
   }
 
   /** Decent, but not a machine. */
@@ -109,16 +109,18 @@ abstract class Grilling {
     const i = this.seats.findIndex((s) => s.id === id)
     const c = this.cooks[i]
     if (!c) return
-    if (m.t === 'bye') this.hold(i, false)
+    if (m.t === 'bye') this.hold(i)
     if ((m.t !== 'bk-moving' && m.t !== 'bk-move') || m.step !== c.step || !c.told) return
-    if (m.t === 'bk-moving') this.hold(i, m.on)
-    else if (MOVES.includes(m.move) && [m.ms, m.clear, m.ago].every(Number.isFinite)) {
-      // Nobody can start a move in the future, or after time is up.
-      const now = performance.now() - c.sideAt
-      const within = (ms: number) => Math.max(0, Math.min(ms, now, Math.max(m.ms, this.endsAt - c.sideAt)))
-      const lag = Math.max(0, now - Math.max(0, m.ago) - m.clear)
-      this.moved(i, this.straighten(i, m.move), within(beganAt(this.kind(i), within(m.ms), within(m.clear), lag)))
-    }
+    if (m.t === 'bk-moving' && !m.on) return this.hold(i)
+    if (![m.ms, m.clear, m.ago].every(Number.isFinite)) return
+    // Nobody can start a move in the future, or after time is up.
+    const now = performance.now() - c.sideAt
+    const within = (ms: number) => Math.max(0, Math.min(ms, now, Math.max(m.ms, this.endsAt - c.sideAt)))
+    const lag = Math.max(0, now - Math.max(0, m.ago) - m.clear)
+    const began = within(beganAt(this.kind(i), within(m.ms), within(m.clear), lag))
+    // The meat already looks the way it will be scored.
+    if (m.t === 'bk-moving') this.hold(i, began)
+    else if (MOVES.includes(m.move)) this.moved(i, this.straighten(i, m.move), began)
   }
 
   /**
@@ -140,7 +142,7 @@ abstract class Grilling {
   resume(id: string) {
     const i = this.seats.findIndex((s) => s.id === id)
     if (i < 0) return
-    this.hold(i, false)
+    this.hold(i)
     if (this.cooks[i].told) this.tellSide(i)
   }
 
@@ -166,7 +168,7 @@ abstract class Grilling {
       }
       const { early, perfect, late, burnt } = TIMING[this.kind(i)]
       // A side stops cooking while it is held up, because it is scored from then.
-      const ms = (c.heldAt ?? now) - c.sideAt
+      const ms = c.heldMs ?? now - c.sideAt
       grill.setStage(stage(this.kind(i), ms))
       if (ring) {
         const all = burnt + early * 0.3

@@ -24,8 +24,9 @@ export type LoHeiPhoneMsg =
   | { t: 'mix'; force: number }
 
 export type BakKwaPhoneMsg =
-  /** The phone has started to turn over, or went back without doing so. */
-  | { t: 'bk-moving'; step: number; on: boolean }
+  /** The phone has started to turn over, with the same times as a move, or went back without doing so. */
+  | { t: 'bk-moving'; step: number; on: true; ms: number; clear: number; ago: number }
+  | { t: 'bk-moving'; step: number; on: false }
   /**
    * A flip or lift. The phone felt the first of it `ms` after the side numbered
    * `step` landed, and it was plain to see at `clear`, which was `ago` ms ago.

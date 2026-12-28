@@ -33,6 +33,19 @@ function cookedColor(stage: number, out = new THREE.Color()) {
   return out.lerpColors(COOKED[3], COOKED[4], smooth(clamp(stage - 3)))
 }
 
+/**
+ * How a side looks past perfect while it is still on the grill. The TV hears of a
+ * flip a moment after it began, so the glow fades first and the meat turns dark
+ * only later. Otherwise it would go black under a flip that was in time.
+ */
+const DARK_FROM = 3.5
+const DARK_BY = 3.75
+const fading = (stage: number) => clamp((stage - 3) / (DARK_FROM - 3))
+function grillColor(stage: number, out: THREE.Color) {
+  if (stage < 3) return cookedColor(stage, out)
+  return cookedColor(stage, out).lerp(COOKED[2], 1 - smooth(clamp((stage - DARK_FROM) / (DARK_BY - DARK_FROM))))
+}
+
 // ---- Shapes and pictures that every grill shares ----
 
 function paint(size: number, draw: (c: CanvasRenderingContext2D, n: number) => void) {
@@ -240,9 +253,9 @@ class Meat {
   }
 
   heat(stage: number, glow: number) {
-    cookedColor(stage, this.edge.color)
+    grillColor(stage, this.edge.color)
     this.edge.emissive.setRGB(1, 0.5, 0.05).multiplyScalar(glow * 0.32)
-    this.edge.specular.setScalar(stage < 1.5 || stage >= 3 ? 0.12 : 0.5)
+    this.edge.specular.setScalar(stage < 1.5 || stage >= DARK_FROM ? 0.12 : 0.5)
   }
 
   turnBy(move: Move, t: number) {
@@ -440,7 +453,7 @@ class Grill {
     }
 
     const cooking = !this.trip
-    const glow = cooking && this.stage >= 2 && this.stage < 3 ? 1 : 0
+    const glow = cooking && this.stage >= 2 ? 1 - fading(this.stage) : 0
     const pulse = 0.85 + 0.15 * Math.sin(this.time * 14)
     this.meat.heat(this.stage, glow * pulse)
     this.glow.material.opacity = glow * pulse * (1 - this.held * 0.5)
@@ -459,8 +472,8 @@ class Grill {
 
   private updateSmoke(cooking: boolean) {
     // A wisp while it cooks, and a lot once it is overdone.
-    const often = !cooking ? 0 : this.stage >= 3 ? 9 : this.stage >= 1 ? 1.2 : 0
-    const dark = this.stage >= 3
+    const often = !cooking ? 0 : this.stage >= DARK_FROM ? 9 : this.stage >= 1 ? 1.2 : 0
+    const dark = this.stage >= DARK_FROM
     if (often && this.time > this.smokeAt) {
       this.smokeAt = this.time + 1 / often
       const s = this.smoke.reduce((a, b) => (a.born < b.born ? a : b))

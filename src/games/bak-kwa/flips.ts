@@ -2,8 +2,8 @@ import type { Motion, Touch, Vec } from '../lo-hei/gestures'
 import type { Flip, Move } from './rules'
 
 export interface MoveListener {
-  /** The phone has clearly left its resting place, `at` the time it did. */
-  start(at: number): void
+  /** The phone has clearly left its resting place. The times are the same as for `move`. */
+  start(firstSign: number, clear: number): void
   /** It went back without turning over. */
   cancel(): void
   /**
@@ -147,7 +147,7 @@ export class FlipReader {
     if (!this.started && tilt > STARTED) {
       this.started = true
       this.clearAt = t
-      this.on.start(this.leftRest)
+      this.on.start(this.leftRest, t)
     } else if (this.started && tilt < NEAR_REST) {
       this.started = false
       this.on.cancel()

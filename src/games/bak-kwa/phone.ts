@@ -43,8 +43,11 @@ export class BakKwaPhone {
 
   constructor(private readonly host: PhoneScreen) {
     const move = (m: Move, at: number, clear: number) => this.moved(m, at, clear)
-    const moving = (on: boolean) => this.playing && host.send({ t: 'bk-moving', step: this.step, on })
-    this.flips = new FlipReader({ move, start: () => moving(true), cancel: () => moving(false) }, screenRight)
+    this.flips = new FlipReader({
+      move,
+      start: (at, clear) => this.playing && host.send({ t: 'bk-moving', step: this.step, on: true, ...this.times(at, clear) }),
+      cancel: () => this.playing && host.send({ t: 'bk-moving', step: this.step, on: false }),
+    }, screenRight)
     this.swipes = new SwipeReader({ move })
   }
 
@@ -110,12 +113,14 @@ export class BakKwaPhone {
   private moved(move: Move, at: number, clear: number) {
     if (!this.playing) return
     const step = this.step
-    const ms = Math.round(at - this.sideAt)
-    const clearMs = Math.round(clear - this.sideAt)
-    const ago = Math.round(performance.now() - clear)
+    const times = this.times(at, clear)
     this.rest()
-    this.host.send({ t: 'bk-move', step, move, ms, clear: clearMs, ago })
+    this.host.send({ t: 'bk-move', step, move, ...times })
     this.host.sound.hiss(3600, 1500, 0.25, 0.4)
+  }
+
+  private times(at: number, clear: number) {
+    return { ms: Math.round(at - this.sideAt), clear: Math.round(clear - this.sideAt), ago: Math.round(performance.now() - clear) }
   }
 
   private rest() {
