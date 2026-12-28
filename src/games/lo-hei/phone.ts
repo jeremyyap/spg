@@ -14,6 +14,8 @@ export interface PhoneScreen {
   sound: Synth
 }
 
+const BRING_IN_MS = 380
+
 /** One ingredient being prepared: its picture, how far along it is, and a guide for those who need it. */
 class Station {
   readonly root = el('div', { class: 'station' })
@@ -92,8 +94,9 @@ class Station {
     this.shown = g.progress
     this.guideAt = performance.now() + GUIDE_MS
     if (stepped) {
+      // Not 'transform', which may still be bringing the ingredient in.
       this.root.querySelector('.lesson > svg')?.animate(
-        [{ transform: 'scale(1.12) rotate(4deg)' }, { transform: 'none' }], { duration: 130, easing: 'ease-out' })
+        [{ scale: 1.12, rotate: '4deg' }, { scale: 1, rotate: '0deg' }], { duration: 130, easing: 'ease-out' })
       stepSound(this.host.sound, this.action!)
     }
     if (isDone(g)) {
@@ -108,14 +111,25 @@ class Station {
 
   private sendOff(food: Progress, lean: number) {
     food.draw(1, lean)
-    // The next one already counts. It grows out of its corner as this one leaves.
-    this.root.querySelector('.lesson > svg')!.animate(
-      [{ transform: 'translate(-50%, -50%) scale(.25)' }, { transform: 'translate(-50%, -50%) scale(.25)', offset: 0.3 }, { transform: 'none' }], { duration: 340, easing: 'ease-out' })
     const gone = el('div', { class: 'gone' }, food.root)
     this.root.querySelector('.lesson')!.append(gone)
-    gone.animate(
-      [{ transform: 'none' }, { transform: 'none', offset: 0.3 }, { transform: 'translateY(95%) scale(.15)', opacity: 0.3 }],
-      { duration: 340 }).onfinish = () => gone.remove()
+    gone.animate([{ transform: 'none' }, { transform: 'translateY(95%) scale(.15)', opacity: 0.3 }], { duration: 300, easing: 'ease-in' })
+      .onfinish = () => gone.remove()
+    this.bringIn()
+  }
+
+  /** The preview itself grows into the new ingredient, which already counts while it moves. */
+  private bringIn() {
+    const now = this.root.querySelector('.lesson > svg')!
+    const preview = this.root.querySelector('.next svg')!
+    const [to, from] = [now, preview].map((e) => e.getBoundingClientRect())
+    const x = from.left + from.width / 2 - to.left - to.width / 2
+    const y = from.top + from.height / 2 - to.top - to.height / 2
+    now.animate(
+      [{ transform: `translate(${x}px, ${y}px) scale(${from.width / to.width})`, zIndex: 2 }, { transform: 'none', zIndex: 2 }],
+      { duration: BRING_IN_MS, easing: 'cubic-bezier(.45, 0, .2, 1)' })
+    // Its place stays empty until it has left.
+    preview.animate([{ transform: 'scale(0)' }, { transform: 'none' }], { delay: BRING_IN_MS * 0.6, duration: 180, easing: 'ease-out', fill: 'backwards' })
   }
 }
 
