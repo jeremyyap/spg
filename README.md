@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei**, **Bak Kwa Grill** and **Hu!**, with **Paint the Stop** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei**, **Bak Kwa Grill** and **Waiting for Hu**, with **Paint the Stop** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo Hei
 
@@ -40,7 +40,7 @@ Your phone is the slice of bak kwa. Hold it flat and sideways so that its words 
 
 The most points after a minute wins, and a tie goes to whoever had more perfect sides. A phone that can't feel itself turning swipes to flip and taps to lift.
 
-## Hu!
+## Waiting for Hu
 
 Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles landing one at a time. When one completes the hand, press how many doubles (tai) it is worth: 1, 2, 3, 4 or 5+.
 
@@ -116,7 +116,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/phone/round.ts` | Big buttons on the phone that open and close with each turn. |
 | `src/tv/players.ts` | The row of player cards along the bottom of the TV: names, scores, and labels that jump up. Any minigame can use it. |
 | `src/games/bak-kwa/` | Bak Kwa Grill. |
-| `src/games/hu/` | Hu! |
+| `src/games/hu/` | Waiting for Hu |
 | `src/games/paint-the-stop/` | Paint the Stop. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
@@ -124,7 +124,7 @@ To tune Lo Hei, change the times in `rules.ts`, the effort each action takes at 
 
 To tune Bak Kwa Grill, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
 
-To tune Hu!, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
+To tune Waiting for Hu, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
 
 To tune Paint the Stop, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
@@ -161,7 +161,7 @@ cards.fill(i, anything)            // instead of a number
 cards.pop(i, anything)             // instead of a label
 ```
 
-Hu! uses it as it comes. Paint the Stop puts its own signs and marks on it, and changes the look in `stop.css`.
+Waiting for Hu uses it as it comes. Paint the Stop puts its own signs and marks on it, and changes the look in `stop.css`.
 
 For a game where everyone looks at the TV and presses a button in time, `src/phone/round.ts` has the phone side:
 

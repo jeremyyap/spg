@@ -11,7 +11,7 @@ interface Info {
 export const GAMES = {
   'lo-hei': { name: 'Lo Hei' },
   'bak-kwa': { name: 'Bak Kwa Grill' },
-  'hu': { name: 'Hu!' },
+  'hu': { name: 'Waiting for Hu' },
   'paint-the-stop': { name: 'Paint the Stop', hidden: true },
 } satisfies Record<string, Info>
 

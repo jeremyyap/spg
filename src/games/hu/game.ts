@@ -1,3 +1,4 @@
+import { GAMES } from '../../shared/games'
 import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
 import type { PhoneMsg } from '../../shared/protocol'
@@ -73,7 +74,7 @@ export class Hu implements Minigame {
     this.calls = seats.map((s) => this.deals.map((d) => (s.bot ? botCalls(d) : d.turns.map(() => undefined))))
     this.cards = new PlayerCards(seats)
     seats.forEach((_, i) => this.cards.score(i, 0))
-    this.bar = new GameBar(sound, 'Hu!')
+    this.bar = new GameBar(sound, GAMES.hu.name)
     this.hud = el('div', { class: 'hud hu' },
       this.bar.root, this.count.root, this.time.root, this.reading, this.answer, this.cards.root)
     root.append(this.hud)
@@ -226,7 +227,7 @@ export function huTutorial(): TutorialInfo {
     ['Dragon set', '1 each'], ['Animal', '1 each'], ['All triplets', '2'], ['One suit and honours', '2'], ['One suit only', '4'], ['Ping hu: all runs', '4'],
   ]
   return {
-    title: 'Hu!',
+    title: GAMES.hu.name,
     goal: 'When the winning tile lands, press how many doubles the hand is worth.',
     steps: [
       {
