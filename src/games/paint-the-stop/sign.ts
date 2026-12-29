@@ -39,10 +39,12 @@ export const codes = (list: readonly string[]) =>
 
 export const worth = (points: number) => el('b', points ? {} : { class: 'nothing' }, points ? `+${points}` : '0')
 
-/** A green O for exactly right, or a red X. The pale outline keeps it clear of whatever is behind it. */
+/** A green O for exactly right, or a red X, with an ink outline all the way round. */
 export function mark(right: boolean): HTMLElement {
   const m = el('span', { class: 'mark', role: 'img', 'aria-label': right ? 'Right' : 'Wrong' })
-  const shape = right ? '<circle cx="20" cy="20" r="13.5"/>' : '<path d="M8 8 32 32M32 8 8 32"/>'
-  m.innerHTML = `<svg viewBox="0 0 40 40" fill="none"><g stroke="#fff8e9" stroke-width="11">${shape}</g><g stroke="${right ? '#0b8f3c' : '#d7232b'}" stroke-width="6.5">${shape}</g></svg>`
+  // The outline of the X is longer as well as wider, so that it closes at the ends.
+  const cross = (from: number) => `<path d="M${from} ${from} ${40 - from} ${40 - from}M${40 - from} ${from} ${from} ${40 - from}"/>`
+  const ring = '<circle cx="20" cy="20" r="13.5"/>'
+  m.innerHTML = `<svg viewBox="0 0 40 40" fill="none"><g stroke="#1c1a1f" stroke-width="11.5">${right ? ring : cross(6.2)}</g><g stroke="${right ? '#0b9d43' : '#d7232b'}" stroke-width="6.5">${right ? ring : cross(8)}</g></svg>`
   return m
 }

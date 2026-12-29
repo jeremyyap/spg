@@ -108,7 +108,12 @@ export class PaintTheStop implements Minigame {
     paintSign(this.sign, linesOf(s))
     this.sign.animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
     this.main.replaceChildren(this.count, this.sign, codes(s.codes))
-    this.seats.forEach((_, i) => this.fillCard(i))
+    this.seats.forEach((_, i) => {
+      this.fillCard(i)
+      // Up from behind the card, a little too far, and back down onto its edge.
+      this.cards[i].querySelector('.mark')!.animate(
+        [{ translate: '0 105%', easing: 'ease-out' }, { translate: '0 -28%', offset: 0.55, easing: 'ease-in-out' }, { translate: '0 0' }], { duration: 340 })
+    })
     this.sound.slap(0)
     // Two people being right shouldn't be louder than one.
     const best = this.seats.findIndex((_, i) => points(s, painted(this.taps[i][this.stop])) > s.codes.length)

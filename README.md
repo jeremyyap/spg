@@ -47,11 +47,11 @@ This one is hidden until the rest of its pack is ready. Open the TV page with `/
 The TV shows an MRT station without its codes or colours, and everyone paints it by tapping its lines on their phone: NS, EW, CC, TE, DT or NE.
 
 - There are 20 stations of 3 seconds each: 2.2 to paint and 0.8 to see the answer. Everyone gets the same station at the same time, so there is nothing to copy from a faster player.
-- A station can have one, two or three lines, and nothing says how many. The TV doesn't show who has tapped until the answer is up.
+- A station can have one, two or three lines, and nothing says how many. The TV doesn't show who has tapped until the answer is up. Then an O jumps up above everyone who got it exactly right, and an X above everyone else.
 - A right line is worth a point and a wrong one costs a point, but a station never scores below 0. Getting it exactly right earns one more. You can tap all six, which always scores 0.
 - Paint doesn't come off.
 - The 149 stations are in three groups, from well known to obscure. A game takes 7, 7 and 6 of them at random, so some games have no interchanges. It leaves out stations from earlier games until a group runs out. Players don't see the groups. The tutorial uses Pulau Tekong, which has no MRT station.
-- Afterwards each phone lists the stations the way its player painted them. "Show on TV" puts them next to the ranking, for whoever tapped it last.
+- Afterwards each phone lists the stations the way its player painted them, with an X on each one that wasn't exactly right. "Show on TV" puts them next to the ranking, for whoever tapped it last.
 
 The most points wins, and a tie goes to whoever tapped the right lines faster.
 
