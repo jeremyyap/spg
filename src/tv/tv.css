@@ -89,6 +89,8 @@
 
 .games { display: flex; margin: calc(var(--u) * 1) 0 0; border: 2px solid var(--ink); }
 .games button { flex: 1 1 auto; padding: .6em .2em; background: none; font-size: calc(var(--u) * 1.2); font-weight: 800; white-space: nowrap; }
+/* Four names only fit on one line when they're smaller. */
+.games:has(button:nth-child(4)) button { font-size: calc(var(--u) * 1); }
 .games button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .games button:focus-visible { outline: calc(var(--u) * .3) solid var(--red); }
 

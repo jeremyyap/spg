@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei**, **Bak Flip** and **Waiting for Hu**, with **Paint the Stop** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei**, **Bak Flip** and **Waiting for Hu**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo Hei
 
@@ -66,7 +66,7 @@ Any kind of hand can come up in any round, but never twice in a game. Half the t
 
 The most points wins, a tie goes to whoever got more doubles right, and after that they share the win.
 
-## Paint the Stop
+## Whose Line Is It
 
 This one is hidden until the rest of its pack is ready. Open the TV page with `/?all` to play it. To show it to everyone, take out its `hidden: true` in `src/shared/games.ts`.
 
@@ -117,7 +117,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/tv/players.ts` | The row of player cards along the bottom of the TV: names, scores, and labels that jump up. Any minigame can use it. |
 | `src/games/bak-kwa/` | Bak Flip. |
 | `src/games/hu/` | Waiting for Hu |
-| `src/games/paint-the-stop/` | Paint the Stop. |
+| `src/games/paint-the-stop/` | Whose Line Is It. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
 To tune Lo Hei, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
@@ -126,7 +126,7 @@ To tune Bak Flip, change the cooking times in `rules.ts` and what counts as a fl
 
 To tune Waiting for Hu, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
 
-To tune Paint the Stop, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
+To tune Whose Line Is It, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
 ## Add a minigame
 
@@ -144,7 +144,7 @@ Then add one line for it in each of these, and the lobby, title screen, tutorial
 2. `src/shared/protocol.ts`: its messages.
 3. `src/tv/games.ts` and `src/phone/games.ts`: its two sides. `npm run build` fails if one is missing.
 
-A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Paint the Stop for an example.
+A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It for an example.
 
 ### Shared parts
 
@@ -161,7 +161,7 @@ cards.fill(i, anything)            // instead of a number
 cards.pop(i, anything)             // instead of a label
 ```
 
-Waiting for Hu uses it as it comes. Paint the Stop puts its own signs and marks on it, and changes the look in `stop.css`.
+Waiting for Hu uses it as it comes. Whose Line Is It puts its own signs and marks on it, and changes the look in `stop.css`.
 
 For a game where everyone looks at the TV and presses a button in time, `src/phone/round.ts` has the phone side:
 

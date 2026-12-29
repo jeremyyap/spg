@@ -12,7 +12,7 @@ export const GAMES = {
   'lo-hei': { name: 'Lo Hei' },
   'bak-kwa': { name: 'Bak Flip' },
   'hu': { name: 'Waiting for Hu' },
-  'paint-the-stop': { name: 'Paint the Stop', hidden: true },
+  'paint-the-stop': { name: 'Whose Line Is It', hidden: true },
 } satisfies Record<string, Info>
 
 export type GameId = keyof typeof GAMES

@@ -14,7 +14,7 @@ const DRY_MS = 1800
 const linesPad = (host: PhoneScreen<PaintPhoneMsg>, onTap: (line: Line) => boolean) =>
   new ButtonPad<Line>('lines-pad', LINES.map((l) => ({ value: l, text: l, props: { style: `--line:${LINE_COLORS[l].color};--on-line:${LINE_COLORS[l].ink}` } })), host.sound, onTap, true)
 
-/** Paint the Stop on the phone. It never shows the station, so that everyone looks at the TV. */
+/** Whose Line Is It on the phone. It never shows the station, so that everyone looks at the TV. */
 export class PaintPhone implements PhoneGame {
   private stopNumber = -1
   private readonly pad: ButtonPad<Line>
@@ -22,7 +22,7 @@ export class PaintPhone implements PhoneGame {
 
   constructor(private readonly host: PhoneScreen) {
     this.pad = linesPad(host, (line) => this.tap(line))
-    this.round = new TimedRound(host, 'lines', 'Paint the Stop', this.pad, { below: [el('p', { class: 'small' }, 'Eyes on the TV. Paint doesn’t come off.')] })
+    this.round = new TimedRound(host, 'lines', 'Whose Line Is It', this.pad, { below: [el('p', { class: 'small' }, 'Eyes on the TV. Paint doesn’t come off.')] })
   }
 
   lobby() {
