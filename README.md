@@ -50,7 +50,7 @@ The TV shows an MRT station without its codes or colours, and everyone paints it
 - A station can have one, two or three lines, and nothing says how many. The TV doesn't show who has tapped until the answer is up.
 - A right line is worth a point and a wrong one costs a point, but a station never scores below 0. Getting it exactly right earns one more. You can tap all six, which always scores 0.
 - Paint doesn't come off.
-- The 149 stations are in three groups, from well known to obscure. A game takes 7, 7 and 6 of them at random, so some games have no interchanges. It leaves out stations from earlier games until a group runs out. Players don't see the groups. Bishan is the example in the tutorial, so it never comes up.
+- The 149 stations are in three groups, from well known to obscure. A game takes 7, 7 and 6 of them at random, so some games have no interchanges. It leaves out stations from earlier games until a group runs out. Players don't see the groups. The tutorial uses Pulau Tekong, which has no MRT station.
 - Afterwards each phone lists the stations the way its player painted them. "Show on TV" puts them next to the ranking, for whoever tapped it last.
 
 The most points wins, and a tie goes to whoever tapped the right lines faster.

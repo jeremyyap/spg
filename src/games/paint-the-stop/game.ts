@@ -4,7 +4,7 @@ import type { PaintTvMsg, PaintedStop, PhoneMsg } from '../../shared/protocol'
 import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
-import { isLine, LINE_COLORS, LINES, type Line } from './lines'
+import { isLine, LINES, type Line } from './lines'
 import { botTaps, drawStops, EXAMPLE, GROUP_OF, PAINT_MS, points, result, REVEAL_MS, STOPS, type Tap } from './rules'
 import { codes, paintSign, sign, worth } from './sign'
 import { linesOf, type Station } from './stations'
@@ -149,23 +149,15 @@ const panel = (name: string, score: number, stops: Station[], taps: Tap[][]) =>
     })))
 
 export function paintTutorial(): TutorialInfo {
-  const right = linesOf(EXAMPLE)
-  const sums: Line[][] = [right, right.slice(0, 1), [...right, 'DT']]
   return {
     title: 'Paint the Stop',
-    goal: 'Paint each station in the colours of its lines. Most points wins.',
+    goal: 'Paint each station in the colours of its lines. Wrong ones cost points.',
     steps: [
       { title: 'Look up', text: 'The TV shows a station without its colours.', art: el('div', { class: 'example' }, sign(EXAMPLE.name)) },
       {
         title: 'Paint',
-        text: 'Tap every line that stops there. Some stations have two or three.',
-        art: el('div', { class: 'example' }, el('div', { class: 'lines' }, ...LINES.map((l) =>
-          el('i', { style: `background:${LINE_COLORS[l].color};color:${LINE_COLORS[l].ink}` }, l)))),
-      },
-      {
-        title: 'Score',
-        text: 'Wrong lines cost a point, and paint doesn’t come off. Exactly right earns one extra.',
-        art: el('div', { class: 'example sums' }, ...sums.flatMap((lines) => [sign(EXAMPLE.name, lines), worth(points(EXAMPLE, lines))])),
+        text: 'Tap all of its lines on your phone.',
+        art: el('div', { class: 'example' }, sign(EXAMPLE.name, EXAMPLE.lines)),
       },
     ],
   }

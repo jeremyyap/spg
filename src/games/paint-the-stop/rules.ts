@@ -12,8 +12,8 @@ export const STOPS = FROM_GROUP.reduce((a, b) => a + b)
 export const GROUP_OF = FROM_GROUP.flatMap((count, group) => Array<number>(count).fill(group))
 /** Taps this soon after a new stop were meant for the last one. */
 export const TOO_SOON_MS = 200
-/** The stop in the tutorial, which gives its answer away. */
-export const EXAMPLE: Station = { name: 'Bishan', codes: ['NS17', 'CC15'] }
+/** The stop in the tutorial. The island has no MRT, so it gives no answer away. Two lines, in army green and brown. */
+export const EXAMPLE: { name: string; lines: Line[] } = { name: 'Pulau Tekong', lines: ['EW', 'TE'] }
 
 if (STOPS * (PAINT_MS + REVEAL_MS) !== PLAY_SECONDS * 1000) throw new Error('The stops have to fill the minute')
 
@@ -29,11 +29,10 @@ function pick<T>(list: readonly T[], count: number, random: () => number): T[] {
  */
 export function drawStops(used: Set<string>, random = Math.random): Station[] {
   const pools = GROUPS.map((group, g) => {
-    const known = group.filter((s) => s.name !== EXAMPLE.name)
-    const fresh = known.filter((s) => !used.has(s.name))
+    const fresh = group.filter((s) => !used.has(s.name))
     if (fresh.length >= FROM_GROUP[g]) return fresh
-    known.forEach((s) => used.delete(s.name))
-    return known
+    group.forEach((s) => used.delete(s.name))
+    return group
   })
   const stops = pools.flatMap((pool, g) => pick(pool, FROM_GROUP[g], random))
   stops.forEach((s) => used.add(s.name))

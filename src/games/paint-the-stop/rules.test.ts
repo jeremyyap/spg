@@ -22,14 +22,19 @@ describe('stations', () => {
   })
 })
 
+describe('the example', () => {
+  it('is not a real station', () => {
+    expect(STATIONS.map((s) => s.name)).not.toContain(EXAMPLE.name)
+  })
+})
+
 describe('drawStops', () => {
-  it('goes through the groups in order, without the example', () => {
+  it('goes through the groups in order', () => {
     for (let n = 0; n < 300; n++) {
       const stops = drawStops(new Set())
       expect(stops).toHaveLength(STOPS)
       stops.forEach((s, i) => expect(GROUPS[GROUP_OF[i]]).toContain(s))
       expect(new Set(stops).size).toBe(STOPS)
-      expect(stops.map((s) => s.name)).not.toContain(EXAMPLE.name)
     }
   })
 

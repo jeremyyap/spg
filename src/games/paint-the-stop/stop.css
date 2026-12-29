@@ -35,12 +35,6 @@
 /* In the tutorial */
 .steps .example { width: 100%; display: grid; justify-items: center; gap: calc(var(--u) * 1.4); }
 .example .stop { width: calc(var(--u) * 26); --h: calc(var(--u) * 8.5); --rim: calc(var(--u) * .55); --size: calc(var(--u) * 4.6); }
-.example .codes { --code: calc(var(--u) * 2.2); }
-.example.sums { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: calc(var(--u) * 1.2) calc(var(--u) * 1.6); }
-.sums .stop { width: calc(var(--u) * 19); --h: calc(var(--u) * 5.2); --rim: calc(var(--u) * .4); --size: calc(var(--u) * 2.8); }
-.sums b { font-size: calc(var(--u) * 3.4); font-weight: 900; }
-.example .lines { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(var(--u) * .5); width: calc(var(--u) * 17); padding: calc(var(--u) * 1); background: var(--ink); }
-.example .lines i { padding: .45em 0; font-size: calc(var(--u) * 2.6); font-style: normal; font-weight: 900; font-stretch: 110%; text-align: center; line-height: 1; }
 
 /* On the phone */
 [data-screen='lines'] { background: var(--ink); color: #fff; }
