@@ -1,0 +1,72 @@
+.hu-tile { display: block; border-radius: 8%; background: #fffdf4; }
+
+/* On the TV */
+.hu .count { position: absolute; left: calc(var(--u) * 2.4); top: calc(var(--u) * 7.1); padding: .33em .75em; background: var(--paper); font-size: calc(var(--u) * 1.9); line-height: 1; font-weight: 800; }
+.hu .left { position: absolute; left: 50%; top: calc(var(--u) * 7.1); width: calc(var(--u) * 30); height: calc(var(--u) * 1.3); transform: translateX(-50%); border-radius: calc(var(--u) * .65); background: #0f3d2b; overflow: hidden; }
+.hu .left i { display: block; height: 100%; background: var(--paper); transform-origin: left; }
+.hu:not([data-part='turn']) .left { visibility: hidden; }
+.hu .answer { position: absolute; left: 50%; top: calc(50% - var(--u) * 17.5); transform: translateX(-50%); display: flex; align-items: stretch; background: var(--paper); white-space: nowrap; }
+.hu .answer:empty { display: none; }
+.hu .answer > div { display: grid; align-content: center; gap: calc(var(--u) * .7); padding: calc(var(--u) * 1.4) calc(var(--u) * 2.4); }
+.hu .answer h2 { font-size: calc(var(--u) * 5); line-height: 1; font-weight: 900; font-stretch: 115%; letter-spacing: -.03em; color: var(--red); }
+.hu .answer p { display: flex; gap: calc(var(--u) * 1.8); font-size: calc(var(--u) * 2.1); line-height: 1; font-weight: 700; }
+.hu .answer p b { margin-left: .4em; font-weight: 900; }
+.hu .answer .total { display: grid; place-items: center; min-width: calc(var(--u) * 11); padding: 0 calc(var(--u) * 1.6); background: var(--red); color: #fff; font-size: calc(var(--u) * 8.4); line-height: 1; font-weight: 900; font-stretch: 110%; letter-spacing: -.04em; }
+
+.callers { isolation: isolate; position: absolute; left: calc(var(--u) * 2.4); right: calc(var(--u) * 2.4); bottom: calc(var(--u) * 1.6); padding: 0; list-style: none; display: flex; justify-content: center; gap: calc(var(--u) * .9); }
+.callers li { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(var(--u) * 16); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * .35); padding: calc(var(--u) * .8) calc(var(--u) * .5) calc(var(--u) * .7); background: var(--paper); border-top: calc(var(--u) * .8) solid var(--c); text-align: center; }
+.callers b { font-size: calc(var(--u) * 2.7); line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+.callers span:not(.note) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: calc(var(--u) * 1.3); line-height: 1.15; font-weight: 700; white-space: nowrap; }
+.callers .out > :not(.note) { opacity: .4; }
+.callers .note { position: absolute; z-index: -1; left: 50%; bottom: calc(100% + var(--u) * .8); transform: translateX(-50%); padding: .28em .6em; background: #ffc91f; font-size: calc(var(--u) * 1.75); line-height: 1; font-weight: 900; white-space: nowrap; }
+.callers .note.wrong { background: var(--ink); color: #fff; }
+.callers .note:empty { display: none; }
+
+/* In the tutorial */
+.group { display: flex; gap: .1em; }
+.example-hand { padding: calc(var(--u) * 1.3); background: #1f6f50; display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--u) * 1); }
+.example-hand .hu-tile, .example-hand .missing { width: calc(var(--u) * 2.85); height: calc(var(--u) * 3.8); }
+.example-hand .missing { display: grid; place-items: center; border: calc(var(--u) * .2) dashed #fff; border-radius: 8%; color: #fff; font-size: calc(var(--u) * 2.4); font-style: normal; font-weight: 900; }
+.worths { width: 100%; display: grid; grid-template-columns: 1fr auto; padding: calc(var(--u) * .6) calc(var(--u) * 1.6); background: #fff; font-size: calc(var(--u) * 1.6); font-weight: 700; text-align: left; }
+.worths > * { margin: 0; padding: calc(var(--u) * .32) 0; }
+.worths > :nth-child(n + 3) { border-top: 1px solid #1c1a1f33; }
+.worths dd { font-weight: 900; text-align: right; }
+
+/* On the phone */
+[data-screen='hu'] { background: var(--ink); color: #fff; }
+[data-screen='hu'] #ui { gap: .9rem; }
+.hu-status { min-height: 2.6em; display: grid; place-items: center; font-size: 1.15rem; line-height: 1.3; font-weight: 700; text-wrap: balance; }
+.hu-pad { flex: 1; width: 100%; max-width: 34rem; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .6rem; }
+.hu-pad button { min-height: 2.6rem; padding: 0; background: var(--paper); color: var(--ink); font-size: 3.2rem; line-height: 1; font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; touch-action: none; }
+.hu-pad .kong { background: var(--red); color: #fff; font-size: 2.3rem; }
+.hu-pad.shut button, .hu-pad.chosen button { opacity: .3; }
+.hu-pad .mine { opacity: 1 !important; background: #ffc91f; color: var(--ink); }
+.try-hu { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: .5rem; }
+.practice-hand { width: 100%; max-width: 30rem; padding: .7rem .5rem; background: #1f6f50; display: flex; flex-wrap: wrap; justify-content: center; gap: .5rem .8rem; }
+.practice-hand .hu-tile { width: min(9.2vw, 2.6rem); }
+.landed { height: 5rem; }
+.landed .hu-tile { height: 100%; }
+.try-hu .hu-pad { max-height: 17rem; }
+.try-hu .hu-pad button { font-size: 1.9rem; }
+.try-hu .hu-pad .kong { font-size: 1.5rem; }
+
+@media (max-height: 620px) and (orientation: portrait) {
+  .landed { height: 3.6rem; }
+  .try-hu { gap: .35rem; }
+  .try-hu .hu-status { min-height: 2.6em; font-size: 1rem; }
+  .try-hu .hu-pad { gap: .4rem; }
+  .try-hu .hu-pad button { min-height: 2rem; font-size: 1.5rem; }
+  .try-hu + .ready { min-height: 3rem; }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .hu-pad { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hu-pad button { min-height: 0; }
+  .try-hu { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: .5rem 1rem; }
+  .practice-hand { grid-column: 1; padding: .4rem; gap: .35rem .8rem; }
+  .practice-hand .hu-tile { width: 1.8rem; }
+  .try-hu .hu-pad { grid-column: 2; grid-row: 1 / 3; height: 100%; max-height: none; }
+  .try-hu .landed { grid-column: 1; grid-row: 2; justify-self: start; align-self: center; height: 4rem; }
+  .try-hu .hu-status { grid-column: 1; grid-row: 2; padding-left: 4rem; font-size: 1rem; }
+  .try-hu + .ready { min-height: 2.6rem; }
+}

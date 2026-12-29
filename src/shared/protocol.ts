@@ -1,4 +1,5 @@
 import type { Move } from '../games/bak-kwa/rules'
+import type { Call, Outcome } from '../games/hu/rules'
 import type { IngredientId } from '../games/lo-hei/ingredients'
 import type { Line } from '../games/paint-the-stop/lines'
 import type { GameId } from './games'
@@ -16,6 +17,7 @@ export type PhoneMsg =
   | LoHeiPhoneMsg
   | BakKwaPhoneMsg
   | PaintPhoneMsg
+  | HuPhoneMsg
 
 export type LoHeiPhoneMsg =
   /** How many ingredients this phone has prepared so far. */
@@ -41,6 +43,9 @@ export type PaintPhoneMsg =
   /** After the game: put this player's stops on the TV, or take them off. */
   | { t: 'pt-show'; on: boolean }
 
+/** A press while tile number `turn` of a hand was up. */
+export type HuPhoneMsg = { t: 'hu-call'; hand: number; turn: number; call: Call }
+
 /** A stop, its codes and the lines painted on it, each separated by spaces. It is short because the relay turns down long messages. */
 export type PaintedStop = [name: string, codes: string, painted: string]
 
@@ -61,6 +66,7 @@ export type TvMsg =
   | LoHeiTvMsg
   | BakKwaTvMsg
   | PaintTvMsg
+  | HuTvMsg
 
 export type LoHeiTvMsg =
   | { t: 'prep'; list: IngredientId[]; done: number; ms: number }
@@ -85,6 +91,15 @@ export type BakKwaTvMsg =
 
 /** A new stop came up `elapsed` ms ago. A phone that comes back halfway hears what it has already painted. */
 export type PaintTvMsg = { t: 'pt-stop'; stop: number; of: number; elapsed: number; ms: number; painted: Line[] }
+
+export type HuTvMsg =
+  /**
+   * A tile landed `elapsed` ms ago, or for turn -1, a new hand is up to read. `call` is
+   * what this phone has already pressed, and `out` means it has to sit out the hand.
+   */
+  | { t: 'hu-turn'; hand: number; of: number; turn: number; elapsed: number; ms: number; call?: Call; out: boolean }
+  /** The hand is over. `outcome` is for this phone's call on the winning tile. */
+  | { t: 'hu-end'; hand: number; answer: number; outcome?: Outcome; out: boolean }
 
 export const isRoomCode = (s: string) => /^[A-Z]{4}$/.test(s)
 

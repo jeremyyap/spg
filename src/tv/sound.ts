@@ -35,6 +35,17 @@ export class Sound extends Synth {
     this.tone(note * 1.5, note * 1.5, 0.3, 0.12, 'triangle', 0.08)
   }
 
+  /** A mahjong tile hits the table. */
+  clack(delay = 0, gain = 1) {
+    this.tone(rnd(1500, 1750), 700, 0.05, 0.28 * gain, 'triangle', delay)
+    this.hiss(4200, 1800, 0.045, 0.3 * gain, delay)
+  }
+
+  /** A handful of tiles pushed into a row. */
+  shuffle() {
+    for (let i = 0; i < 9; i++) this.clack(i * 0.035 + rnd(0, 0.02), 0.35)
+  }
+
   flare() {
     this.hiss(400, 1600, 0.45, 0.2)
   }

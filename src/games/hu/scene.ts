@@ -1,0 +1,286 @@
+import * as THREE from 'three'
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
+import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
+import { type Face, face, fontReady } from './art'
+import { isSuited, suitOf, type Tile } from './tiles'
+
+/** Sizes in hundredths of the screen's width, like the text on top. The middle of the screen is 0, 0. */
+const SIZE = { w: 6.3, h: 8.4, d: 3.4 }
+const STEP = 6.55
+const GAP = 1.7
+const HAND_Y = -9.2
+/** How far away the camera is. Far enough that tiles at the sides don't lean much. */
+const FAR = 130
+const DISCARDS = { x: 23, y: 7, scale: 0.72 }
+const PETS = { x: -39, y: 7.2, scale: 1.08 }
+const LANDING = { x: 0, y: 8.2, scale: 1.72 }
+const FACES: Face[] = [31, 32, 33, 27, 28, 29, 30, 0]
+
+interface Piece {
+  group: THREE.Group
+  face: Face
+  to: { x: number; y: number; z: number; scale: number; turn: number }
+  /** Counts down before it starts to move. */
+  wait: number
+}
+
+function felt() {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  g.fillStyle = '#1f6f50'
+  g.fillRect(0, 0, 256, 256)
+  for (let i = 0; i < 9000; i++) {
+    g.fillStyle = i % 2 ? '#ffffff0a' : '#0000000d'
+    g.fillRect(Math.random() * 256, Math.random() * 256, 1.6, 1.6)
+  }
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  t.wrapS = t.wrapT = THREE.RepeatWrapping
+  t.repeat.set(12, 12)
+  return t
+}
+
+/** A mahjong table from above. In the lobby everyone gets a tile on a mat in their own colour. */
+export class HuScene implements PartyScene {
+  private readonly scene = new THREE.Scene()
+  private readonly camera = new THREE.PerspectiveCamera(25, 1, 10, 400)
+  private readonly sun = new THREE.DirectionalLight(0xfff4e0, 2.3)
+  private readonly front = new RoundedBoxGeometry(SIZE.w, SIZE.h, SIZE.d * 0.68, 4, 0.55)
+  private readonly back = new RoundedBoxGeometry(SIZE.w, SIZE.h, SIZE.d * 0.5, 4, 0.55)
+  private readonly plane = new THREE.PlaneGeometry(SIZE.w * 0.9, SIZE.h * 0.9)
+  private readonly ivory = new THREE.MeshStandardMaterial({ color: 0xfffaea, roughness: 0.35 })
+  private readonly jade = new THREE.MeshStandardMaterial({ color: 0x16875a, roughness: 0.4 })
+  private readonly faces = new Map<Face, THREE.MeshStandardMaterial>()
+  /** Shows which tile won. */
+  private readonly glow = new THREE.Mesh(new RoundedBoxGeometry(SIZE.w + 1.1, SIZE.h + 1.1, 0.5, 3, 0.25), new THREE.MeshBasicMaterial({ color: 0xffc91f }))
+
+  /** The mats of the lobby, or of the winner. */
+  private mats: { group: THREE.Group; w: number; h: number }[] = []
+  private pieces: Piece[] = []
+  private hand: Piece[] = []
+  private pets: Piece[] = []
+  private discards = 0
+  private current?: Piece
+  private winner = false
+  private area: Rect = { x: 0, y: 0, w: 1, h: 1 }
+
+  constructor(private readonly renderer: THREE.WebGLRenderer) {
+    const table = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({ map: felt(), roughness: 1 }))
+    table.receiveShadow = true
+    this.sun.position.set(-40, 60, 90)
+    this.sun.castShadow = true
+    this.sun.shadow.mapSize.set(2048, 2048)
+    this.sun.shadow.radius = 5
+    this.sun.shadow.bias = -0.0008
+    Object.assign(this.sun.shadow.camera, { left: -75, right: 75, top: 60, bottom: -60, near: 10, far: 220 })
+    this.glow.visible = false
+    this.scene.add(table, this.sun, new THREE.HemisphereLight(0xffffff, 0xb8c8bc, 2.1), this.glow)
+    this.camera.position.set(0, -14, FAR)
+    this.camera.lookAt(0, 0, 0)
+    void fontReady.then(() => this.faces.forEach((m, f) => {
+      m.map!.dispose()
+      m.map = this.texture(f)
+      m.needsUpdate = true
+    }))
+  }
+
+  private texture(f: Face) {
+    const t = new THREE.CanvasTexture(face(f))
+    t.colorSpace = THREE.SRGBColorSpace
+    t.anisotropy = 8
+    return t
+  }
+
+  private tile(f: Face): THREE.Group {
+    let m = this.faces.get(f)
+    if (!m) this.faces.set(f, (m = new THREE.MeshStandardMaterial({ map: this.texture(f), roughness: 0.35 })))
+    const front = new THREE.Mesh(this.front, this.ivory)
+    const back = new THREE.Mesh(this.back, this.jade)
+    const print = new THREE.Mesh(this.plane, m)
+    back.position.z = SIZE.d * 0.25
+    front.position.z = SIZE.d * 0.66
+    print.position.z = SIZE.d + 0.01
+    front.castShadow = back.castShadow = front.receiveShadow = back.receiveShadow = print.receiveShadow = true
+    return new THREE.Group().add(back, front, print)
+  }
+
+  private clear() {
+    this.pieces.forEach((p) => this.scene.remove(p.group))
+    this.mats.forEach((m) => this.scene.remove(m.group))
+    this.pieces = []
+    this.mats = []
+    this.hand = []
+    this.pets = []
+    this.discards = 0
+    this.current = undefined
+    this.glow.visible = false
+  }
+
+  private mat(color: string, w: number, h: number, tiles: THREE.Group[]) {
+    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.4, 3, 0.2), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }))
+    m.receiveShadow = true
+    const group = new THREE.Group().add(m, ...tiles)
+    this.mats.push({ group, w, h })
+    this.scene.add(group)
+  }
+
+  // ---- Lobby and results ----
+
+  setPlaces(colors: string[]) {
+    this.clear()
+    this.winner = false
+    this.colors = []
+    colors.forEach((c) => this.addPlace(c))
+  }
+  private colors: string[] = []
+
+  addPlace(color: string) {
+    const t = this.tile(FACES[this.colors.length % FACES.length])
+    this.colors.push(color)
+    this.mat(color, SIZE.w + 5, SIZE.h + 5, [t])
+  }
+
+  showSample() {
+    this.setPlaces([])
+    const tiles = [31, 32, 33].map((f, i) => {
+      const t = this.tile(f)
+      t.position.x = (i - 1) * STEP
+      return t
+    })
+    this.mat('#d7232b', STEP * 3 + 4, SIZE.h + 5, tiles)
+  }
+
+  setArea(area: Rect) {
+    this.area = area
+  }
+
+  rect(i: number): Rect {
+    return this.winner ? { x: innerWidth * 0.4, y: 0, w: innerWidth * 0.6, h: innerHeight } : cell(this.area, this.mats.length, i)
+  }
+
+  /** The winner's mat, with a hand worth showing off. */
+  showWinner(i: number) {
+    const color = this.colors[i]
+    this.clear()
+    this.winner = true
+    const rows: Tile[][] = [[31, 31, 31, 32, 32, 32], [33, 33, 33, 18, 19, 20], [26, 26]]
+    const tiles = rows.flatMap((row, r) => row.map((f, n) => {
+      const t = this.tile(f)
+      t.position.set((n - (row.length - 1) / 2) * STEP + (row.length > 3 ? (n < 3 ? -0.8 : 0.8) : 0), (1 - r) * (SIZE.h + 1.2), 0)
+      return t
+    }))
+    this.mat(color, STEP * 6 + 6, (SIZE.h + 1.2) * 3 + 4, tiles)
+  }
+
+  // ---- In the game ----
+
+  private add(f: Face, at: Piece['to'], to: Piece['to'], wait = 0): Piece {
+    const p: Piece = { group: this.tile(f), face: f, to, wait }
+    place(p.group, at)
+    this.pieces.push(p)
+    this.scene.add(p.group)
+    return p
+  }
+
+  /** A new hand slides in, with a gap between suits. `spread` leaves gaps between groups instead. */
+  deal(hand: readonly Tile[], animals: readonly Face[]) {
+    this.clear()
+    const kind = (t: Tile) => (isSuited(t) ? suitOf(t) : 3)
+    const row = line(hand.map((t, i) => i > 0 && kind(t) !== kind(hand[i - 1])))
+    this.hand = hand.map((t, i) => this.add(t, spot(row[i], HAND_Y - 26), spot(row[i], HAND_Y), i * 0.022))
+    animals.forEach((a, i) => this.pet(this.add(a, spot(-75, PETS.y), spot(0, 0), 0.15 + i * 0.08)))
+  }
+
+  private pet(p: Piece) {
+    p.to = spot(PETS.x + this.pets.length * STEP * PETS.scale, PETS.y, PETS.scale)
+    this.pets.push(p)
+  }
+
+  /** A tile drops onto the middle of the table. */
+  land(f: Face) {
+    const { x, y, scale } = LANDING
+    this.current = this.add(f, { x: x + 7, y: y + 3, z: 55, scale, turn: 0.5 }, spot(x, y, scale))
+  }
+
+  /** The tile in the middle goes to the animals, or to the other tiles that nobody won with. */
+  passOn() {
+    const p = this.current
+    this.current = undefined
+    if (!p) return
+    if (typeof p.face === 'string') this.pet(p)
+    else p.to = spot(DISCARDS.x + this.discards++ * STEP * DISCARDS.scale, DISCARDS.y, DISCARDS.scale)
+  }
+
+  /** The winning tile joins the hand, which falls into its groups. */
+  reveal(groups: readonly (readonly Tile[])[]) {
+    const win = this.current
+    if (!win) return
+    this.current = undefined
+    const all = [...this.hand, win]
+    const row = line(groups.flatMap((g, i) => g.map((_, n) => i > 0 && !n)))
+    const scale = 0.95
+    const free = new Set(all)
+    // Starting from the end, so that the winning tile goes last into a group of its kind.
+    const order = groups.flat().map((t, i) => ({ t, i }))
+    const last = order.findLast(({ t }) => t === win.face)!
+    win.to = { ...spot(row[last.i] * scale, HAND_Y, scale), z: 3.9 }
+    free.delete(win)
+    for (const { t, i } of order) {
+      if (i === last.i) continue
+      const p = [...free].find((x) => x.face === t)!
+      free.delete(p)
+      p.to = spot(row[i] * scale, HAND_Y, scale)
+    }
+    this.glow.visible = true
+    this.glow.userData.piece = win
+  }
+
+  update(dt: number) {
+    const { W, H } = beginFrame(this.renderer)
+    const u = Math.min(W / 100, H * 0.0178)
+    this.camera.aspect = W / H
+    this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(H / u / 2 / FAR))
+    this.camera.updateProjectionMatrix()
+
+    this.mats.forEach((m, i) => {
+      const r = this.rect(i)
+      const size = Math.min(this.winner ? 1.15 : 1.5, (r.w / u) * 0.78 / m.w, (r.h / u) * 0.66 / m.h)
+      m.group.position.set((r.x + r.w / 2 - W / 2) / u, (H / 2 - r.y - r.h / 2) / u, 0)
+      m.group.scale.setScalar(size)
+    })
+    for (const p of this.pieces) {
+      if ((p.wait -= dt) > 0) continue
+      const { position: at, rotation, scale } = p.group
+      const { to } = p
+      at.x = damp(at.x, to.x, 13, dt)
+      at.y = damp(at.y, to.y, 13, dt)
+      at.z = damp(at.z, to.z, 17, dt)
+      rotation.z = damp(rotation.z, to.turn, 13, dt)
+      scale.setScalar(damp(scale.x, to.scale, 13, dt))
+    }
+    if (this.glow.visible) {
+      const { group } = this.glow.userData.piece as Piece
+      this.glow.position.set(group.position.x, group.position.y, group.position.z + 0.3)
+      this.glow.scale.copy(group.scale)
+    }
+    this.renderer.setViewport(0, 0, W, H)
+    this.renderer.setScissor(0, 0, W, H)
+    this.renderer.render(this.scene, this.camera)
+  }
+}
+
+const spot = (x: number, y: number, scale = 1): Piece['to'] => ({ x, y, z: 0, scale, turn: 0 })
+
+function place(g: THREE.Group, at: Piece['to']) {
+  g.position.set(at.x, at.y, at.z)
+  g.rotation.z = at.turn
+  g.scale.setScalar(at.scale)
+}
+
+/** The middle of each tile in a row, with an extra gap before each one marked true. */
+function line(gaps: boolean[]): number[] {
+  let x = 0
+  const xs = gaps.map((gap, i) => (x += (i ? STEP : 0) + (gap ? GAP : 0)))
+  return xs.map((v) => v - x / 2)
+}

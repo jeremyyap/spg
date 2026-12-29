@@ -3,6 +3,8 @@ import '../shared/base.css'
 import './tv.css'
 import { BakKwa, BakKwaPractice } from '../games/bak-kwa/game'
 import { BakKwaScene } from '../games/bak-kwa/scene'
+import { Hu, huTutorial } from '../games/hu/game'
+import { HuScene } from '../games/hu/scene'
 import { LoHei } from '../games/lo-hei/game'
 import { LoHeiScene } from '../games/lo-hei/scene'
 import { PaintTheStop, paintTutorial } from '../games/paint-the-stop/game'
@@ -37,7 +39,7 @@ interface Guest extends Seat {
 const ui = document.querySelector<HTMLElement>('#ui')!
 const sound = new Sound()
 const renderer = createRenderer(document.querySelector('#stage')!)
-const scenes = { 'lo-hei': new LoHeiScene(renderer), 'bak-kwa': new BakKwaScene(renderer), 'paint-the-stop': new PaintScene(renderer) }
+const scenes = { 'lo-hei': new LoHeiScene(renderer), 'bak-kwa': new BakKwaScene(renderer), 'hu': new HuScene(renderer), 'paint-the-stop': new PaintScene(renderer) }
 let chosen: GameId = 'lo-hei'
 const scene = () => scenes[chosen]
 
@@ -50,6 +52,10 @@ const NOTES: Record<GameId, { rules: string[]; tie: string }> = {
   'bak-kwa': {
     rules: ['Your phone is the meat. Use both hands.', 'Flip it the way the arrow points.', 'Go when the edges glow gold.'],
     tie: 'Equal scores go to whoever had more perfect sides.',
+  },
+  'hu': {
+    rules: ['Wait for the winning mahjong tile.', 'When it lands, press the doubles.', 'Four of a kind? Press Kong.'],
+    tie: 'Equal scores go to whoever got more doubles right.',
   },
   'paint-the-stop': {
     rules: ['The TV shows an MRT station.', 'Tap its lines on your phone.', 'Wrong lines cost a point.'],
@@ -203,7 +209,7 @@ function showTitle() {
     el('section', { class: 'notice title' },
       el('h1', {}, 'SPG'),
       el('p', { class: 'full' }, 'Singapore Party Games'),
-      el('p', { class: 'say' }, 'Tonight’s activities are Lo Hei and Bak Kwa Grill. Attendance is encouraged.'),
+      el('p', { class: 'say' }, 'Tonight’s activities are Lo Hei, Bak Kwa Grill and Hu! Attendance is encouraged.'),
       begin),
   )
 }
@@ -309,6 +315,7 @@ function tutorialFor(id: GameId): TutorialInfo {
   switch (id) {
     case 'lo-hei': return loHeiTutorial()
     case 'bak-kwa': return new BakKwaPractice(playing, scenes[id], sound, send)
+    case 'hu': return huTutorial()
     case 'paint-the-stop': return paintTutorial()
   }
 }
@@ -317,6 +324,7 @@ function newGame(id: GameId): Minigame {
   switch (id) {
     case 'lo-hei': return new LoHei(playing, scenes[id], sound, ui, send, showResults)
     case 'bak-kwa': return new BakKwa(playing, scenes[id], sound, ui, send, showResults)
+    case 'hu': return new Hu(playing, scenes[id], sound, ui, send, showResults)
     case 'paint-the-stop':
       scenes[id].hideSigns()
       return new PaintTheStop(playing, sound, ui, send, showResults)

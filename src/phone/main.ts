@@ -8,6 +8,7 @@ import { isRoomCode, randomId, type TvMsg } from '../shared/protocol'
 import { ordinal } from '../shared/ranking'
 import { Synth } from '../shared/synth'
 import { BakKwaPhone } from '../games/bak-kwa/phone'
+import { HuPhone } from '../games/hu/phone'
 import { LoHeiPhone } from '../games/lo-hei/phone'
 import { PaintPhone } from '../games/paint-the-stop/phone'
 import { prepList } from '../games/lo-hei/rules'
@@ -38,6 +39,7 @@ const bakKwa = new BakKwaPhone({
   sound,
 })
 const paint = new PaintPhone({ show, send: (m) => socket.send(m), sound })
+const hu = new HuPhone({ show, send: (m) => socket.send(m), sound })
 // A game that isn't on ignores these.
 sensors.onMotion = (m) => {
   loHei.motion(m)
@@ -53,6 +55,7 @@ function stopGames() {
   loHei.stop()
   bakKwa.stop()
   paint.stop()
+  hu.stop()
 }
 
 function show(name: string, ...children: (Node | string)[]) {
@@ -154,6 +157,7 @@ function onTv(m: TvMsg) {
       return showStarting(m.ms)
   }
   if (m.t === 'pt-stop') paint.on(m)
+  else if (m.t === 'hu-turn' || m.t === 'hu-end') hu.on(m)
   else if (m.t === 'bk-hold' || m.t === 'bk-side' || m.t === 'bk-swap' || m.t === 'bk-rest') bakKwa.on(m)
   else loHei.on(m)
 }
@@ -177,7 +181,10 @@ function showLobby(name: string, lead: boolean, game: GameId) {
     el('div', { class: 'who' }, el('b', {}, name), button('Change name', () => socket.send({ t: 'rename' }), 'plain')),
   ]
   if (game === 'lo-hei') parts.push(el('div', { class: 'try' }, small('Practise here'), loHei.practise(practice)))
-  else if (game === 'paint-the-stop') {
+  else if (game === 'hu') {
+    loHei.stop()
+    parts.push(el('div', { class: 'try' }, big(GAMES[game].name), small('Wait for the mahjong tile that completes the hand. No shaking needed.')))
+  } else if (game === 'paint-the-stop') {
     loHei.stop()
     parts.push(el('div', { class: 'try' }, big(GAMES[game].name), small('Paint MRT stations in the colours of their lines. No shaking needed.')))
   } else {
@@ -185,7 +192,7 @@ function showLobby(name: string, lead: boolean, game: GameId) {
     parts.push(el('div', { class: 'try' }, big(GAMES[game].name), small(sensors.canTurn && canMove ? 'Your phone is the meat. You’ll flip it with both hands.' : 'Swipe to flip the meat.')))
   }
   if (!awake) parts.push(el('p', { class: 'small warn' }, 'This phone may go to sleep. Turn off low power mode, or set auto-lock to a few minutes.'))
-  if (canMove && game !== 'paint-the-stop')
+  if (canMove && (game === 'lo-hei' || game === 'bak-kwa'))
     parts.push(button('Motion not working? Use touch', () => {
       canMove = false
       sensors.stop()
@@ -211,7 +218,7 @@ function showTutorial(ready: boolean, game: GameId) {
   stopGames()
   now = game
   tutorial = new PhoneTutorial(
-    game === 'lo-hei' ? loHei.practise(practice) : game === 'bak-kwa' ? bakKwa.practise() : paint.practise(), ready, () => socket.send({ t: 'ready' }), game === 'bak-kwa')
+    game === 'lo-hei' ? loHei.practise(practice) : game === 'bak-kwa' ? bakKwa.practise() : game === 'hu' ? hu.practise() : paint.practise(), ready, () => socket.send({ t: 'ready' }), game === 'bak-kwa')
   show('tutorial', ...tutorial.nodes)
 }
 

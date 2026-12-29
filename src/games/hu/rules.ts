@@ -1,0 +1,355 @@
+import { PLAY_SECONDS } from '../../shared/format'
+import { button, endsRun, isNineGates, LIMIT, MINIMUM, worth, type Worth } from './doubles'
+import {
+  type Animal, ANIMAL_PAIRS, ANIMALS, countTiles, EAST, isDragon, isSuited, isWind, KINDS, numberOf, RED, suitOf, type Tile, waits, WONDERS,
+} from './tiles'
+
+/** How long there is to read a hand, how long each tile stays up, and how long the answer does. */
+export const READ_MS = 3500
+export const TURN_MS = 2000
+export const REVEAL_MS = 1500
+export const HANDS = 6
+/**
+ * When the winning tile comes, for the hands of one game before they are shuffled.
+ * Each adds up to 15 tiles, so every game is as long. Across the three, a tile
+ * that is still to come wins about one time in three, so that waiting tells nothing.
+ */
+export const WIN_AT = [[1, 1, 2, 2, 4, 5], [1, 1, 2, 3, 4, 4], [1, 1, 2, 3, 3, 5]]
+/** Taps this soon after a new tile were meant for the last one. */
+export const TOO_SOON_MS = 200
+
+for (const w of WIN_AT)
+  if (HANDS * (READ_MS + REVEAL_MS) + w.reduce((a, b) => a + b) * TURN_MS !== PLAY_SECONDS * 1000) throw new Error('The hands have to fill the minute')
+
+export const HU_POINTS = 2
+export const DOUBLES_POINTS = 1
+export const KONG_POINTS = 1
+
+/** What a player presses: how many doubles the hand is worth, or Kong. */
+export type Call = 1 | 2 | 3 | 4 | 5 | 'kong'
+export const CALLS: Call[] = [1, 2, 3, 4, 5, 'kong']
+export const isCall = (c: unknown): c is Call => CALLS.includes(c as Call)
+
+// ---- Which hands come up ----
+
+/** The hands of each step, how often they come up out of 100, and how many animals they have. */
+export const STEPS = {
+  warmUp: { 'dragon': [50, 0], 'triplets': [25, 0], 'half-flush': [25, 0] },
+  medium: { 'ping-hu': [30, 0], 'ping-hu-1': [20, 1], 'half-dragon': [25, 0], 'triplets-dragon': [25, 0] },
+  tricky: { 'no-tai': [30, 0], 'one-tile': [25, 1], 'ping-hu-2': [20, 2], 'full-flush': [25, 0] },
+  finale: { 'special': [50, 0], 'half-triplets': [25, 0], 'triplets-1': [25, 1] },
+} as const satisfies Record<string, Record<string, readonly [chance: number, animals: number]>>
+type Step = keyof typeof STEPS
+type KeyOf<T> = T extends unknown ? keyof T : never
+export type HandType = KeyOf<(typeof STEPS)[Step]>
+export const ORDER: Step[] = ['warmUp', 'medium', 'medium', 'tricky', 'tricky', 'finale']
+/** The special hands, all as likely as each other. */
+export const SPECIALS = ['Nine Gates', 'Thirteen Wonders', 'Big Four Winds', 'Big Three Dragons', 'Four Animals'] as const
+
+/** At least this many hands of a game can't be counted for good before the tiles start. */
+export const CHANGING = 3
+/** How many Kongs a game aims for. */
+const KONGS = 2
+
+// ---- A dealt hand ----
+
+export type Turn =
+  | { animal: Animal }
+  /** `worth` is there when the tile completes the hand, even if that is worth nothing. */
+  | { tile: Tile; kong: boolean; worth?: Worth }
+
+export interface Deal {
+  type: HandType
+  /** Thirteen tiles, sorted. */
+  hand: Tile[]
+  /** Already there at the start. */
+  animals: Animal[]
+  /** The last one wins. */
+  turns: Turn[]
+  worth: Worth
+}
+
+/** Whether calling Hu on this turn is right. */
+export const isHu = (t: Turn) => 'tile' in t && !!t.worth && t.worth.doubles >= MINIMUM
+
+type Random = () => number
+const int = (n: number, r: Random) => Math.floor(r() * n)
+const one = <T>(list: readonly T[], r: Random): T => list[int(list.length, r)]
+
+export function shuffle<T>(list: readonly T[], r: Random): T[] {
+  const out = [...list]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = int(i + 1, r)
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+// ---- Making hands ----
+
+const run = (suit: number, r: Random): Tile[] => {
+  const t = suit * 9 + int(7, r)
+  return [t, t + 1, t + 2]
+}
+const three = (t: Tile): Tile[] => [t, t, t]
+const two = (t: Tile): Tile[] => [t, t]
+const inSuit = (suit: number, r: Random) => suit * 9 + int(9, r)
+const suited = (r: Random) => int(27, r)
+const dragon = (r: Random) => RED + int(3, r)
+const honour = (r: Random) => EAST + int(7, r)
+/** A group in one suit, more often a run than not. */
+const group = (suit: number, r: Random, runs = 0.7) => (r() < runs ? run(suit, r) : three(inSuit(suit, r)))
+const times = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, make)
+
+interface Draft { full: Tile[]; win: Tile }
+
+/** A complete hand of about the right kind, and the tile to take out of it. `fits` turns down the wrong ones. */
+function draft(type: HandType, r: Random): Draft {
+  const s = int(3, r)
+  const any = (full: Tile[]): Draft => ({ full, win: one(full, r) })
+  const mixed = () => group(int(3, r), r)
+  switch (type) {
+    case 'dragon':
+      return any([...three(dragon(r)), ...times(3, mixed).flat(), ...two(suited(r))])
+    case 'triplets':
+    case 'triplets-1':
+      return any([...times(4, () => three(suited(r))).flat(), ...two(suited(r))])
+    case 'half-flush':
+      return any([...times(4, () => group(s, r)).flat(), ...two(honour(r))])
+    case 'half-dragon': {
+      const d = dragon(r)
+      return { full: [...three(d), ...times(3, () => group(s, r)).flat(), ...two(r() < 0.8 ? inSuit(s, r) : honour(r))], win: r() < 0.5 ? d : inSuit(s, r) }
+    }
+    case 'triplets-dragon': {
+      const d = dragon(r)
+      const full = [...three(d), ...times(3, () => three(suited(r))).flat(), ...two(suited(r))]
+      return { full, win: r() < 0.5 ? d : one(full, r) }
+    }
+    case 'ping-hu':
+    case 'ping-hu-1':
+    case 'ping-hu-2':
+    case 'one-tile':
+      return any([...times(4, () => run(int(3, r), r)).flat(), ...two(suited(r))])
+    case 'no-tai': {
+      const d = dragon(r)
+      return { full: [...three(d), ...times(3, mixed).flat(), ...two(suited(r))], win: d }
+    }
+    case 'full-flush':
+      return any([...times(4, () => group(s, r)).flat(), ...two(inSuit(s, r))])
+    case 'half-triplets':
+      return any([...times(4, () => three(inSuit(s, r))).flat(), ...two(dragon(r))])
+    case 'special':
+      throw new Error('Special hands are made one by one')
+  }
+}
+
+function special(name: (typeof SPECIALS)[number], r: Random): Draft {
+  const s = int(3, r)
+  switch (name) {
+    case 'Nine Gates': {
+      const win = inSuit(s, r)
+      return { full: [...[0, 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 8, 8].map((n) => s * 9 + n), win], win }
+    }
+    case 'Thirteen Wonders': {
+      // Half of them wait for any of the thirteen, and half for the only one missing.
+      const double = one(WONDERS, r)
+      return { full: [...WONDERS, double], win: r() < 0.5 ? double : one(WONDERS.filter((t) => t !== double), r) }
+    }
+    case 'Big Four Winds': {
+      // All four are there already, or a win could turn it into small four winds.
+      const pair = r() < 0.5 ? dragon(r) : suited(r)
+      return { full: [...[27, 28, 29, 30].flatMap(three), ...two(pair)], win: pair }
+    }
+    case 'Big Three Dragons': {
+      const rest = [...group(int(3, r), r), ...two(suited(r))]
+      return { full: [...[31, 32, 33].flatMap(three), ...rest], win: one(rest, r) }
+    }
+    case 'Four Animals':
+      return draft(one(['dragon', 'half-flush', 'one-tile'] as const, r), r)
+  }
+}
+
+/** The answer that a type is there for. */
+const ANSWER: Record<Exclude<HandType, 'special'>, number> = {
+  'dragon': 1, 'triplets': 2, 'half-flush': 2,
+  'ping-hu': 4, 'ping-hu-1': 2, 'half-dragon': 3, 'triplets-dragon': 3,
+  'no-tai': 1, 'one-tile': 1, 'ping-hu-2': 3, 'full-flush': 4,
+  'half-triplets': 4, 'triplets-1': 3,
+}
+
+const isPingHu = (type: HandType) => type.startsWith('ping-hu')
+
+/** Any way to win that players could argue about. */
+function arguable(hand: Tile[], tile: Tile, w: Worth): boolean {
+  if (!w.split) return false
+  const { groups, pair } = w.split
+  const threes = groups.filter((g) => !g.run)
+  // A set of winds only counts for some seats, and this game has no seats.
+  if (threes.some((g) => isWind(g.tile))) return true
+  // Small three dragons.
+  if (isDragon(pair) && threes.some((g) => isDragon(g.tile))) return true
+  // Four hidden triplets waiting for their pair are worth the limit to some.
+  if (threes.length === 4 && pair === tile) return true
+  // Ping hu should be waiting at both ends of a run.
+  if (w.parts.some(([name]) => name === 'Ping hu')) return isWind(pair) || pair === tile || !endsRun(groups, tile)
+  // Six pairs look like seven pairs, which only some people play.
+  return countTiles(hand).filter((n) => n >= 2).length >= 6
+}
+
+interface Candidate { hand: Tile[]; win: Tile; ways: Tile[]; worth: Worth }
+
+function candidate({ full, win }: Draft, animals: Animal[]): Candidate | undefined {
+  const at = full.indexOf(win)
+  if (at < 0 || countTiles(full).some((n) => n > 4)) return undefined
+  const hand = full.filter((_, i) => i !== at).sort((a, b) => a - b)
+  const ways = waits(hand)
+  const w = worth(hand, win, animals, ways)
+  return w && { hand, win, ways, worth: w }
+}
+
+/** `changing` asks for a hand where not every winning tile is worth the same. */
+function fits(type: HandType, c: Candidate, animals: Animal[], changing: boolean): boolean {
+  if (type === 'special') return true
+  const all = c.ways.map((t) => worth(c.hand, t, animals, c.ways)!)
+  if (all.some((w, i) => arguable(c.hand, c.ways[i], w)) || button(c.worth) !== ANSWER[type] || c.worth.special) return false
+  if (type === 'no-tai') return c.ways.length === 2 && all.some((w) => !w.doubles)
+  // Only that type is there to catch people out with a hand that's worth nothing.
+  if (all.some((w) => w.doubles < MINIMUM)) return false
+  if (type === 'dragon' || type === 'half-flush' || type === 'one-tile') return c.ways.length === 1
+  if (isPingHu(type)) return all.every((w) => w.parts.some(([name]) => name === 'Ping hu'))
+  return !changing || new Set(all.map(button)).size > 1
+}
+
+/** One from each pair, so that no pair is ever complete. */
+const pickAnimals = (n: number, r: Random) => shuffle(ANIMAL_PAIRS.map((p) => one(p, r)), r).slice(0, n)
+
+/** Triplets that can take their fourth without changing what the hand waits for. */
+export function kongs(hand: readonly Tile[], ways = waits(hand)): Tile[] {
+  return countTiles(hand).flatMap((n, t) => {
+    if (n !== 3 || ways.includes(t)) return []
+    return waits(hand.filter((x) => x !== t)).join() === ways.join() ? [t] : []
+  })
+}
+
+/** Tiles that do nothing for a hand: the near misses first, then any others. */
+function others(hand: Tile[], ways: Tile[], r: Random): { near: Tile[]; easy: Tile[] } {
+  const held = countTiles(hand)
+  const dead = Array.from({ length: KINDS }, (_, t) => t).filter((t) => held[t] < 3 && !ways.includes(t))
+  const close = (t: Tile) => ways.some((w) =>
+    isSuited(w) && isSuited(t) ? numberOf(w) === numberOf(t) || (suitOf(w) === suitOf(t) && Math.abs(w - t) <= 2) : !isSuited(w) && !isSuited(t))
+  return { near: shuffle(dead.filter(close), r), easy: shuffle(dead.filter((t) => !close(t)), r) }
+}
+
+/** Deals one hand whose winning tile comes as number `winAt`. */
+export function deal(type: HandType, winAt: number, { changing = false, kong = false, name = undefined as (typeof SPECIALS)[number] | undefined }, random: Random = Math.random): Deal {
+  const pick = name ?? one(SPECIALS.filter((s) => winAt > 1 || s !== 'Four Animals'), random)
+  const four = type === 'special' && pick === 'Four Animals'
+  const count = Object.values(STEPS).flatMap((s) => Object.entries(s)).find(([t]) => t === type)![1][1]
+  const animals = four ? shuffle(ANIMALS, random) : pickAnimals(count, random)
+  for (let tries = 0; tries < 200_000; tries++) {
+    const c = candidate(type === 'special' ? special(pick, random) : draft(type, random), animals)
+    if (!c || !fits(type, c, animals, changing) || (type === 'special' && c.worth.special !== pick)) continue
+    const spare = kongs(c.hand, c.ways)
+    if (kong && !spare.length) continue
+    // The fourth animal always arrives later. Of the others, about half do.
+    const free = winAt - 1 - (kong ? 1 : 0) - (type === 'no-tai' ? 1 : 0)
+    const late = four ? 1 : Math.min(free, animals.filter(() => random() < 0.5).length)
+    const start = animals.slice(0, animals.length - late)
+    const { near, easy } = others(c.hand, c.ways, random)
+    const middle: Turn[] = animals.slice(start.length).map((animal) => ({ animal }))
+    if (kong) middle.push({ tile: one(spare, random), kong: true })
+    if (type === 'no-tai') {
+      const trap = c.ways.find((t) => t !== c.win)!
+      middle.push({ tile: trap, kong: false, worth: worth(c.hand, trap, animals, c.ways) })
+    }
+    while (middle.length < winAt - 1) {
+      const from = near.length && (!easy.length || random() < 0.67) ? near : easy
+      if (!from.length) break
+      middle.push({ tile: from.pop()!, kong: false })
+    }
+    if (middle.length < winAt - 1) continue
+    return { type, hand: c.hand, animals: start, turns: [...shuffle(middle, random), { tile: c.win, kong: false, worth: c.worth }], worth: c.worth }
+  }
+  throw new Error(`No ${type} hand found`)
+}
+
+const chances = (step: Step) => Object.entries(STEPS[step]) as [HandType, readonly [number, number]][]
+
+/** Picks types for a step by their chances, without repeating any. */
+function pickType(step: Step, taken: HandType[], r: Random): HandType {
+  const open = chances(step).filter(([t]) => !taken.includes(t))
+  let at = r() * open.reduce((sum, [, [c]]) => sum + c, 0)
+  return (open.find(([, [c]]) => (at -= c) < 0) ?? open[open.length - 1])[0]
+}
+
+/** These change by themselves, because of an animal or a tile that isn't worth enough. */
+const CHANGES: HandType[] = ['ping-hu-1', 'ping-hu-2', 'one-tile', 'no-tai', 'triplets-1', 'half-triplets']
+/** These can be dealt so that the count depends on the tile. */
+const CAN_CHANGE: HandType[] = ['half-dragon', 'triplets-dragon', 'full-flush']
+const CAN_KONG: HandType[] = ['dragon', 'half-dragon', 'triplets-dragon', 'half-triplets', 'triplets', 'triplets-1']
+
+/** The six hands of one game. */
+export function dealGame(random: Random = Math.random): Deal[] {
+  const types: HandType[] = []
+  for (const step of ORDER) types.push(pickType(step, types, random))
+  const name = one(SPECIALS, random)
+  const needsTurn = (t: HandType, winAt: number) => winAt > 1 || (t !== 'no-tai' && !(t === 'special' && name === 'Four Animals'))
+  let winAt = shuffle(one(WIN_AT, random), random)
+  while (!types.every((t, i) => needsTurn(t, winAt[i]))) winAt = shuffle(winAt, random)
+
+  let need = CHANGING - types.filter((t) => CHANGES.includes(t)).length
+  const changing = types.map((t) => CAN_CHANGE.includes(t) && need-- > 0)
+  const withKong = shuffle(types.map((_, i) => i).filter((i) => winAt[i] > 1 && CAN_KONG.includes(types[i])), random).slice(0, KONGS)
+  return types.map((t, i) => deal(t, winAt[i], { changing: changing[i], kong: withKong.includes(i), name: t === 'special' ? name : undefined }, random))
+}
+
+// ---- Points ----
+
+export type Outcome = 'hu' | 'exact' | 'kong' | 'false-hu' | 'no-tai' | 'false-kong'
+
+/** What a call was worth on one turn. */
+export function judge(turn: Turn, call: Call): Outcome {
+  if (call === 'kong') return 'tile' in turn && turn.kong ? 'kong' : 'false-kong'
+  if (isHu(turn)) return button((turn as { worth: Worth }).worth) === call ? 'exact' : 'hu'
+  return 'tile' in turn && turn.worth ? 'no-tai' : 'false-hu'
+}
+
+export const isWrong = (o: Outcome) => o === 'false-hu' || o === 'no-tai' || o === 'false-kong'
+export const POINTS: Record<Outcome, number> = {
+  'hu': HU_POINTS, 'exact': HU_POINTS + DOUBLES_POINTS, 'kong': KONG_POINTS, 'false-hu': 0, 'no-tai': 0, 'false-kong': 0,
+}
+
+/** One player's calls for each turn of a hand. After a wrong one, the rest of the hand doesn't count. */
+export function outcomes(d: Deal, calls: readonly (Call | undefined)[]): (Outcome | undefined)[] {
+  let out = false
+  return d.turns.map((turn, i) => {
+    const call = calls[i]
+    if (out || !call) return undefined
+    const o = judge(turn, call)
+    out = isWrong(o)
+    return o
+  })
+}
+
+/** The total, and for a tie, who counted more doubles right. Nobody is paid for speed. */
+export function result(deals: readonly Deal[], calls: readonly (readonly (Call | undefined)[])[]): { score: number; tieBreak: number } {
+  const all = deals.flatMap((d, i) => outcomes(d, calls[i])).filter((o) => o !== undefined)
+  return { score: all.reduce((sum, o) => sum + POINTS[o], 0), tieBreak: all.filter((o) => o === 'exact').length }
+}
+
+// ---- Bots ----
+
+const BOT = { hu: 0.5, exact: 0.35, kong: 0.3, trapped: 0.25, falseHu: 0.04 }
+
+/** What a bot presses on each turn of a hand. */
+export function botCalls(d: Deal, random: Random = Math.random): (Call | undefined)[] {
+  const guess = () => (1 + int(5, random)) as Call
+  return d.turns.map((t) => {
+    if (isHu(t)) return random() > BOT.hu ? undefined : random() < BOT.exact ? (button(d.worth) as Call) : guess()
+    if ('animal' in t) return undefined
+    if (t.kong) return random() < BOT.kong ? 'kong' : undefined
+    return random() < (t.worth ? BOT.trapped : BOT.falseHu) ? guess() : undefined
+  })
+}
+
+export { button, isNineGates, LIMIT }

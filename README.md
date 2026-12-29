@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei** and **Bak Kwa Grill**, with **Paint the Stop** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei**, **Bak Kwa Grill** and **Hu!**, with **Paint the Stop** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo Hei
 
@@ -39,6 +39,30 @@ Your phone is the slice of bak kwa. Hold it flat and sideways so that its words 
 - How fast you flip is never measured. The time counts from when the phone starts to move, so slow and safe scores the same.
 
 The most points after a minute wins, and a tie goes to whoever had more perfect sides. A phone that can't feel itself turning swipes to flip and taps to lift.
+
+## Hu!
+
+Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles landing one at a time. When one completes the hand, press how many doubles (tai) it is worth: 1, 2, 3, 4 or 5+.
+
+- There are 6 hands in a minute. Each has 3.5 seconds to read it, 2 seconds for each tile and 1.5 seconds for the answer.
+- A Hu in time is worth 2 points, and the right doubles 1 more. Speed earns nothing.
+- Press **Kong** for 1 point when a tile is the fourth of a kind. If that tile also wins, only Hu is right.
+- A wrong press earns nothing and sits you out for the rest of that hand. The TV shows who pressed only once the tile's time is up.
+- A hand needs at least 1 double. A tile that completes a hand worth nothing is a trap, and the hand carries on.
+- Animal tiles add 1 double each. They are there from the start or take the place of a tile. Cat and mouse never come together, and neither do rooster and centipede, except in the Four Animals hand.
+
+| Doubles | |
+| --- | --- |
+| Each set of dragons, each animal | 1 |
+| All triplets | 2 |
+| Half flush: one suit and honours | 2 |
+| Full flush: one suit only | 4 |
+| Ping hu: all runs, waiting for two or more tiles, and no pair of dragons | 4, or 1 with an animal |
+| Nine Gates, Thirteen Wonders, Big Four Winds, Big Three Dragons, Four Animals | 5+ |
+
+The hands get harder: a warm-up, two medium, two tricky and a finale, which is one of the five special hands half the time. The winning tile is the 1st to the 5th to land. The tutorial leaves out the special hands. Hands that players could argue about, such as four hidden triplets or a set of winds, never come up.
+
+The most points wins, a tie goes to whoever got more doubles right, and after that they share the win.
 
 ## Paint the Stop
 
@@ -87,12 +111,15 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/games/lo-hei/` | Lo Hei. |
 | `src/tv/tutorial.ts` | The tutorial before every minigame. Each game supplies its own steps. |
 | `src/games/bak-kwa/` | Bak Kwa Grill. |
+| `src/games/hu/` | Hu! |
 | `src/games/paint-the-stop/` | Paint the Stop. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
 To tune Lo Hei, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
 
 To tune Bak Kwa Grill, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
+
+To tune Hu!, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
 
 To tune Paint the Stop, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
