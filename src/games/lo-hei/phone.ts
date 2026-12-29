@@ -165,14 +165,14 @@ export class LoHeiPhone implements PhoneGame {
     frame()
   }
 
-  // ---- Practice, in the lobby and the tutorial ----
-
   lobby() {
-    return this.practise()
+    return 'Make your own plate of yusheng. Copy the moves, plate what the TV shows, then toss.'
   }
 
+  // ---- Practice, in the tutorial ----
+
   practise(): HTMLElement {
-    // Being sent the lobby again, say after a rename, shouldn't restart a try.
+    // Being sent the tutorial again shouldn't restart a try.
     if (this.mode !== 'practice') {
       this.mode = 'practice'
       this.list = this.lessons

@@ -39,8 +39,8 @@ sensors.onMotion = (m) => ALL_GAME_IDS.forEach((id) => games[id].motion?.(m))
 preventZoom()
 watchFingers((t) => ALL_GAME_IDS.forEach((id) => games[id].touch?.(t)))
 
-function stopGames(except?: GameId) {
-  for (const id of ALL_GAME_IDS) if (id !== except) games[id].stop()
+function stopGames() {
+  for (const id of ALL_GAME_IDS) games[id].stop()
 }
 
 function show(name: string, ...children: (Node | string)[]) {
@@ -187,9 +187,7 @@ function showEasel() {
 function showLobby() {
   const { name, lead, game, color, ink } = lobby
   now = game
-  // The chosen one may already be practising here.
-  stopGames(game)
-  const practice = games[game].lobby()
+  stopGames()
   const face = avatarCanvas()
   drawAvatar(face, avatar, color, ink)
   const me = el('button', { class: 'me', 'aria-label': 'Draw your avatar' }, face)
@@ -200,16 +198,11 @@ function showLobby() {
         el('p', {},
           button(avatar.length ? 'Redraw' : 'Draw', showEasel, 'plain'),
           button('Change name', () => socket.send({ t: 'rename' }), 'plain')))),
-    el('div', { class: 'try' }, ...(typeof practice === 'string' ? [big(GAMES[game].name), small(practice)] : [small('Practise here'), practice])),
+    el('div', { class: 'try' }, big(GAMES[game].name), small(games[game].lobby())),
   ]
   if (!awake) parts.push(el('p', { class: 'small warn' }, 'This phone may go to sleep. Turn off low power mode, or set auto-lock to a few minutes.'))
   if (canMove && games[game].usesMotion)
-    parts.push(button('Motion not working? Use touch', () => {
-      canMove = false
-      sensors.stop()
-      games[game].motionOff?.()
-      showLobby()
-    }, 'plain'))
+    parts.push(useTouch(showLobby))
   if (lead) {
     const other = otherGame(game)
     parts.push(
@@ -217,6 +210,14 @@ function showLobby() {
       button(`Play ${GAMES[other].name} instead`, () => socket.send({ t: 'choose', game: other }), 'plain'))
   } else parts.push(small('The first guest starts the game.'))
   show('lobby', ...parts)
+}
+
+function useTouch(then: () => void) {
+  return button('Motion not working? Use touch', () => {
+    canMove = false
+    sensors.stop()
+    then()
+  }, 'plain')
 }
 
 let tutorial: PhoneTutorial | undefined
@@ -227,7 +228,16 @@ function showTutorial(ready: boolean, game: GameId) {
   stopGames()
   now = game
   tutorial = new PhoneTutorial(games[game].practise(), ready, () => socket.send({ t: 'ready' }), games[game].readyInside)
-  show('tutorial', ...tutorial.nodes)
+  const parts = [...tutorial.nodes]
+  // Trying the moves is how you find out. A phone held sideways has no room for this.
+  if (canMove && games[game].usesMotion && !games[game].readyInside) {
+    const touch = useTouch(() => {
+      games[game].motionOff?.()
+      touch.remove()
+    })
+    parts.push(touch)
+  }
+  show('tutorial', ...parts)
 }
 
 function showStarting(ms: number) {

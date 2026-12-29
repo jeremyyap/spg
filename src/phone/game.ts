@@ -18,8 +18,8 @@ export type Final = Extract<TvMsg, { t: 'final' }>
 
 /** The phone's side of a minigame. One is made for each game when the page loads, and only one is on at a time. */
 export interface PhoneGame {
-  /** A line for the lobby, or something to practise on there. */
-  lobby(): string | HTMLElement
+  /** A line for the lobby. */
+  lobby(): string
   /** What to try during the tutorial. */
   practise(): HTMLElement
   /** A message from this game on the TV. */
@@ -27,7 +27,7 @@ export interface PhoneGame {
   /** Something else takes over the phone. */
   stop(): void
 
-  /** Offers the touch version in the lobby. */
+  /** Offers the touch version in the lobby and the tutorial. */
   readonly usesMotion?: boolean
   /** Puts the Ready button inside the practice, for a phone held sideways. */
   readonly readyInside?: boolean
@@ -35,7 +35,7 @@ export interface PhoneGame {
   getReady?(clock: HTMLElement): HTMLElement
   motion?(m: Motion): void
   touch?(t: Touch): void
-  /** The player has switched to touch. */
+  /** The player has switched to touch during the tutorial. */
   motionOff?(): void
   /** Its own results, for a game that sends `mine`. `extra` is the buttons for what comes next. */
   results?(m: Final, ...extra: Node[]): void
