@@ -1,0 +1,19 @@
+/* On the TV */
+.fu-cue { position: absolute; left: 50%; bottom: calc(var(--u) * .5); translate: -50% 0; display: flex; align-items: center; gap: calc(var(--u) * .8); padding: calc(var(--u) * .35) calc(var(--u) * 1.1) calc(var(--u) * .35) calc(var(--u) * .6); background: var(--paper); color: #1c1a1f; white-space: nowrap; }
+.fu-cue b { font-size: min(calc(var(--u) * 1.9), var(--w) * .058); line-height: 1; font-weight: 900; }
+.fu-cue svg { width: calc(var(--u) * 3.6); height: calc(var(--u) * 3.6); padding: calc(var(--u) * .3); background: #cf1f24; fill: #ffd668; }
+.fu .phase { display: flex; align-items: center; gap: .5em; }
+.fu .phase svg { width: calc(var(--u) * 4.8); height: calc(var(--u) * 4.8); fill: #ffd668; }
+.fu-cue:empty { display: none; }
+.pop.fu-pop { top: auto; right: 0; bottom: calc(var(--u) * .4); left: 0; width: fit-content; margin: auto; transform-origin: bottom; }
+.live .pop.fu-pop { bottom: calc(var(--u) * 5.2); }
+
+/* On the phone */
+[data-screen='fu'] { background: #cf1f24; color: #ffd668; }
+[data-screen='fu'] #ui { border: 1.1rem solid var(--c); }
+.fu-dial { width: min(80vw, 56vh); aspect-ratio: 1; border-radius: 50%; border: .8rem solid currentColor; display: grid; place-items: center; }
+.fu-dial i { width: 14%; aspect-ratio: 1; border-radius: 50%; background: currentColor; translate: 0 -260%; }
+.fu-buttons { display: flex; gap: .7rem; width: 100%; max-width: 26rem; }
+.fu-buttons button { flex: 1; min-height: 4rem; background: var(--paper); color: var(--ink); font-size: 1.2rem; font-weight: 800; }
+.fu-moves { list-style: none; padding: 0; display: grid; gap: .9rem; font-size: 1.25rem; font-weight: 600; line-height: 1.2; }
+.fu-moves b { font-weight: 900; }

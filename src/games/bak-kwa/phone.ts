@@ -1,5 +1,6 @@
 import { el } from '../../shared/dom'
 import type { PhoneGame, PhoneScreen } from '../../phone/game'
+import { pageRight } from '../../phone/sensors'
 import type { Motion, Touch, Vec } from '../lo-hei/gestures'
 import { FlipReader, SwipeReader } from './flips'
 import type { BakKwaPhoneMsg, BakKwaTvMsg } from './messages'
@@ -10,9 +11,7 @@ import type { Move } from './rules'
  * side, seen from the phone: x is right and y is up when it is held upright.
  */
 function screenRight(): { right: Vec; long: Vec; text: Vec } {
-  // Some iPhones have `screen.orientation.angle` the other way round. The older one is the same everywhere.
-  const angle = ((window as { orientation?: number }).orientation ?? screen.orientation?.angle ?? 0) + 360
-  const right = ([[1, 0, 0], [0, -1, 0], [-1, 0, 0], [0, 1, 0]] as Vec[])[Math.round(angle / 90) % 4]
+  const right = pageRight()
   // The page and its angle don't change at the same moment, so only believe a wide page that is on its side.
   const wide = innerWidth > innerHeight && right[1] !== 0
   // An upright page turns its text a quarter to the right. See `.turned`.

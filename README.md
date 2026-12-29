@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip** and **Waiting for Hu**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu** and **What the Fu**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo-Prep
 
@@ -66,6 +66,35 @@ Any kind of hand can come up in any round, but never twice in a game. Half the t
 
 The most points wins, a tie goes to whoever got more doubles right, and after that they share the win.
 
+## What the Fu
+
+The phone is a 福 paper, and everyone hangs theirs upside down for the new year. The TV shows a front door for each player, with their paper on it. The phone shows only a plain sheet, so there's no way around looking at the TV.
+
+| Do this | To |
+| --- | --- |
+| Turn the phone like a steering wheel | Straighten the paper |
+| Tap | Stick it, and go on to the next door |
+| Swipe | Throw it away |
+| Tip the phone until it is edge-on, about 60 degrees, and bring it back | Turn the paper over |
+
+| Paper | Points |
+| --- | --- |
+| Upside down, at most 5 degrees off | 3 |
+| At most 14 degrees off | 2 |
+| At most 35 degrees off | 1 |
+| Anything else, a blank side or a misprint | 0 |
+| A misprint, thrown away | 1 |
+
+Everyone gets the same papers in the same order, as many as they can hang in a minute. How far to turn is different for each one, up to 90 degrees either way from how the phone was held at the start.
+
+- **Papers 1 to 6** have at most one twist, and the first has none. A lantern swings in front of the door, the paper comes blank side up, or it is a misprint.
+- **Papers 7 to 12** can have more than one.
+- **Paper 13** is the first one in a mirror, where the paper turns the wrong way. After that, anything can come together, except a misprint in a mirror, because there it would look right.
+
+About one paper in eight is a misprint: mirrored, with an X in the window, without its dot, or with one half the other way up. A correct 福 stays at the top of the TV to compare with. The tutorial leaves out the lantern and the mirror.
+
+The most points wins, and a tie goes to whoever hung more papers straight. A phone without motion gets a dial to drag and two buttons.
+
 ## Whose Line Is It
 
 This one is hidden until the rest of its pack is ready. Open the TV page with `/?all` to play it. To show it to everyone, take out its `hidden: true` in `src/shared/games.ts`.
@@ -118,6 +147,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/tv/players.ts` | The row of player cards along the bottom of the TV: names, scores, and labels that jump up. Any minigame can use it. |
 | `src/games/bak-kwa/` | Bak Flip. |
 | `src/games/hu/` | Waiting for Hu |
+| `src/games/fu/` | What the Fu. |
 | `src/games/paint-the-stop/` | Whose Line Is It. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
@@ -126,6 +156,8 @@ To tune Lo-Prep, change the times in `rules.ts`, the effort each action takes at
 To tune Bak Flip, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
 
 To tune Waiting for Hu, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
+
+To tune What the Fu, change the stages, the points and how often each twist comes up in `rules.ts`, and what counts as a tip, a tap or a swipe at the top of each part of `reader.ts`. How good the bots are is in `planBot` in `game.ts`.
 
 To tune Whose Line Is It, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
