@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
+import { beginFrame, cell, damp, fillPlace, type PartyScene, type Rect } from '../../tv/stage'
 import { type Face, face } from './art'
 import type { finished } from './rules'
 import { isSuited, suitOf, type Tile } from './tiles'
@@ -45,7 +45,7 @@ function felt() {
   return t
 }
 
-/** A mahjong table from above. In the lobby everyone gets a tile on a mat in their own colour. */
+/** A mahjong table from above. In the lobby everyone gets a tile. */
 export class HuScene implements PartyScene {
   private readonly scene = new THREE.Scene()
   private readonly camera = new THREE.PerspectiveCamera(25, 1, 10, 400)
@@ -59,8 +59,12 @@ export class HuScene implements PartyScene {
   /** Shows which tile won. */
   private readonly glow = new THREE.Mesh(new RoundedBoxGeometry(SIZE.w + 1.1, SIZE.h + 1.1, 0.5, 3, 0.25), new THREE.MeshBasicMaterial({ color: 0xffc91f }))
 
-  /** The mats of the lobby. */
-  private mats: { group: THREE.Group; w: number; h: number }[] = []
+  /** The places of the lobby, each with a tile or more of this size. */
+  private seats: { group: THREE.Group; color: string; w: number }[] = []
+  private readonly table = new THREE.Mesh<THREE.PlaneGeometry, THREE.Material>(new THREE.PlaneGeometry(500, 500))
+  private readonly felt = new THREE.MeshStandardMaterial({ map: felt(), roughness: 1 })
+  /** Leaves only the shadows, on the colour of a place. */
+  private readonly bare = new THREE.ShadowMaterial({ opacity: 0.25 })
   private pieces: Piece[] = []
   private hand: Piece[] = []
   private pets: Piece[] = []
@@ -71,8 +75,7 @@ export class HuScene implements PartyScene {
   private area: Rect = { x: 0, y: 0, w: 1, h: 1 }
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
-    const table = new THREE.Mesh(new THREE.PlaneGeometry(500, 500), new THREE.MeshStandardMaterial({ map: felt(), roughness: 1 }))
-    table.receiveShadow = true
+    this.table.receiveShadow = true
     this.sun.position.set(-40, 60, 90)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
@@ -80,7 +83,7 @@ export class HuScene implements PartyScene {
     this.sun.shadow.bias = -0.0008
     Object.assign(this.sun.shadow.camera, { left: -75, right: 75, top: 60, bottom: -60, near: 10, far: 220 })
     this.glow.visible = false
-    this.scene.add(table, this.sun, new THREE.HemisphereLight(0xffffff, 0xb8c8bc, 2.1), this.glow)
+    this.scene.add(this.table, this.sun, new THREE.HemisphereLight(0xffffff, 0xb8c8bc, 2.1), this.glow)
     this.camera.position.set(0, -14, FAR)
     this.camera.lookAt(0, 0, 0)
   }
@@ -107,9 +110,9 @@ export class HuScene implements PartyScene {
 
   private clear() {
     this.pieces.forEach((p) => this.scene.remove(p.group))
-    this.mats.forEach((m) => this.scene.remove(m.group))
+    this.seats.forEach((p) => this.scene.remove(p.group))
     this.pieces = []
-    this.mats = []
+    this.seats = []
     this.hand = []
     this.pets = []
     this.aside = []
@@ -118,11 +121,9 @@ export class HuScene implements PartyScene {
     this.glow.visible = false
   }
 
-  private mat(color: string, w: number, h: number, tiles: THREE.Group[]) {
-    const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, 0.4, 3, 0.2), new THREE.MeshStandardMaterial({ color, roughness: 0.9 }))
-    m.receiveShadow = true
-    const group = new THREE.Group().add(m, ...tiles)
-    this.mats.push({ group, w, h })
+  private place(color: string, w: number, tiles: THREE.Group[]) {
+    const group = new THREE.Group().add(...tiles)
+    this.seats.push({ group, color, w })
     this.scene.add(group)
   }
 
@@ -138,7 +139,7 @@ export class HuScene implements PartyScene {
   addPlace(color: string) {
     const t = this.tile(FACES[this.colors.length % FACES.length])
     this.colors.push(color)
-    this.mat(color, SIZE.w + 5, SIZE.h + 5, [t])
+    this.place(color, SIZE.w, [t])
   }
 
   showSample() {
@@ -148,7 +149,7 @@ export class HuScene implements PartyScene {
       t.position.x = (i - 1) * STEP
       return t
     })
-    this.mat('#d7232b', STEP * 3 + 4, SIZE.h + 5, tiles)
+    this.place('#1f6f50', STEP * 3, tiles)
   }
 
   setArea(area: Rect) {
@@ -156,7 +157,7 @@ export class HuScene implements PartyScene {
   }
 
   rect(i: number): Rect {
-    return cell(this.area, this.mats.length, i)
+    return cell(this.area, this.seats.length, i)
   }
 
   /** Only the table, because the hands of the game go on top of it. */
@@ -251,11 +252,10 @@ export class HuScene implements PartyScene {
     this.camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(H / u / 2 / FAR))
     this.camera.updateProjectionMatrix()
 
-    this.mats.forEach((m, i) => {
+    this.seats.forEach((p, i) => {
       const r = this.rect(i)
-      const size = Math.min(1.5, (r.w / u) * 0.78 / m.w, (r.h / u) * 0.66 / m.h)
-      m.group.position.set((r.x + r.w / 2 - W / 2) / u, (H / 2 - r.y - r.h / 2) / u, 0)
-      m.group.scale.setScalar(size)
+      p.group.position.set((r.x + r.w / 2 - W / 2) / u, (H / 2 - r.y - r.h / 2) / u, 0)
+      p.group.scale.setScalar(Math.min(2.8, (r.w / u) * 0.62 / p.w, (r.h / u) * 0.6 / SIZE.h))
     })
     for (const p of this.pieces) {
       if ((p.wait -= dt) > 0) continue
@@ -273,6 +273,12 @@ export class HuScene implements PartyScene {
       this.glow.scale.copy(group.scale)
     }
     this.renderer.setViewport(0, 0, W, H)
+    this.table.material = this.seats.length ? this.bare : this.felt
+    this.seats.forEach((p, i) => {
+      fillPlace(this.renderer, this.rect(i), p.color)
+      this.renderer.render(this.scene, this.camera)
+    })
+    if (this.seats.length) return
     this.renderer.setScissor(0, 0, W, H)
     this.renderer.render(this.scene, this.camera)
   }

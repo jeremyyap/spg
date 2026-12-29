@@ -3,7 +3,11 @@ import * as THREE from 'three'
 /** Part of the screen, in CSS pixels from the top left. */
 export interface Rect { x: number; y: number; w: number; h: number }
 
-/** A minigame's 3D view, with a place on the screen for each player. */
+/**
+ * A minigame's 3D view, with a place on the screen for each player. In the lobby
+ * every place is filled with its player's colour, and the rest of the screen stays
+ * empty, so that the lobby looks the same whichever game is chosen.
+ */
 export interface PartyScene {
   setPlaces(colors: string[]): void
   addPlace(color: string): void
@@ -45,6 +49,20 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
   renderer.setClearColor(0xfff8e9)
   return renderer
+}
+
+/** Fills a place with its player's colour. After this, only that part of the screen is drawn on. */
+export function fillPlace(renderer: THREE.WebGLRenderer, r: Rect, color: THREE.ColorRepresentation) {
+  const H = renderer.domElement.clientHeight
+  const x = Math.round(r.x)
+  const y = Math.round(r.y)
+  const w = Math.max(1, Math.round(r.x + r.w) - x)
+  const h = Math.max(1, Math.round(r.y + r.h) - y)
+  const before = renderer.getClearColor(new THREE.Color())
+  renderer.setScissor(x, H - y - h, w, h)
+  renderer.setClearColor(color)
+  renderer.clear()
+  renderer.setClearColor(before)
 }
 
 /** Clears the screen and gets ready to draw one place at a time. Returns the size in CSS pixels. */

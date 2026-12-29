@@ -1,11 +1,14 @@
 import * as THREE from 'three'
-import { beginFrame, cell, type PartyScene, type Rect } from '../../tv/stage'
+import { beginFrame, cell, fillPlace, type PartyScene, type Rect } from '../../tv/stage'
+import { LINE_COLORS } from './lines'
 
 /** Sizes in hundredths of the screen's width, like the text on top. See tv.css. */
 const FLOOR = 14
 const EDGE = 1.1
 const TILE = { w: 12.5, h: 6.25 }
 const SIGN = { w: 21, h: 6.6, rim: 0.6 }
+/** The painted sign that shows before anyone joins. */
+const SAMPLE = { color: '#2f5fd0', left: LINE_COLORS.EW.color, right: LINE_COLORS.CC.color }
 
 const flat = (color: number | string) => new THREE.MeshBasicMaterial({ color })
 
@@ -38,7 +41,36 @@ function tiles() {
   return t
 }
 
-/** A station platform, seen straight on. In the lobby everyone gets a sign in their own colour. */
+/** Two lines side by side, for the inside of a sign. */
+function stripes() {
+  const c = document.createElement('canvas')
+  c.width = 512
+  c.height = 128
+  const g = c.getContext('2d')!
+  const half = (color: string, from: number, to: number) => {
+    g.fillStyle = color
+    g.beginPath()
+    // At a slant, like the signs in the game.
+    g.moveTo(from + 12, 0)
+    g.lineTo(to + 12, 0)
+    g.lineTo(to - 12, 128)
+    g.lineTo(from - 12, 128)
+    g.fill()
+  }
+  g.fillStyle = '#fff8e9'
+  g.fillRect(0, 0, 512, 128)
+  half(SAMPLE.left, -20, 252)
+  half(SAMPLE.right, 260, 540)
+  const t = new THREE.CanvasTexture(c)
+  t.colorSpace = THREE.SRGBColorSpace
+  // The page counts down from the top, and a capsule is centred on its origin.
+  t.flipY = false
+  t.repeat.set((SIGN.h - 2 * SIGN.rim) / (SIGN.w - 2 * SIGN.rim), 1)
+  t.offset.set(0.5, 0.5)
+  return t
+}
+
+/** A station platform, seen straight on. In the lobby everyone gets a blank sign. */
 export class PaintScene implements PartyScene {
   private readonly scene = new THREE.Scene()
   /** In CSS pixels from the top left, like the page. */
@@ -49,7 +81,8 @@ export class PaintScene implements PartyScene {
   private readonly edge = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), flat(0xf2c21b))
   private readonly outer = capsule(SIGN.w / SIGN.h)
   private readonly inner = capsule((SIGN.w - 2 * SIGN.rim) / (SIGN.h - 2 * SIGN.rim))
-  private signs: THREE.Group[] = []
+  private readonly stripes = stripes()
+  private readonly signs: { group: THREE.Group; color: string }[] = []
   private showSigns = true
   private area: Rect = { x: 0, y: 0, w: 1, h: 1 }
 
@@ -63,27 +96,28 @@ export class PaintScene implements PartyScene {
   }
 
   setPlaces(colors: string[]) {
-    this.signs.forEach((s) => {
-      this.scene.remove(s)
-      s.children.forEach((c) => ((c as THREE.Mesh).material as THREE.Material).dispose())
-    })
-    this.signs = []
+    for (const { group } of this.signs.splice(0)) {
+      this.scene.remove(group)
+      group.children.forEach((c) => ((c as THREE.Mesh).material as THREE.Material).dispose())
+    }
     this.showSigns = true
     colors.forEach((c) => this.addPlace(c))
   }
 
   addPlace(color: string) {
     const rim = new THREE.Mesh(this.outer, flat(0x1c1a1f))
-    const paint = new THREE.Mesh(this.inner, flat(color))
+    const paint = new THREE.Mesh(this.inner, flat(0xffffff))
     paint.position.z = 0.5
     for (const m of [rim, paint]) m.material.side = THREE.DoubleSide
-    const sign = new THREE.Group().add(rim, paint)
-    this.signs.push(sign)
-    this.scene.add(sign)
+    const group = new THREE.Group().add(rim, paint)
+    this.signs.push({ group, color })
+    this.scene.add(group)
   }
 
   showSample() {
-    this.setPlaces(['#ffffff'])
+    this.setPlaces([SAMPLE.color])
+    const paint = this.signs[0].group.children[1] as THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>
+    paint.material.map = this.stripes
   }
 
   /** The stops and the ranking go over the wall instead. */
@@ -117,15 +151,21 @@ export class PaintScene implements PartyScene {
     this.wall.repeat.set(W / (u * TILE.w), H / (u * TILE.h))
     box(this.floor, H - FLOOR * u, FLOOR * u)
     box(this.edge, H - (FLOOR + EDGE) * u, EDGE * u)
-    this.signs.forEach((s, i) => {
-      s.visible = this.showSigns
-      const r = this.rect(i)
-      const size = Math.min(u, (r.w * 0.86) / SIGN.w, (r.h * 0.5) / SIGN.h)
-      s.position.set(r.x + r.w / 2, r.y + r.h / 2, 0)
-      s.children[0].scale.setScalar(SIGN.h * size)
-      s.children[1].scale.setScalar((SIGN.h - 2 * SIGN.rim) * size)
-    })
     this.renderer.setViewport(0, 0, W, H)
+    const lobby = this.showSigns && this.signs.length > 0
+    this.back.visible = this.floor.visible = this.edge.visible = !lobby
+    this.signs.forEach(({ group, color }, i) => {
+      group.visible = lobby
+      if (!lobby) return
+      const r = this.rect(i)
+      const size = Math.min((r.w * 0.72) / SIGN.w, (r.h * 0.5) / SIGN.h)
+      group.position.set(r.x + r.w / 2, r.y + r.h / 2, 0)
+      group.children[0].scale.setScalar(SIGN.h * size)
+      group.children[1].scale.setScalar((SIGN.h - 2 * SIGN.rim) * size)
+      fillPlace(this.renderer, r, color)
+      this.renderer.render(this.scene, this.camera)
+    })
+    if (lobby) return
     this.renderer.setScissor(0, 0, W, H)
     this.renderer.render(this.scene, this.camera)
   }
