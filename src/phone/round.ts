@@ -1,12 +1,6 @@
 import { el } from '../shared/dom'
 import type { Synth } from '../shared/synth'
-
-/** What a game gets from the phone's page. `M` is what this game sends to the TV. */
-export interface PhoneScreen<M> {
-  show(name: string, ...children: (Node | string)[]): void
-  send(m: M): void
-  sound: Synth
-}
+import type { PhoneScreen } from './game'
 
 /** Presses this soon after a new turn were meant for the last one. */
 export const TOO_SOON_MS = 200

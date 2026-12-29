@@ -1,17 +1,9 @@
 import { el } from '../../shared/dom'
-import type { BakKwaPhoneMsg, BakKwaTvMsg } from '../../shared/protocol'
-import type { Synth } from '../../shared/synth'
+import type { PhoneGame, PhoneScreen } from '../../phone/game'
 import type { Motion, Touch, Vec } from '../lo-hei/gestures'
 import { FlipReader, SwipeReader } from './flips'
+import type { BakKwaPhoneMsg, BakKwaTvMsg } from './messages'
 import type { Move } from './rules'
-
-export interface PhoneScreen {
-  show(name: string, ...children: (Node | string)[]): void
-  send(m: BakKwaPhoneMsg): void
-  /** Whether this phone can feel itself turning. If not, swipes stand in. */
-  canFlip(): boolean
-  sound: Synth
-}
 
 /**
  * The right-hand side of the page and of its sideways text, and the phone's long
@@ -28,7 +20,9 @@ function screenRight(): { right: Vec; long: Vec; text: Vec } {
 }
 
 /** Bak Kwa Grill on the phone. It only says which moves were made, and when. */
-export class BakKwaPhone {
+export class BakKwaPhone implements PhoneGame {
+  readonly usesMotion = true
+  readonly readyInside = true
   private step = -1
   private sideAt = 0
   private playing = false
@@ -38,7 +32,7 @@ export class BakKwaPhone {
   private timers: number[] = []
   private sizzle?: (gain: number) => void
 
-  constructor(private readonly host: PhoneScreen) {
+  constructor(private readonly host: PhoneScreen<BakKwaPhoneMsg>) {
     const move = (m: Move, at: number, clear: number) => this.moved(m, at, clear)
     this.flips = new FlipReader({
       move,
@@ -58,6 +52,11 @@ export class BakKwaPhone {
   stop() {
     this.rest()
     this.practising = false
+  }
+
+  lobby() {
+    this.stop()
+    return this.host.canFlip() ? 'Your phone is the meat. You’ll flip it with both hands.' : 'Swipe to flip the meat.'
   }
 
   /** What the phone shows during the practice slice. */

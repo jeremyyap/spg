@@ -1,18 +1,12 @@
 import { el } from '../../shared/dom'
-import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../../shared/protocol'
+import type { PhoneGame, PhoneScreen } from '../../phone/game'
 import type { Synth } from '../../shared/synth'
 import { guide, lesson, picture, WORDS } from './art'
 import { progressOf, type Progress } from './progress'
 import { gestureFor, isDone, leaning, type Gesture, type Motion, type Touch } from './gestures'
 import { ingredient, type Action, type IngredientId } from './ingredients'
-import { GUIDE_MS, LAST_MS, LOCKOUT_MS, TOO_SOON_MS } from './rules'
-
-export interface PhoneScreen {
-  show(name: string, ...children: (Node | string)[]): void
-  send(m: LoHeiPhoneMsg): void
-  canMove(): boolean
-  sound: Synth
-}
+import type { LoHeiPhoneMsg, LoHeiTvMsg } from './messages'
+import { GUIDE_MS, LAST_MS, LOCKOUT_MS, prepList, TOO_SOON_MS } from './rules'
 
 const BRING_IN_MS = 380
 
@@ -33,7 +27,7 @@ class Station {
   /** When the guide comes up, unless there is progress first. */
   private guideAt = 0
 
-  constructor(private readonly host: PhoneScreen, private readonly onDone: () => void) {}
+  constructor(private readonly host: PhoneScreen<LoHeiPhoneMsg>, private readonly onDone: () => void) {}
 
   /** The guide waits a while in the game, so that knowing the moves pays off. */
   set(id: IngredientId, next: IngredientId, guideNow: boolean) {
@@ -143,7 +137,9 @@ function stepSound(s: Synth, a: Action) {
 }
 
 /** Lo Hei on the phone. The TV keeps the time and the score. */
-export class LoHeiPhone {
+export class LoHeiPhone implements PhoneGame {
+  readonly usesMotion = true
+  private readonly lessons = prepList()
   private mode: 'idle' | 'practice' | 'prep' | 'plate' | 'mix' = 'idle'
   private list: IngredientId[] = []
   private count = 0
@@ -160,7 +156,7 @@ export class LoHeiPhone {
   private sentAt = 0
   private lastTouch?: Touch
 
-  constructor(private readonly host: PhoneScreen) {
+  constructor(private readonly host: PhoneScreen<LoHeiPhoneMsg>) {
     this.station = new Station(host, () => this.finished())
     const frame = () => {
       requestAnimationFrame(frame)
@@ -171,11 +167,15 @@ export class LoHeiPhone {
 
   // ---- Practice, in the lobby and the tutorial ----
 
-  practise(list: IngredientId[]): HTMLElement {
+  lobby() {
+    return this.practise()
+  }
+
+  practise(): HTMLElement {
     // Being sent the lobby again, say after a rename, shouldn't restart a try.
     if (this.mode !== 'practice') {
       this.mode = 'practice'
-      this.list = list
+      this.list = this.lessons
       this.count = 0
       this.next()
     }
@@ -183,7 +183,7 @@ export class LoHeiPhone {
   }
 
   /** The control changed, so the same ingredient needs its other gesture. */
-  resetStation() {
+  motionOff() {
     if (this.mode === 'practice') this.next()
   }
 

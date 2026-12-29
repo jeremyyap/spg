@@ -1,12 +1,13 @@
 import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
-import type { PaintTvMsg, PaintedStop, PhoneMsg } from '../../shared/protocol'
+import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar, TimeBar, TurnCount } from '../../tv/clock'
 import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
 import { PlayerCards } from '../../tv/players'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { isLine, LINES, type Line } from './lines'
+import type { PaintedStop, PaintTvMsg } from './messages'
 import { botTaps, drawStops, exact, EXAMPLE, GROUP_OF, PAINT_MS, points, result, REVEAL_MS, STOPS, type Tap } from './rules'
 import { codes, mark, paintSign, sign, worth } from './sign'
 import { linesOf, type Station } from './stations'
@@ -128,7 +129,7 @@ export class PaintTheStop implements Minigame {
     const { stops, taps, seats } = this
     const results = taps.map((t) => result(stops, t))
     this.onDone(results, {
-      stops: (i) => stops.map((s, n): PaintedStop => [s.name, s.codes.join(' '), painted(taps[i][n]).join(' ')]),
+      mine: (i) => stops.map((s, n): PaintedStop => [s.name, s.codes.join(' '), painted(taps[i][n]).join(' ')]),
       panel: (i) => panel(seats[i].name, results[i].score, stops, taps[i]),
       empty: (winner) => el('section', { class: 'beside empty' },
         sign(seats[winner].name, LINES),

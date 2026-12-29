@@ -1,8 +1,9 @@
 import { el } from '../../shared/dom'
-import type { HuPhoneMsg, HuTvMsg } from '../../shared/protocol'
-import { ButtonPad, type PhoneScreen, TimedRound } from '../../phone/round'
+import type { PhoneGame, PhoneScreen } from '../../phone/game'
+import { ButtonPad, TimedRound } from '../../phone/round'
 import { tile } from './art'
 import { LIMIT } from './doubles'
+import type { HuPhoneMsg, HuTvMsg } from './messages'
 import { button, type Call, CALLS, deal, type Deal, finished, type HandType, isTriplet, isWrong, judge, type Outcome } from './rules'
 import type { Tile } from './tiles'
 
@@ -23,7 +24,7 @@ const huPad = (host: PhoneScreen<HuPhoneMsg>, onPress: (call: Call) => boolean) 
   new ButtonPad<Call>('hu-pad', CALLS.map((c) => ({ value: c, text: buttonText(c), props: { class: c === 'kong' ? 'kong' : '' } })), host.sound, onPress)
 
 /** Hu! on the phone. It never shows the tiles in the game, so that everyone looks at the TV. */
-export class HuPhone {
+export class HuPhone implements PhoneGame {
   private at = { hand: -1, turn: -1 }
   private practice = 0
   private readonly status = el('p', { class: 'hu-status' })
@@ -33,6 +34,10 @@ export class HuPhone {
   constructor(private readonly host: PhoneScreen<HuPhoneMsg>) {
     this.pad = huPad(host, (call) => this.press(call))
     this.round = new TimedRound(host, 'hu', 'Hu!', this.pad, { above: [this.status] })
+  }
+
+  lobby() {
+    return 'Wait for the mahjong tile that completes the hand. No shaking needed.'
   }
 
   stop() {

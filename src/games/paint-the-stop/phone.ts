@@ -1,8 +1,9 @@
 import { el } from '../../shared/dom'
-import type { PaintPhoneMsg, PaintTvMsg, TvMsg } from '../../shared/protocol'
+import type { Final, PhoneGame, PhoneScreen } from '../../phone/game'
+import { ButtonPad, TimedRound } from '../../phone/round'
 import { ordinal } from '../../shared/ranking'
-import { ButtonPad, type PhoneScreen, TimedRound } from '../../phone/round'
 import { isLine, LINE_COLORS, LINES, type Line } from './lines'
+import type { PaintedStop, PaintPhoneMsg, PaintTvMsg } from './messages'
 import { exact, EXAMPLE, points } from './rules'
 import { codes, mark, paintSign, sign, worth } from './sign'
 
@@ -14,14 +15,18 @@ const linesPad = (host: PhoneScreen<PaintPhoneMsg>, onTap: (line: Line) => boole
   new ButtonPad<Line>('lines-pad', LINES.map((l) => ({ value: l, text: l, props: { style: `--line:${LINE_COLORS[l].color};--on-line:${LINE_COLORS[l].ink}` } })), host.sound, onTap, true)
 
 /** Paint the Stop on the phone. It never shows the station, so that everyone looks at the TV. */
-export class PaintPhone {
+export class PaintPhone implements PhoneGame {
   private stopNumber = -1
   private readonly pad: ButtonPad<Line>
   private readonly round: TimedRound
 
-  constructor(private readonly host: PhoneScreen<PaintPhoneMsg>) {
+  constructor(private readonly host: PhoneScreen) {
     this.pad = linesPad(host, (line) => this.tap(line))
     this.round = new TimedRound(host, 'lines', 'Paint the Stop', this.pad, { below: [el('p', { class: 'small' }, 'Eyes on the TV. Paint doesn’t come off.')] })
+  }
+
+  lobby() {
+    return 'Paint MRT stations in the colours of their lines. No shaking needed.'
   }
 
   stop() {
@@ -61,9 +66,9 @@ export class PaintPhone {
   }
 
   /** The result, with everything this player painted. `extra` goes below the button for the TV. */
-  results(m: Extract<TvMsg, { t: 'final' }>, ...extra: Node[]) {
+  results(m: Final, ...extra: Node[]) {
     const before = document.querySelector('.mine')?.scrollTop ?? 0
-    const rows = (m.stops ?? []).map(([name, list, tapped]) => {
+    const rows = (m.mine as PaintedStop[]).map(([name, list, tapped]) => {
       const lines = tapped.split(' ').filter(isLine)
       const station = { name, codes: list.split(' ') }
       const right = exact(station, lines)
@@ -71,7 +76,7 @@ export class PaintPhone {
     })
     const list = el('ol', { class: 'mine' }, ...rows)
     const button = el('button', { class: 'main show-tv' }, m.shown ? 'Hide from TV' : 'Show on TV')
-    button.addEventListener('click', () => this.host.send({ t: 'pt-show', on: !m.shown }))
+    button.addEventListener('click', () => this.host.send({ t: 'show-mine', on: !m.shown }))
     this.host.show('stops',
       el('div', { class: 'placed' },
         el('p', { class: 'big' }, ordinal(m.rank)),

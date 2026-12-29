@@ -67,7 +67,7 @@ The most points wins, a tie goes to whoever got more doubles right, and after th
 
 ## Paint the Stop
 
-This one is hidden until the rest of its pack is ready. Open the TV page with `/?all` to play it. To show it to everyone, take it out of `HIDDEN` in `src/shared/games.ts`, and add it to the text on the title screen.
+This one is hidden until the rest of its pack is ready. Open the TV page with `/?all` to play it. To show it to everyone, take out its `hidden: true` in `src/shared/games.ts`.
 
 The TV shows an MRT station without its codes or colours, and everyone paints it by tapping its lines on their phone: NS, EW, CC, TE, DT or NE.
 
@@ -127,7 +127,25 @@ To tune Hu!, change the times, the points, how often each hand comes up and how 
 
 To tune Paint the Stop, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
-To add a minigame, list it in `src/shared/games.ts`, then give it a scene, a game and a tutorial in `src/tv/main.ts` and a phone side in `src/phone/main.ts`.
+## Add a minigame
+
+Each game describes itself in its own folder, `src/games/my-game/`:
+
+| File | What it says |
+| --- | --- |
+| `messages.ts` | The messages between its phones and the TV. Start each `t` with a prefix of its own. |
+| `tv.ts` | A `TvGame`: the lobby rules, the tie-break, and how to make its scene, tutorial and minute of play. See `src/tv/minigame.ts`. |
+| `phone.ts` | A `PhoneGame`: the lobby text, the practice and what to do with messages from the TV. See `src/phone/game.ts`. |
+
+Then add one line for it in each of these, and the lobby, title screen, tutorial, results and phones pick it up:
+
+1. `src/shared/games.ts`: its name, and `hidden: true` until it is ready. `/?all` shows hidden games.
+2. `src/shared/protocol.ts`: its messages.
+3. `src/tv/games.ts` and `src/phone/games.ts`: its two sides. `npm run build` fails if one is missing.
+
+A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Paint the Stop for an example.
+
+### Shared parts
 
 Every game shows the minute with `GameBar` from `src/tv/clock.ts`. Call `bar.count(secondsLeft)` in `update()`, and it ticks for the last five.
 
@@ -160,5 +178,7 @@ round.open('Turn 1 of 10', { elapsed: 0, ms: 2000 })
 ```
 
 A pad takes one press a turn, or with `true` at the end, one on each button. On the TV, `TimeBar` and `TurnCount` show the same turn.
+
+## Check it
 
 `npm test` checks the rules and the actions, and `npm run build` checks the types.

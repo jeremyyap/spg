@@ -1,6 +1,6 @@
 import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
-import type { HuTvMsg, PhoneMsg } from '../../shared/protocol'
+import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar, TimeBar, TurnCount } from '../../tv/clock'
 import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
 import { PlayerCards } from '../../tv/players'
@@ -8,6 +8,7 @@ import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { tile } from './art'
 import { LIMIT, type Worth } from './doubles'
+import type { HuTvMsg } from './messages'
 import {
   botCalls, button, type Call, type Deal, dealGame, finished, HANDS, isCall, isWrong, type Outcome, outcomes, POINTS, READ_MS, result, REVEAL_MS, TURN_MS,
 } from './rules'

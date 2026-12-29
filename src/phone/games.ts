@@ -1,0 +1,14 @@
+import { BakKwaPhone } from '../games/bak-kwa/phone'
+import { HuPhone } from '../games/hu/phone'
+import { LoHeiPhone } from '../games/lo-hei/phone'
+import { PaintPhone } from '../games/paint-the-stop/phone'
+import type { GameId } from '../shared/games'
+import type { PhoneGame, PhoneScreen } from './game'
+
+/** The phone's side of every minigame. */
+export const phoneGames = (host: PhoneScreen): Record<GameId, PhoneGame> => ({
+  'lo-hei': new LoHeiPhone(host),
+  'bak-kwa': new BakKwaPhone(host),
+  'hu': new HuPhone(host),
+  'paint-the-stop': new PaintPhone(host),
+})

@@ -1,0 +1,14 @@
+import { bakKwa } from '../games/bak-kwa/tv'
+import { hu } from '../games/hu/tv'
+import { loHei } from '../games/lo-hei/tv'
+import { paintTheStop } from '../games/paint-the-stop/tv'
+import type { GameId } from '../shared/games'
+import type { TvGame } from './minigame'
+
+/** The TV's side of every minigame. */
+export const TV_GAMES: Record<GameId, TvGame> = {
+  'lo-hei': loHei,
+  'bak-kwa': bakKwa,
+  'hu': hu,
+  'paint-the-stop': paintTheStop,
+}

@@ -1,11 +1,12 @@
 import { el } from '../../shared/dom'
-import type { LoHeiTvMsg, PhoneMsg } from '../../shared/protocol'
+import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
 import { isPicture, pickDesigns } from './designs'
 import { ingredient } from './ingredients'
+import type { LoHeiTvMsg } from './messages'
 import {
   CALL_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS,
   swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, type Tally,

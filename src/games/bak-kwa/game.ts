@@ -1,11 +1,12 @@
 import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
-import type { BakKwaTvMsg, PhoneMsg } from '../../shared/protocol'
+import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { arrows, cue, WORDS } from './cue'
+import type { BakKwaTvMsg } from './messages'
 import { beganAt, FLIP_MS, CHANGES, judge, OPPOSITE, PRACTICE, REGRIP_MS, SERVE_MS, sliceList, stage, timing, type Cooked, type Kind, type Move, type Slice, type Timing, type Verdict } from './rules'
 import { cardScale, isNarrow, type BakKwaScene } from './scene'
 

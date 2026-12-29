@@ -1,4 +1,8 @@
-import type { PaintedStop, PhoneMsg } from '../shared/protocol'
+import type { WebGLRenderer } from 'three'
+import type { PhoneMsg, TvMsg } from '../shared/protocol'
+import type { Sound } from './sound'
+import type { PartyScene } from './stage'
+import type { TutorialInfo } from './tutorial'
 
 export interface Seat {
   id: string
@@ -12,8 +16,9 @@ export interface Result { score: number; tieBreak: number }
 
 /** For a game with something to look back on: what goes next to the ranking, and on each phone. */
 export interface Review {
-  stops?(i: number): PaintedStop[]
-  /** What player `i` did, when they ask for it on their phone. */
+  /** What player `i` did, for the game's own results on their phone. */
+  mine?(i: number): unknown
+  /** The same on the TV, when they ask for it on their phone with 'show-mine'. */
   panel?(i: number): HTMLElement
   /** Until someone asks for theirs, or all the time. */
   empty(winner: number): HTMLElement
@@ -27,4 +32,24 @@ export interface Minigame {
   /** Called every frame. */
   update(): void
   destroy(): void
+}
+
+/** What a minigame gets to work with. `S` is its own scene. */
+export interface Table<S extends PartyScene> {
+  seats: Seat[]
+  scene: S
+  sound: Sound
+  send(id: string, m: TvMsg): void
+}
+
+/** Everything the TV needs to know about a minigame. Each one has its own in `tv.ts`. */
+export interface TvGame<S extends PartyScene = PartyScene> {
+  /** Three short lines for the lobby. */
+  rules: string[]
+  /** Who wins when the scores are equal, for the results. */
+  tie: string
+  scene(renderer: WebGLRenderer): S
+  tutorial(table: Table<S>): TutorialInfo
+  /** Starts the minute. It draws in `root`, and calls `onDone` once. */
+  play(table: Table<S>, root: HTMLElement, onDone: (results: Result[], review?: Review) => void): Minigame
 }
