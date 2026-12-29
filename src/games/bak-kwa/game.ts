@@ -1,6 +1,7 @@
 import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
 import type { BakKwaTvMsg, PhoneMsg } from '../../shared/protocol'
+import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
@@ -310,14 +311,11 @@ export class BakKwa extends Grilling implements Minigame {
   protected readonly patience = 3
   private phase: 'cook' | 'last' | 'done' = 'cook'
   private since = performance.now()
-  private beeped = 0
   private rested = false
   protected readonly slices = sliceList()
   private readonly turns: { score: number; perfects: number }[]
-  private readonly title = el('b', { class: 'phase' }, 'Flip when the edges glow')
-  private readonly clock = el('b', { class: 'clock' })
-  private readonly bar = el('header', { class: 'bar' }, this.title, this.clock)
-  private readonly hud = el('div', { class: 'hud' }, this.live, this.bar)
+  private readonly bar: GameBar
+  private readonly hud: HTMLElement
 
   constructor(
     seats: Seat[], scene: BakKwaScene, sound: Sound, root: HTMLElement,
@@ -326,6 +324,8 @@ export class BakKwa extends Grilling implements Minigame {
   ) {
     super(seats, scene, sound, send)
     this.turns = seats.map(() => ({ score: 0, perfects: 0 }))
+    this.bar = new GameBar(sound, 'Flip when the edges glow')
+    this.hud = el('div', { class: 'hud' }, this.live, this.bar.root)
     root.append(this.hud)
     seats.forEach((_, i) => {
       scene.grill(i).place(this.kind(i))
@@ -357,10 +357,7 @@ export class BakKwa extends Grilling implements Minigame {
   update() {
     const s = (performance.now() - this.since) / 1000
     if (this.phase === 'cook') {
-      const n = Math.max(0, Math.ceil(PLAY_SECONDS - s))
-      this.clock.textContent = String(n)
-      if (n !== this.beeped && n > 0 && n <= 5) this.sound.tick()
-      this.beeped = n
+      this.bar.count(PLAY_SECONDS - s)
       if (s > PLAY_SECONDS) this.end()
       else this.cook(false)
     } else if (this.phase === 'last') {
@@ -373,13 +370,13 @@ export class BakKwa extends Grilling implements Minigame {
         return this.onDone(this.turns.map((t) => ({ score: t.score, tieBreak: t.perfects })))
       }
     }
-    this.layout(this.bar.offsetHeight, innerHeight)
+    this.layout(this.bar.root.offsetHeight, innerHeight)
   }
 
   private end() {
     this.phase = 'last'
     this.since = this.endsAt = performance.now()
-    this.title.textContent = 'Time’s up'
+    this.bar.title('Time’s up')
     this.stopCooking()
     this.sound.gong()
   }

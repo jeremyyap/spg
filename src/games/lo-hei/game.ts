@@ -1,5 +1,6 @@
 import { el } from '../../shared/dom'
 import type { LoHeiTvMsg, PhoneMsg } from '../../shared/protocol'
+import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
@@ -24,7 +25,6 @@ const sum = (list: number[]) => list.reduce((a, b) => a + b, 0)
 export class LoHei implements Minigame {
   private phase: Phase = 'prep'
   private since = 0
-  private beeped = 0
   private readonly list = prepList()
   private readonly plating = platingRound()
   /** The picture for each plate, if it scores enough. No two are the same. */
@@ -35,12 +35,10 @@ export class LoHei implements Minigame {
   private promptAt = 0
 
   private readonly labels: { root: HTMLElement; score: HTMLElement; now: HTMLElement }[] = []
-  private readonly title = el('b', { class: 'phase' })
-  private readonly clock = el('b', { class: 'clock' })
   private readonly card = el('div', { class: 'prompt' })
   private readonly notice = el('div', { class: 'call' })
-  private readonly bar = el('header', { class: 'bar' }, this.title, this.clock)
-  private readonly hud = el('div', { class: 'hud' }, this.bar, this.card, this.notice)
+  private readonly bar: GameBar
+  private readonly hud: HTMLElement
 
   constructor(
     private readonly seats: Seat[],
@@ -50,6 +48,8 @@ export class LoHei implements Minigame {
     private readonly send: (id: string, msg: LoHeiTvMsg) => void,
     private readonly onDone: (results: Result[]) => void,
   ) {
+    this.bar = new GameBar(sound)
+    this.hud = el('div', { class: 'hud' }, this.bar.root, this.card, this.notice)
     this.tallies = seats.map(() => ({ prepared: 0, plated: 0, tapMs: 0 }))
     this.platedPrompts = seats.map(() => new Set())
     this.bots = seats.map(() => ({ next: 1500 + Math.random() * 1200, tap: 0 }))
@@ -162,16 +162,16 @@ export class LoHei implements Minigame {
     const s = this.age / 1000
     switch (this.phase) {
       case 'prep':
-        this.count(PREP_SECONDS - s, 5)
+        this.bar.count(PREP_SECONDS - s)
         this.playBots()
         if (s > PREP_SECONDS) this.enter('tray')
         break
       case 'tray':
-        this.count(TRAY_SECONDS - s)
+        this.bar.count(TRAY_SECONDS - s, 3)
         if (s > TRAY_SECONDS) this.enter('plate')
         break
       case 'plate':
-        this.count(sum(PLATE_SECONDS) - s, 0)
+        this.bar.count(sum(PLATE_SECONDS) - s, 0)
         this.playBots()
         if (performance.now() - this.promptAt > PLATE_SECONDS[this.prompt] * 1000) {
           if (this.prompt + 1 < PLATE_SECONDS.length) this.nextPrompt()
@@ -188,7 +188,7 @@ export class LoHei implements Minigame {
         if (s > CALL_SECONDS) this.enter('toss')
         break
       case 'toss':
-        this.count(TOSS_SECONDS - s, 0)
+        this.bar.count(TOSS_SECONDS - s, 0)
         this.playBots()
         if (s > TOSS_SECONDS) this.enter('settle')
         break
@@ -202,29 +202,21 @@ export class LoHei implements Minigame {
     this.layout()
   }
 
-  private count(left: number, beepFrom = 3) {
-    const n = Math.max(0, Math.ceil(left))
-    this.clock.textContent = String(n)
-    if (n !== this.beeped && n > 0 && n <= beepFrom) this.sound.tick()
-    this.beeped = n
-  }
-
   private enter(phase: Phase) {
     this.phase = phase
     this.since = performance.now()
     this.hud.dataset.phase = phase
-    this.clock.textContent = ''
-    const title = (text: string) => (this.title.textContent = text)
+    this.bar.clear()
     switch (phase) {
       case 'prep':
-        title('Prepare')
+        this.bar.title('Prepare')
         this.scene.setBowls(true)
         this.toPhones((_, i) => this.sendPrep(i))
         this.seats.forEach((_, i) => this.showMaking(i))
         this.sound.gong()
         break
       case 'tray':
-        title('Plate')
+        this.bar.title('Plate')
         this.labels.forEach((l) => l.now.replaceChildren())
         this.call('Now plate them', 'Tap what you see here.')
         this.scene.setCentreGap(0.15)
@@ -241,7 +233,7 @@ export class LoHei implements Minigame {
         this.toPhones((s) => this.send(s.id, { t: 'look-up' }))
         break
       case 'reveal': {
-        title('Ta-da!')
+        this.bar.title('Ta-da!')
         this.scene.setBowls(false)
         this.scene.setAbove(true)
         const designs = pickDesigns(this.tallies.map((t) => result(t).score))
@@ -251,7 +243,7 @@ export class LoHei implements Minigame {
         break
       }
       case 'call':
-        title('Toss')
+        this.bar.title('Toss')
         this.call('Lo hei!', 'Shake!')
         this.scene.setAbove(false)
         this.scene.setTossing(true)
@@ -304,7 +296,7 @@ export class LoHei implements Minigame {
   }
 
   private layout() {
-    const bar = this.bar.offsetHeight
+    const bar = this.bar.root.offsetHeight
     this.scene.setArea({ x: 0, y: bar, w: innerWidth, h: innerHeight - bar })
     this.labels.forEach(({ root }, i) => {
       const r = this.scene.rect(i)

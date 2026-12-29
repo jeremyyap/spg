@@ -10,11 +10,9 @@
 
 /* On the TV */
 .paint { position: absolute; left: 0; right: 0; top: calc(var(--u) * 7.1); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.3); }
-.paint .count { padding: .33em .75em; background: var(--paper); font-size: calc(var(--u) * 1.9); line-height: 1; font-weight: 800; }
 .paint .stop { width: calc(var(--u) * 64); --h: calc(var(--u) * 18.5); --rim: calc(var(--u) * 1.1); --size: calc(var(--u) * 10); }
 .paint .codes { --code: calc(var(--u) * 3.1); }
-.paint .left { width: calc(var(--u) * 40); height: calc(var(--u) * 1.4); border-radius: calc(var(--u) * .7); background: var(--paper); overflow: hidden; }
-.paint .left i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
+.paint .time-left { width: calc(var(--u) * 40); }
 .players.painters { --bar: 0px; --rise: calc(var(--u) * .1); bottom: calc(var(--u) * 2); }
 .players.painters li { gap: calc(var(--u) * .7); padding: calc(var(--u) * .9) calc(var(--u) * .8); }
 .painters .stop { --h: calc(var(--u) * 3.1); --rim: calc(var(--u) * .24); --size: 0px; }
@@ -46,16 +44,11 @@
 /* On the phone */
 [data-screen='lines'] { background: var(--ink); color: #fff; }
 [data-screen='lines'] #ui { gap: 1rem; }
-.top { width: 100%; max-width: 34rem; display: grid; gap: .6rem; }
-.top p { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.1rem; font-weight: 700; }
-.top p b { font-size: 1.4rem; font-weight: 900; }
-.top div { height: .6rem; border-radius: .3rem; background: #4a474f; overflow: hidden; }
-.top div i { display: block; height: 100%; background: var(--paper); transform-origin: left; }
-.lines-pad { flex: 1; width: 100%; max-width: 34rem; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .6rem; }
-.lines-pad button { position: relative; min-height: 3rem; padding: 0; background: var(--line); color: var(--on-line); font-size: 2.7rem; line-height: 1; font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; touch-action: none; }
-.lines-pad button.tapped { background: #4a474f; color: #fff; }
-.lines-pad button.tapped::after { content: '✓'; display: block; margin-top: .3rem; font-size: 1.5rem; }
+.pad.lines-pad button { background: var(--line); color: var(--on-line); }
+.pad.lines-pad .picked { background: #4a474f; color: #fff; }
+.lines-pad .picked::after { content: '✓'; display: block; margin-top: .3rem; font-size: 1.5rem; }
 .lines-pad.shut { opacity: .35; }
+.pad.lines-pad.shut button { opacity: 1; }
 .try-paint { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: .8rem; }
 .try-paint .stop { max-width: 17rem; flex: none; --h: 4.6rem; --rim: .3rem; --size: 2.2rem; }
 
@@ -76,8 +69,6 @@
 .after button.show-tv { background: var(--ink); color: #fff; }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  .lines-pad { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .top { max-width: none; }
   .try-paint { flex-direction: row; }
   .placed { padding-block: .5rem; }
   .placed .big { font-size: 2.4rem; }

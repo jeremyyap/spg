@@ -69,6 +69,9 @@
      sometimes left out the same height at the bottom of the screen too. */
   opacity: .999;
 }
+.turn-count { padding: .33em .75em; background: var(--paper); font-size: calc(var(--u) * 1.9); line-height: 1; font-weight: 800; }
+.time-left { height: calc(var(--u) * 1.4); border-radius: calc(var(--u) * .7); background: var(--paper); color: var(--ink); overflow: hidden; }
+.time-left i { display: block; height: 100%; background: currentColor; transform-origin: left; }
 .phase, .clock { font-size: calc(var(--u) * 3.3); line-height: 1; font-weight: 900; font-stretch: 115%; letter-spacing: -.02em; font-variant-numeric: tabular-nums; }
 
 .call { position: absolute; left: 50%; transform: translate(-50%, -50%); padding: calc(var(--u) * 1.8) calc(var(--u) * 3.4); background: var(--red); color: #fff; text-align: center; white-space: nowrap; }

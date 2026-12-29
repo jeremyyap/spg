@@ -10,8 +10,6 @@ export const FROM_GROUP = [7, 7, 6]
 export const STOPS = FROM_GROUP.reduce((a, b) => a + b)
 /** The group that each stop of a game comes from. */
 export const GROUP_OF = FROM_GROUP.flatMap((count, group) => Array<number>(count).fill(group))
-/** Taps this soon after a new stop were meant for the last one. */
-export const TOO_SOON_MS = 200
 /** The stop in the tutorial. The island has no MRT, so it gives no answer away. Two lines, in army green and brown. */
 export const EXAMPLE: { name: string; lines: Line[] } = { name: 'Pulau Tekong', lines: ['EW', 'TE'] }
 

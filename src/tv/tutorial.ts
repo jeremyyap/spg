@@ -2,6 +2,7 @@ import './tutorial.css'
 import { el } from '../shared/dom'
 import type { GameId } from '../shared/games'
 import type { PhoneMsg, TvMsg } from '../shared/protocol'
+import { GameBar } from './clock'
 import type { Sound } from './sound'
 
 /** What a minigame has to supply. Keep it short enough to read at a glance. */
@@ -38,11 +39,10 @@ export class Tutorial {
   private readonly ready = new Set<string>()
   private readonly chips = new Map<string, HTMLElement>()
   private readonly status = el('b', {})
-  private readonly clock = el('b', { class: 'clock' })
+  private readonly bar: GameBar
   private readonly skip = el('button', { class: 'plain' }, 'Start anyway')
   private readonly root: HTMLElement
   private goAt = 0
-  private shown = 0
 
   constructor(
     private readonly game: GameId,
@@ -59,8 +59,9 @@ export class Tutorial {
     // For a phone that is still connected but has been left somewhere.
     this.skip.addEventListener('click', () => this.countDown())
     const steps = info.steps ?? []
+    this.bar = new GameBar(sound, info.title)
     this.root = el('section', { class: info.live ? 'tutorial live' : 'tutorial' },
-      el('header', { class: 'bar' }, el('b', { class: 'phase' }, info.title), this.clock),
+      this.bar.root,
       el('p', { class: 'goal' }, info.goal),
       info.live ?? el('ol', { class: 'steps' },
         ...steps.map((s) => el('li', {}, el('div', { class: 'art' }, s.art), el('h2', {}, s.title), el('p', {}, s.text)))),
@@ -105,13 +106,9 @@ export class Tutorial {
       if (!waiting && (here.length || !people.length)) this.countDown()
       return
     }
-    const n = Math.ceil((this.goAt - performance.now()) / 1000)
-    if (n !== this.shown) {
-      this.shown = n
-      this.clock.textContent = String(Math.max(0, n))
-      if (n > 0) this.sound.tick()
-    }
-    if (n <= 0) this.onDone()
+    const left = this.goAt - performance.now()
+    this.bar.count(left / 1000)
+    if (left <= 0) this.onDone()
   }
 
   private countDown() {

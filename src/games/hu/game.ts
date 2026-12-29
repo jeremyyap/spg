@@ -1,6 +1,7 @@
 import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
 import type { HuTvMsg, PhoneMsg } from '../../shared/protocol'
+import { GameBar, TimeBar, TurnCount } from '../../tv/clock'
 import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
 import { PlayerCards } from '../../tv/players'
 import type { Sound } from '../../tv/sound'
@@ -52,12 +53,11 @@ export class Hu implements Minigame {
   private readonly calls: (Call | undefined)[][][]
   private readonly since = performance.now()
   private now = -1
-  private beeped = 0
   private done = false
 
-  private readonly clock = el('b', { class: 'clock' })
-  private readonly count = el('p', { class: 'count' })
-  private readonly time = el('i')
+  private readonly bar: GameBar
+  private readonly count = new TurnCount('Hand', HANDS)
+  private readonly time = new TimeBar()
   /** Seconds until the first tile, where it is going to land. */
   private readonly reading = el('b', { class: 'reading' })
   private readonly answer = el('div', { class: 'answer' })
@@ -72,10 +72,9 @@ export class Hu implements Minigame {
     this.calls = seats.map((s) => this.deals.map((d) => (s.bot ? botCalls(d) : d.turns.map(() => undefined))))
     this.cards = new PlayerCards(seats)
     seats.forEach((_, i) => this.cards.score(i, 0))
+    this.bar = new GameBar(sound, 'Hu!')
     this.hud = el('div', { class: 'hud hu' },
-      el('header', { class: 'bar' }, el('b', { class: 'phase' }, 'Hu!'), this.clock),
-      this.count, el('div', { class: 'left' }, this.time), this.reading, this.answer,
-      this.cards.root)
+      this.bar.root, this.count.root, this.time.root, this.reading, this.answer, this.cards.root)
     root.append(this.hud)
     sound.gong()
     this.update()
@@ -120,12 +119,9 @@ export class Hu implements Minigame {
     if (t >= PLAY_SECONDS * 1000) return this.finish()
     while (this.now + 1 < this.parts.length && this.parts[this.now + 1].at <= t) this.enter(this.now + 1)
     const part = this.parts[this.now]
-    this.time.style.transform = `scaleX(${Math.max(0, 1 - (t - part.at) / part.ms)})`
+    this.time.set(1 - (t - part.at) / part.ms)
     if (part.kind === 'read') this.reading.textContent = String(Math.ceil((part.at + part.ms - t) / 1000))
-    const n = Math.ceil(PLAY_SECONDS - t / 1000)
-    this.clock.textContent = String(n)
-    if (n !== this.beeped && n <= 5) this.sound.tick()
-    this.beeped = n
+    this.bar.count(PLAY_SECONDS - t / 1000)
   }
 
   private enter(n: number) {
@@ -136,7 +132,7 @@ export class Hu implements Minigame {
     const d = this.deals[hand]
     if (kind === 'read') {
       this.scene.deal(d.hand, d.animals)
-      this.count.textContent = `Hand ${hand + 1} of ${HANDS}`
+      this.count.set(hand)
       this.answer.replaceChildren()
       this.seats.forEach((_, i) => this.cards.label(i))
       this.sound.shuffle()

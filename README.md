@@ -111,6 +111,8 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/phone/` | The controller: joining, motion sensors and fingers. |
 | `src/games/lo-hei/` | Lo Hei. |
 | `src/tv/tutorial.ts` | The tutorial before every minigame. Each game supplies its own steps. |
+| `src/tv/clock.ts` | The bar along the top with the title and the seconds left, a time bar for one turn, and "Hand 1 of 6". |
+| `src/phone/round.ts` | Big buttons on the phone that open and close with each turn. |
 | `src/tv/players.ts` | The row of player cards along the bottom of the TV: names, scores, and labels that jump up. Any minigame can use it. |
 | `src/games/bak-kwa/` | Bak Kwa Grill. |
 | `src/games/hu/` | Hu! |
@@ -125,7 +127,11 @@ To tune Hu!, change the times, the points, how often each hand comes up and how 
 
 To tune Paint the Stop, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
-To add a minigame, list it in `src/shared/games.ts`, then give it a scene, a game and a tutorial in `src/tv/main.ts` and a phone side in `src/phone/main.ts`. If everyone looks at the same thing on the TV, show the players with `PlayerCards` from `src/tv/players.ts`:
+To add a minigame, list it in `src/shared/games.ts`, then give it a scene, a game and a tutorial in `src/tv/main.ts` and a phone side in `src/phone/main.ts`.
+
+Every game shows the minute with `GameBar` from `src/tv/clock.ts`. Call `bar.count(secondsLeft)` in `update()`, and it ticks for the last five.
+
+If everyone looks at the same thing on the TV, show the players with `PlayerCards` from `src/tv/players.ts`:
 
 ```ts
 const cards = new PlayerCards(seats)
@@ -137,5 +143,22 @@ cards.pop(i, anything)             // instead of a label
 ```
 
 Hu! uses it as it comes. Paint the Stop puts its own signs and marks on it, and changes the look in `stop.css`.
+
+For a game where everyone looks at the TV and presses a button in time, `src/phone/round.ts` has the phone side:
+
+```ts
+const pad = new ButtonPad('my-pad', [{ value: 'a', text: 'A' }, { value: 'b', text: 'B' }], host.sound, (value) => {
+  if (round.pressedAt() === undefined) return false   // too late, or meant for the last turn
+  host.send({ t: 'my-press', value })
+  return true
+})
+const round = new TimedRound(host, 'my-screen', 'My Game', pad)
+
+// When the TV says that a turn has begun:
+pad.pick(...alreadyPressed)                      // for a phone that comes back halfway
+round.open('Turn 1 of 10', { elapsed: 0, ms: 2000 })
+```
+
+A pad takes one press a turn, or with `true` at the end, one on each button. On the TV, `TimeBar` and `TurnCount` show the same turn.
 
 `npm test` checks the rules and the actions, and `npm run build` checks the types.

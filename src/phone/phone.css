@@ -59,6 +59,17 @@ button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font
 .tray .wrong { background: var(--red); color: #fff; }
 .tray.locked button:not(.wrong) { opacity: .45; }
 
+/* A game of short turns: what is on, the time that is left, and big buttons. See round.ts. */
+.round-top { width: 100%; max-width: 34rem; display: grid; gap: .6rem; }
+.round-top p { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.1rem; font-weight: 700; }
+.round-top p b { font-size: 1.4rem; font-weight: 900; }
+.round-top div { height: .6rem; border-radius: .3rem; background: #4a474f; overflow: hidden; }
+.round-top div i { display: block; height: 100%; background: var(--paper); transform-origin: left; }
+.pad { flex: 1; width: 100%; max-width: 34rem; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .6rem; }
+.pad button { position: relative; min-height: 3rem; padding: 0; background: var(--paper); color: var(--ink); font-size: 2.7rem; line-height: 1; font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; touch-action: none; }
+.pad.shut button, .pad.full button { opacity: .3; }
+.pad button.picked { opacity: 1; background: #ffc91f; color: var(--ink); }
+
 [data-screen='mix'] { background: #fff; color: var(--red); }
 [data-screen='mix'] .big { font-size: clamp(3.4rem, 24vmin, 11rem); }
 [data-screen='final'] .big, [data-screen='look'] .big:not(:last-child) { font-size: clamp(5rem, 38vmin, 15rem); }
@@ -67,6 +78,8 @@ button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font
 /* Tipping the phone can turn the page sideways in the middle of a pour. */
 @media (orientation: landscape) and (max-height: 500px) {
   #ui { gap: .4rem; }
+  .pad { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .round-top { max-width: none; }
   [data-screen='prep'] #ui { flex-direction: row; }
   .station { grid-template-columns: 1fr auto; align-items: center; }
   .station .lesson { grid-column: 2; grid-row: 1 / 3; width: 86vh; }

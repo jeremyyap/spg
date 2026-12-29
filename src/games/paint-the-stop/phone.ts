@@ -1,89 +1,43 @@
 import { el } from '../../shared/dom'
 import type { PaintPhoneMsg, PaintTvMsg, TvMsg } from '../../shared/protocol'
 import { ordinal } from '../../shared/ranking'
-import type { Synth } from '../../shared/synth'
+import { ButtonPad, type PhoneScreen, TimedRound } from '../../phone/round'
 import { isLine, LINE_COLORS, LINES, type Line } from './lines'
-import { exact, EXAMPLE, points, TOO_SOON_MS } from './rules'
+import { exact, EXAMPLE, points } from './rules'
 import { codes, mark, paintSign, sign, worth } from './sign'
-
-export interface PhoneScreen {
-  show(name: string, ...children: (Node | string)[]): void
-  send(m: PaintPhoneMsg): void
-  sound: Synth
-}
 
 /** How long the practice sign stays painted after the last tap. */
 const DRY_MS = 1800
 
 /** Six buttons, one for each line. Each can be tapped once, until they are cleared. */
-class Pad {
-  readonly root = el('div', { class: 'lines-pad' })
-  private readonly buttons = new Map<Line, HTMLElement>()
-
-  constructor(onTap: (line: Line) => boolean) {
-    for (const line of LINES) {
-      const { color, ink } = LINE_COLORS[line]
-      const b = el('button', { style: `--line:${color};--on-line:${ink}` }, line)
-      b.addEventListener('pointerdown', () => {
-        if (!b.classList.contains('tapped') && onTap(line)) b.classList.add('tapped')
-      })
-      this.buttons.set(line, b)
-      this.root.append(b)
-    }
-  }
-
-  set(tapped: readonly Line[]) {
-    this.buttons.forEach((b, line) => b.classList.toggle('tapped', tapped.includes(line)))
-  }
-}
+const linesPad = (host: PhoneScreen<PaintPhoneMsg>, onTap: (line: Line) => boolean) =>
+  new ButtonPad<Line>('lines-pad', LINES.map((l) => ({ value: l, text: l, props: { style: `--line:${LINE_COLORS[l].color};--on-line:${LINE_COLORS[l].ink}` } })), host.sound, onTap, true)
 
 /** Paint the Stop on the phone. It never shows the station, so that everyone looks at the TV. */
 export class PaintPhone {
   private stopNumber = -1
-  private startedAt = 0
-  private until = 0
-  private timer = 0
-  private readonly count = el('span')
-  private readonly time = el('i')
-  private readonly pad = new Pad((line) => this.tap(line))
-  private readonly screen = [
-    el('div', { class: 'top' }, el('p', {}, el('b', {}, 'Paint the Stop'), this.count), el('div', {}, this.time)),
-    this.pad.root,
-    el('p', { class: 'small' }, 'Eyes on the TV. Paint doesn’t come off.'),
-  ]
+  private readonly pad: ButtonPad<Line>
+  private readonly round: TimedRound
 
-  constructor(private readonly host: PhoneScreen) {}
+  constructor(private readonly host: PhoneScreen<PaintPhoneMsg>) {
+    this.pad = linesPad(host, (line) => this.tap(line))
+    this.round = new TimedRound(host, 'lines', 'Paint the Stop', this.pad, { below: [el('p', { class: 'small' }, 'Eyes on the TV. Paint doesn’t come off.')] })
+  }
 
   stop() {
-    window.clearTimeout(this.timer)
-    this.until = 0
-    this.pad.root.classList.add('shut')
+    this.round.stop()
   }
 
   on(m: PaintTvMsg) {
-    this.stop()
-    const now = performance.now()
-    const left = m.ms - m.elapsed
     this.stopNumber = m.stop
-    this.startedAt = now - m.elapsed
-    this.until = this.startedAt + m.ms
-    this.count.textContent = `${m.stop + 1} of ${m.of}`
-    this.pad.set(m.painted)
-    this.time.getAnimations().forEach((a) => a.cancel())
-    this.time.animate([{ transform: `scaleX(${Math.max(0, left / m.ms)})` }, { transform: 'scaleX(0)' }], { duration: Math.max(0, left), fill: 'forwards' })
-    if (left > 0) {
-      this.pad.root.classList.remove('shut')
-      this.timer = window.setTimeout(() => this.pad.root.classList.add('shut'), left)
-    }
-    if (!this.pad.root.isConnected || document.body.dataset.screen !== 'lines') this.host.show('lines', ...this.screen)
+    this.pad.pick(...m.painted)
+    this.round.open(`${m.stop + 1} of ${m.of}`, m)
   }
 
   private tap(line: Line): boolean {
-    const now = performance.now()
-    const ms = now - this.startedAt
-    if (now >= this.until || ms < TOO_SOON_MS) return false
+    const ms = this.round.pressedAt()
+    if (ms === undefined) return false
     this.host.send({ t: 'pt-tap', stop: this.stopNumber, line, ms: Math.round(ms) })
-    this.host.sound.tone(520, 340, 0.09, 0.25, 'triangle')
     return true
   }
 
@@ -92,15 +46,14 @@ export class PaintPhone {
     let tapped: Line[] = []
     let timer = 0
     const board = sign(EXAMPLE.name)
-    const pad = new Pad((line) => {
+    const pad = linesPad(this.host, (line) => {
       tapped.push(line)
       paintSign(board, tapped)
-      this.host.sound.tone(520, 340, 0.09, 0.25, 'triangle')
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         tapped = []
         paintSign(board, tapped)
-        pad.set(tapped)
+        pad.pick(...tapped)
       }, DRY_MS)
       return true
     })

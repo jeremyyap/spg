@@ -1,6 +1,7 @@
 import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
 import type { PaintTvMsg, PaintedStop, PhoneMsg } from '../../shared/protocol'
+import { GameBar, TimeBar, TurnCount } from '../../tv/clock'
 import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
 import { PlayerCards } from '../../tv/players'
 import type { Sound } from '../../tv/sound'
@@ -23,12 +24,11 @@ export class PaintTheStop implements Minigame {
   private readonly since = performance.now()
   private stop = -1
   private revealed = false
-  private beeped = 0
   private done = false
 
-  private readonly clock = el('b', { class: 'clock' })
-  private readonly count = el('p', { class: 'count' })
-  private readonly time = el('i')
+  private readonly bar: GameBar
+  private readonly count = new TurnCount('Station', STOPS)
+  private readonly time = new TimeBar()
   private readonly main = el('section', { class: 'paint' })
   private readonly cards: PlayerCards
   private readonly hud: HTMLElement
@@ -41,9 +41,8 @@ export class PaintTheStop implements Minigame {
   ) {
     this.taps = seats.map(() => this.stops.map(() => []))
     this.cards = new PlayerCards(seats, 'painters')
-    this.hud = el('div', { class: 'hud' },
-      el('header', { class: 'bar' }, el('b', { class: 'phase' }, 'Paint the Stop'), this.clock),
-      this.main, this.cards.root)
+    this.bar = new GameBar(sound, 'Paint the Stop')
+    this.hud = el('div', { class: 'hud' }, this.bar.root, this.main, this.cards.root)
     root.append(this.hud)
     sound.gong()
     this.update()
@@ -79,12 +78,9 @@ export class PaintTheStop implements Minigame {
     if (stop >= STOPS) return this.finish()
     if (stop !== this.stop) this.show(stop)
     const at = t - stop * (PAINT_MS + REVEAL_MS)
-    this.time.style.transform = `scaleX(${Math.max(0, 1 - at / PAINT_MS)})`
+    this.time.set(1 - at / PAINT_MS)
     if (at >= PAINT_MS && !this.revealed) this.reveal()
-    const n = Math.ceil(PLAY_SECONDS - t / 1000)
-    this.clock.textContent = String(n)
-    if (n !== this.beeped && n <= 5) this.sound.tick()
-    this.beeped = n
+    this.bar.count(PLAY_SECONDS - t / 1000)
   }
 
   private show(stop: number) {
@@ -92,8 +88,8 @@ export class PaintTheStop implements Minigame {
     this.revealed = false
     const { name } = this.stops[stop]
     this.sign = sign(name)
-    this.count.textContent = `Station ${stop + 1} of ${STOPS}`
-    this.main.replaceChildren(this.count, this.sign, el('div', { class: 'left' }, this.time))
+    this.count.set(stop)
+    this.main.replaceChildren(this.count.root, this.sign, this.time.root)
     this.sign.animate([{ transform: 'translateX(12%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' })
     this.seats.forEach((_, i) => {
       this.cards.fill(i)
@@ -111,7 +107,7 @@ export class PaintTheStop implements Minigame {
     const s = this.stops[this.stop]
     paintSign(this.sign, linesOf(s))
     this.sign.animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
-    this.main.replaceChildren(this.count, this.sign, codes(s.codes))
+    this.main.replaceChildren(this.count.root, this.sign, codes(s.codes))
     this.seats.forEach((_, i) => this.fillCard(i, true))
     this.sound.slap(0)
     // Two people being right shouldn't be louder than one.

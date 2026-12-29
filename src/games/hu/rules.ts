@@ -15,8 +15,6 @@ export const HANDS = 6
  * that is still to come wins about one time in three, so that waiting tells nothing.
  */
 export const WIN_AT = [[1, 1, 2, 2, 4, 5], [1, 1, 2, 3, 4, 4], [1, 1, 2, 3, 3, 5]]
-/** Taps this soon after a new tile were meant for the last one. */
-export const TOO_SOON_MS = 200
 
 for (const w of WIN_AT)
   if (HANDS * (READ_MS + REVEAL_MS) + w.reduce((a, b) => a + b) * TURN_MS !== PLAY_SECONDS * 1000) throw new Error('The hands have to fill the minute')
