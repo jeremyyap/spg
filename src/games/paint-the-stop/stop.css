@@ -25,9 +25,9 @@
 .beside ol { list-style: none; margin: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); background: var(--paper); display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); gap: calc(var(--u) * 1.4) calc(var(--u) * 1.1); }
 .beside .stop { --h: calc(var(--u) * 5); --rim: calc(var(--u) * .32); --size: calc(var(--u) * 1.8); }
 .beside li div:last-child { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--u) * .5); padding: 0 calc(var(--u) * .4); }
-/* Small enough for a stop with three. */
 .beside .codes { --code: calc(var(--u) * 1.05); gap: .15em; }
 .beside .codes i { padding-inline: .45em; }
+.beside .codes:has(i:nth-child(3)) { --code: calc(var(--u) * .84); }
 .beside b { font-size: calc(var(--u) * 1.6); line-height: 1; font-weight: 900; }
 .beside.empty .stop { --h: calc(var(--u) * 16); --rim: calc(var(--u) * 1); --size: calc(var(--u) * 7.5); }
 .beside.empty p { align-self: center; padding: .4em .8em; background: var(--paper); font-size: calc(var(--u) * 1.8); font-weight: 700; }
@@ -67,6 +67,7 @@
 .mine li { display: flex; align-items: center; gap: .5rem; margin-bottom: .55rem; }
 .mine .stop { flex: 0 0 50%; --h: 2.4rem; --rim: .16rem; --size: 1.05rem; }
 .mine .codes { --code: .72rem; }
+.mine .codes:has(i:nth-child(3)) { --code: .56rem; }
 .mine li > b { margin-left: auto; font-weight: 900; }
 .after { width: 100%; display: grid; justify-items: center; gap: .6rem; padding: .9rem 1.1rem max(1.1rem, env(safe-area-inset-bottom)); }
 .after button.main { max-width: 34rem; min-height: 3.4rem; font-size: 1.3rem; }
