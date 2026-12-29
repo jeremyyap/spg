@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei** and **Bak Kwa Grill**. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei**, **Bak Kwa Grill** and **Paint the Stop**. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo Hei
 
@@ -40,6 +40,19 @@ Your phone is the slice of bak kwa. Hold it flat and sideways so that its words 
 
 The most points after a minute wins, and a tie goes to whoever had more perfect sides. A phone that can't feel itself turning swipes to flip and taps to lift.
 
+## Paint the Stop
+
+The TV shows an MRT station without its codes or colours, and everyone paints it by tapping its lines on their phone: NS, EW, CC, TE, DT or NE.
+
+- There are 15 stations of 4 seconds each: 3 to paint and 1 to see the answer. Everyone gets the same station at the same time, so there is nothing to copy from a faster player.
+- A station can have one, two or three lines, and nothing says how many. The TV doesn't show who has tapped until the answer is up.
+- A right line is worth a point and a wrong one costs a point, but a station never scores below 0. Getting it exactly right earns one more. You can tap all six, which always scores 0.
+- Paint doesn't come off.
+- The 149 stations are in three groups, from well known to obscure. A game takes five from each, with at least two interchanges, and leaves out stations from earlier games until a group runs out. Players don't see the groups. Bishan is the example in the tutorial, so it never comes up.
+- Afterwards each phone lists the stations the way its player painted them. "Show on TV" puts them next to the ranking, for whoever tapped it last.
+
+The most points wins, and a tie goes to whoever tapped the right lines faster.
+
 ## Run it at home
 
 Needs Node 22.19 or later.
@@ -69,14 +82,17 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `worker/` | The relay. It passes messages between the TV and the phones and knows nothing about the games. |
 | `src/tv/` | The big screen: room, lobby, results and sound. |
 | `src/phone/` | The controller: joining, motion sensors and fingers. |
-| `src/games/lo-hei/` | The minigame. |
+| `src/games/lo-hei/` | Lo Hei. |
 | `src/tv/tutorial.ts` | The tutorial before every minigame. Each game supplies its own steps. |
-| `src/games/bak-kwa/` | The other minigame. |
+| `src/games/bak-kwa/` | Bak Kwa Grill. |
+| `src/games/paint-the-stop/` | Paint the Stop. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
 To tune Lo Hei, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
 
 To tune Bak Kwa Grill, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
+
+To tune Paint the Stop, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
 To add a minigame, list it in `src/shared/games.ts`, then give it a scene, a game and a tutorial in `src/tv/main.ts` and a phone side in `src/phone/main.ts`.
 

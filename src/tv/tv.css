@@ -85,7 +85,7 @@
 .prompt b { font-size: calc(var(--u) * 2); font-weight: 900; margin-top: calc(var(--u) * .5); line-height: 1.1; }
 
 .games { display: flex; margin: calc(var(--u) * 1) 0 0; border: 2px solid var(--ink); }
-.games button { flex: 1; padding: .5em .2em; background: none; font-weight: 800; white-space: nowrap; }
+.games button { flex: 1 1 auto; padding: .6em .2em; background: none; font-size: calc(var(--u) * 1.2); font-weight: 800; white-space: nowrap; }
 .games button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .games button:focus-visible { outline: calc(var(--u) * .3) solid var(--red); }
 

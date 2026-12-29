@@ -1,4 +1,4 @@
-import type { PhoneMsg } from '../shared/protocol'
+import type { PaintedStop, PhoneMsg } from '../shared/protocol'
 
 export interface Seat {
   id: string
@@ -9,6 +9,15 @@ export interface Seat {
 }
 
 export interface Result { score: number; tieBreak: number }
+
+/** For a game with something to look back on: what goes next to the ranking, and on each phone. */
+export interface Review {
+  stops(i: number): PaintedStop[]
+  /** What player `i` did. */
+  panel(i: number): HTMLElement
+  /** Until someone asks for theirs. */
+  empty(winner: number): HTMLElement
+}
 
 /** A game in progress. It draws its own screen text and calls back when it is over. */
 export interface Minigame {

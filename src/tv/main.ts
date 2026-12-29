@@ -5,6 +5,8 @@ import { BakKwa, BakKwaPractice } from '../games/bak-kwa/game'
 import { BakKwaScene } from '../games/bak-kwa/scene'
 import { LoHei } from '../games/lo-hei/game'
 import { LoHeiScene } from '../games/lo-hei/scene'
+import { PaintTheStop, paintTutorial } from '../games/paint-the-stop/game'
+import { PaintScene } from '../games/paint-the-stop/scene'
 import { keepAwake } from '../shared/awake'
 import { loHeiTutorial } from '../games/lo-hei/tutorial'
 import { el } from '../shared/dom'
@@ -13,10 +15,10 @@ import { RoomSocket } from '../shared/net'
 import { NAMES, SEAT_COLORS } from '../shared/palette'
 import { randomId, type PhoneMsg, type TvMsg } from '../shared/protocol'
 import { ordinal, rank } from '../shared/ranking'
-import type { Minigame, Result, Seat } from './minigame'
+import type { Minigame, Result, Review, Seat } from './minigame'
 import { Sound } from './sound'
 import { createRenderer } from './stage'
-import { Tutorial } from './tutorial'
+import { Tutorial, type TutorialInfo } from './tutorial'
 
 const MAX_SEATS = SEAT_COLORS.length
 /**
@@ -33,7 +35,7 @@ interface Guest extends Seat {
 const ui = document.querySelector<HTMLElement>('#ui')!
 const sound = new Sound()
 const renderer = createRenderer(document.querySelector('#stage')!)
-const scenes = { 'lo-hei': new LoHeiScene(renderer), 'bak-kwa': new BakKwaScene(renderer) }
+const scenes = { 'lo-hei': new LoHeiScene(renderer), 'bak-kwa': new BakKwaScene(renderer), 'paint-the-stop': new PaintScene(renderer) }
 let chosen: GameId = 'lo-hei'
 const scene = () => scenes[chosen]
 
@@ -47,6 +49,10 @@ const NOTES: Record<GameId, { rules: string[]; tie: string }> = {
     rules: ['Your phone is the meat. Use both hands.', 'Flip it the way the arrow points.', 'Go when the edges glow gold.'],
     tie: 'Equal scores go to whoever had more perfect sides.',
   },
+  'paint-the-stop': {
+    rules: ['The TV shows an MRT station.', 'Tap its lines on your phone.', 'Wrong lines cost a point.'],
+    tie: 'Equal scores go to the faster painter.',
+  },
 }
 let socket: RoomSocket | undefined
 let code = ''
@@ -57,6 +63,9 @@ let game: Minigame | undefined
 let tutorial: Tutorial | undefined
 /** Kept so that a phone that reconnects after the game can be told how it did. */
 let finals = new Map<string, TvMsg>()
+let review: Review | undefined
+/** Whose stops are next to the ranking. */
+let onShow: string | undefined
 
 const send = (to: string, m: TvMsg) => socket?.send({ to, m })
 const lead = () => guests.find((g) => g.online)?.id
@@ -124,6 +133,8 @@ function onPhone(id: string, m: PhoneMsg) {
     case 'choose':
       if (id === lead() && screen === 'lobby') choose(m.game)
       return
+    case 'pt-show':
+      return showStops(id, m.on)
     case 'ready':
       return tutorial?.onPhone(id, m)
     default:
@@ -160,7 +171,7 @@ function tellPhones(only?: string) {
     }
     else {
       const final = finals.get(g.id)
-      if (final?.t === 'final') send(g.id, { ...final, lead: g.id === lead() })
+      if (final?.t === 'final') send(g.id, { ...final, lead: g.id === lead(), ...(review && { shown: g.id === onShow }) })
     }
   }
 }
@@ -190,7 +201,7 @@ function showTitle() {
     el('section', { class: 'notice title' },
       el('h1', {}, 'SPG'),
       el('p', { class: 'full' }, 'Singapore Party Games'),
-      el('p', { class: 'say' }, 'Tonight’s activities are Lo Hei and Bak Kwa Grill. Attendance is encouraged.'),
+      el('p', { class: 'say' }, 'Tonight’s activities are Lo Hei, Bak Kwa Grill and Paint the Stop. Attendance is encouraged.'),
       begin),
   )
 }
@@ -281,30 +292,60 @@ function start(next = chosen) {
   }
   screen = 'playing'
   finals = new Map()
+  review = onShow = undefined
   scene().setPlaces(playing.map((p) => p.color))
   ui.replaceChildren()
-  const info = chosen === 'lo-hei' ? loHeiTutorial() : new BakKwaPractice(playing, scenes['bak-kwa'], sound, send)
-  tutorial = new Tutorial(chosen, info, playing, ui, sound, send, (id) => guests.some((g) => g.id === id && g.online), () => {
+  tutorial = new Tutorial(chosen, tutorialFor(chosen), playing, ui, sound, send, (id) => guests.some((g) => g.id === id && g.online), () => {
     tutorial?.destroy()
     tutorial = undefined
-    game = chosen === 'lo-hei'
-      ? new LoHei(playing, scenes['lo-hei'], sound, ui, send, showResults)
-      : new BakKwa(playing, scenes['bak-kwa'], sound, ui, send, showResults)
+    game = newGame(chosen)
   })
   tellPhones()
 }
 
-function showResults(results: Result[]) {
+function tutorialFor(id: GameId): TutorialInfo {
+  switch (id) {
+    case 'lo-hei': return loHeiTutorial()
+    case 'bak-kwa': return new BakKwaPractice(playing, scenes[id], sound, send)
+    case 'paint-the-stop': return paintTutorial()
+  }
+}
+
+function newGame(id: GameId): Minigame {
+  switch (id) {
+    case 'lo-hei': return new LoHei(playing, scenes[id], sound, ui, send, showResults)
+    case 'bak-kwa': return new BakKwa(playing, scenes[id], sound, ui, send, showResults)
+    case 'paint-the-stop':
+      scenes[id].hideSigns()
+      return new PaintTheStop(playing, sound, ui, send, showResults)
+  }
+}
+
+/** Puts a player's stops next to the ranking, or takes them off. The last one to ask is shown. */
+function showStops(id: string, on: boolean) {
+  const i = playing.findIndex((p) => p.id === id)
+  if (screen !== 'results' || !review || i < 0 || on === (onShow === id)) return
+  const before = onShow
+  onShow = on ? id : undefined
+  document.querySelector('.beside')?.replaceWith(on ? review.panel(i) : review.empty(winner))
+  for (const phone of new Set([before, id])) if (phone) tellPhones(phone)
+}
+
+let winner = 0
+
+function showResults(results: Result[], look?: Review) {
   game?.destroy()
   game = undefined
   screen = 'results'
   const standings = rank(results)
   const order = playing.map((_, i) => i).sort((a, b) => standings[a].rank - standings[b].rank)
   const winners = order.filter((i) => standings[i].rank === 1)
-  scene().showWinner(winners[0])
+  winner = winners[0]
+  review = look
+  scene().showWinner(winner)
   sound.fanfare()
   playing.forEach((p, i) => {
-    if (!p.bot) finals.set(p.id, { t: 'final', rank: standings[i].rank, score: results[i].score, points: standings[i].points, lead: false, game: chosen })
+    if (!p.bot) finals.set(p.id, { t: 'final', rank: standings[i].rank, score: results[i].score, points: standings[i].points, lead: false, game: chosen, ...(look && { stops: look.stops(i) }) })
   })
   const again = el('button', { class: 'cta' }, 'Play again')
   again.addEventListener('click', () => start())
@@ -328,7 +369,8 @@ function showResults(results: Result[]) {
             el('td', { class: 'n' }, String(results[i].score)),
             el('td', { class: 'n' }, `+${standings[i].points}`))))),
       ...(new Set(results.map((r) => r.score)).size < results.length ? [el('p', { class: 'hint' }, NOTES[chosen].tie)] : []),
-      again, el('nav', {}, switchGame, lobby)))
+      again, el('nav', {}, switchGame, lobby)),
+    ...(look ? [look.empty(winner)] : []))
   tellPhones()
 }
 

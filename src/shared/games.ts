@@ -2,6 +2,7 @@
 export const GAMES = {
   'lo-hei': { name: 'Lo Hei' },
   'bak-kwa': { name: 'Bak Kwa Grill' },
+  'paint-the-stop': { name: 'Paint the Stop' },
 } as const
 
 export type GameId = keyof typeof GAMES
