@@ -51,10 +51,11 @@ button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font
 
 /* Plating */
 [data-screen='tray'] #ui, [data-screen='plate'] #ui { gap: .7rem; }
-.tray { display: grid; grid-template-columns: repeat(3, 1fr); gap: .5rem; width: 100%; max-width: 34rem; flex: 1; max-height: 78vh; }
+/* Every card has room for a name of two lines, so that nothing moves when one is replaced. */
+.tray { display: grid; grid-template: repeat(3, minmax(0, 1fr)) / repeat(3, minmax(0, 1fr)); gap: .5rem; width: 100%; max-width: 34rem; flex: 1; min-height: 0; max-height: 78vh; }
 .tray button { min-width: 0; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .3rem; padding: .4rem .2rem; background: var(--paper); color: var(--ink); touch-action: none; }
 .tray svg { flex: 1; min-height: 0; max-height: 5.5rem; pointer-events: none; }
-.tray span { font-size: .8rem; font-weight: 700; line-height: 1.1; pointer-events: none; }
+.tray span { display: grid; align-items: center; min-height: 2.2em; font-size: .8rem; font-weight: 700; line-height: 1.1; pointer-events: none; }
 .tray .right { background: #7fd06a; }
 .tray .wrong { background: var(--red); color: #fff; }
 .tray.locked button:not(.wrong) { opacity: .45; }
@@ -88,6 +89,7 @@ button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font
   [data-screen='lobby'] .station .lesson { width: 50vh; }
   .tray { max-width: none; max-height: none; }
   .tray button { flex-direction: row; }
+  .tray span { flex: 1; min-width: 0; }
 }
 
 /* Bak Flip is held sideways, even when the page stays upright. */
