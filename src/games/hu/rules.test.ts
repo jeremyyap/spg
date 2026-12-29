@@ -65,7 +65,7 @@ describe('doubles', () => {
   })
 })
 
-const everyType = Object.values(STEPS).flatMap((s) => Object.keys(s)) as HandType[]
+const everyType = [...new Set(Object.values(STEPS).flatMap((s) => Object.keys(s)))] as HandType[]
 
 /** Checks everything that has to hold for any hand. */
 function check(d: Deal) {
@@ -120,7 +120,13 @@ describe('dealGame', () => {
 
   it('makes no button a safe guess', () => {
     const share = [1, 2, 3, 4, 5].map((b) => hands.filter((d) => button(d.worth) === b).length / hands.length)
-    ;[0.27, 0.15, 0.27, 0.23, 0.08].forEach((s, i) => expect(Math.abs(share[i] - s)).toBeLessThan(0.05))
+    ;[0.2, 0.17, 0.25, 0.21, 0.17].forEach((s, i) => expect(Math.abs(share[i] - s)).toBeLessThan(0.05))
+  })
+
+  it('has a hand worth 5 or more before the last round in some games', () => {
+    const early = games.filter((g) => g.slice(0, -1).some((d) => button(d.worth) === 5)).length / games.length
+    expect(early).toBeGreaterThan(0.25)
+    expect(early).toBeLessThan(0.55)
   })
 
   it('has hands where counting early isn’t enough', () => {

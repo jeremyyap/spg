@@ -60,7 +60,7 @@ Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles la
 | Ping hu: all runs, waiting for two or more tiles, and no pair of dragons | 4, or 1 with an animal |
 | Nine Gates, Thirteen Wonders, Big Four Winds, Big Three Dragons, Four Animals | 5+ |
 
-The hands get harder: a warm-up, two medium, two tricky and a finale, which is one of the five special hands half the time. The winning tile is the 1st to the 5th to land. The tutorial leaves out the special hands. Hands that players could argue about, such as four hidden triplets or a set of winds, never come up.
+The hands get harder: a warm-up, two medium, two tricky and a finale, which is one of the five special hands half the time. Hands worth 5+ can come up from the fourth on. The winning tile is the 1st to the 5th to land. The tutorial leaves out the special hands. Hands that players could argue about, such as four hidden triplets or a set of winds, never come up.
 
 The most points wins, a tie goes to whoever got more doubles right, and after that they share the win.
 
