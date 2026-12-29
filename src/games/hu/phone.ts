@@ -3,7 +3,7 @@ import type { HuPhoneMsg, HuTvMsg } from '../../shared/protocol'
 import type { Synth } from '../../shared/synth'
 import { tile } from './art'
 import { LIMIT } from './doubles'
-import { button, type Call, CALLS, deal, type Deal, type HandType, isWrong, judge, type Outcome, TOO_SOON_MS } from './rules'
+import { button, type Call, CALLS, deal, type Deal, type HandType, isTriplet, isWrong, judge, type Outcome, TOO_SOON_MS } from './rules'
 import type { Tile } from './tiles'
 
 export interface PhoneScreen {
@@ -122,6 +122,7 @@ export class HuPhone {
     const landed = el('div', { class: 'landed' })
     const says = el('p', { class: 'hu-status' })
     let d: Deal
+    let rest: Tile[][]
     let lesson = -1
     let turn = -1
     let outcome: Outcome | undefined
@@ -144,7 +145,8 @@ export class HuPhone {
       const { type, winAt, kong } = LESSONS[lesson]
       d = deal(type, winAt, { kong })
       turn = -1
-      rack.replaceChildren(...unfinished(d).map((g) => el('div', { class: 'group' }, ...g.map((t) => tile(t)))))
+      rest = unfinished(d)
+      rack.replaceChildren(...rest.map((g) => el('div', { class: 'group' }, ...g.map((t) => tile(t)))))
       landed.replaceChildren()
       says.textContent = 'Which tile completes it?'
       pad.choose()
@@ -155,6 +157,13 @@ export class HuPhone {
       const waited = turn >= 0 && !outcome && judge(d.turns[turn]) === 'wait'
       turn++
       outcome = undefined
+      const before = d.turns[turn - 1]
+      if (before && 'tile' in before && before.kong) {
+        // The four of them leave the hand, as on the TV.
+        const four = el('div', { class: 'group aside' }, ...[0, 1, 2, 3].map(() => tile(before.tile)))
+        rack.children[rest.findIndex((g) => isTriplet(g, before.tile))].remove()
+        rack.append(four)
+      }
       const x = d.turns[turn]
       landed.replaceChildren(tile('tile' in x ? x.tile : x.animal))
       landed.animate([{ transform: 'translateY(-40%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' })

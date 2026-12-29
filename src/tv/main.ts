@@ -179,7 +179,7 @@ function tellPhones(only?: string) {
     }
     else {
       const final = finals.get(g.id)
-      if (final?.t === 'final') send(g.id, { ...final, lead: g.id === lead(), ...(review && { shown: g.id === onShow }) })
+      if (final?.t === 'final') send(g.id, { ...final, lead: g.id === lead(), ...(review?.stops && { shown: g.id === onShow }) })
     }
   }
 }
@@ -334,7 +334,7 @@ function newGame(id: GameId): Minigame {
 /** Puts a player's stops next to the ranking, or takes them off. The last one to ask is shown. */
 function showStops(id: string, on: boolean) {
   const i = playing.findIndex((p) => p.id === id)
-  if (screen !== 'results' || !review || i < 0 || on === (onShow === id)) return
+  if (screen !== 'results' || !review?.panel || i < 0 || on === (onShow === id)) return
   const before = onShow
   onShow = on ? id : undefined
   document.querySelector('.beside')?.replaceWith(on ? review.panel(i) : review.empty(winner))
@@ -355,7 +355,7 @@ function showResults(results: Result[], look?: Review) {
   scene().showWinner(winner)
   sound.fanfare()
   playing.forEach((p, i) => {
-    if (!p.bot) finals.set(p.id, { t: 'final', rank: standings[i].rank, score: results[i].score, points: standings[i].points, lead: false, game: chosen, ...(look && { stops: look.stops(i) }) })
+    if (!p.bot) finals.set(p.id, { t: 'final', rank: standings[i].rank, score: results[i].score, points: standings[i].points, lead: false, game: chosen, ...(look?.stops && { stops: look.stops(i) }) })
   })
   const again = el('button', { class: 'cta' }, 'Play again')
   again.addEventListener('click', () => start())

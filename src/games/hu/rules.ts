@@ -274,6 +274,8 @@ function fits(type: HandType, c: Candidate, animals: Animal[], changing: boolean
 /** The other animal of its pair. */
 export const partner = (a: Animal) => ANIMAL_PAIRS.find((p) => p.includes(a))!.find((b) => b !== a)!
 
+export const isTriplet = (g: readonly Tile[], t: Tile) => g.length === 3 && g.every((x) => x === t)
+
 /** Triplets that can take their fourth without changing what the hand waits for. */
 export function kongs(hand: readonly Tile[], ways = waits(hand)): Tile[] {
   return countTiles(hand).flatMap((n, t) => {
@@ -300,7 +302,8 @@ export function deal(type: HandType, winAt: number, { changing = false, kong = f
   for (let tries = 0; tries < 200_000; tries++) {
     const c = candidate(type === 'special' ? special(pick, random) : draft(type, random), animals)
     if (!c || !fits(type, c, animals, changing) || (type === 'special' && c.worth.special !== pick)) continue
-    const spare = kongs(c.hand, c.ways)
+    // The four are taken out of the hand, so the best way to count it has to leave them together.
+    const spare = kongs(c.hand, c.ways).filter((t) => c.worth.groups.some((g) => isTriplet(g, t)))
     if (kong && !spare.length) continue
     // A pair may be there from the start, but an animal never arrives when its
     // partner is there, because in real mahjong that makes the others pay. Of the rest, about half do.
@@ -325,6 +328,16 @@ export function deal(type: HandType, winAt: number, { changing = false, kong = f
   throw new Error(`No ${type} hand found`)
 }
 
+/** The hand as it ends up: its groups, with all four of a Kong, and where the winning tile went. */
+export function finished(d: Deal): { groups: Tile[][]; win: { group: number; at: number } } {
+  const kong = d.turns.find((t) => 'tile' in t && t.kong)
+  const last = d.turns[d.turns.length - 1]
+  const tile = 'tile' in last ? last.tile : -1
+  const group = d.worth.groups.findLastIndex((g) => g.includes(tile))
+  const at = d.worth.groups[group].lastIndexOf(tile)
+  return { groups: d.worth.groups.map((g) => (kong && 'tile' in kong && isTriplet(g, kong.tile) ? [...g, kong.tile] : g)), win: { group, at } }
+}
+
 /** Picks a type by its chances, leaving out the ones already taken. */
 function pickType(taken: HandType[], r: Random): HandType {
   const open = (Object.keys(CHANCES) as (keyof typeof CHANCES)[]).filter((t) => !taken.includes(t))
@@ -337,7 +350,9 @@ const changes = (t: HandType) => t === 'no-tai' || t === 'half-triplets' || (t !
 /** These can be dealt so that the count depends on the tile. */
 const CAN_CHANGE: HandType[] = ['two-dragons', 'half-dragon', 'triplets-dragon', 'full-flush', 'half-two-dragons', 'full-flush-big', 'half-triplets-dragon']
 /** These have few triplets to spare, or other traps already. */
-const NO_KONG: HandType[] = ['ping-hu', 'ping-hu-1', 'ping-hu-2', 'ping-hu-3', 'one-tile', 'one-tile-2', 'one-tile-3', 'no-tai', 'full-flush', 'full-flush-1', 'full-flush-big', 'special']
+const NO_KONG: HandType[] = ['ping-hu', 'ping-hu-1', 'ping-hu-2', 'ping-hu-3', 'one-tile', 'one-tile-2', 'one-tile-3', 'no-tai', 'full-flush', 'full-flush-1', 'full-flush-big']
+/** The others never have three of a kind that can take a fourth. */
+export const SPECIALS_WITH_KONG: (typeof SPECIALS)[number][] = ['Big Four Winds', 'Big Three Dragons', 'Four Animals']
 
 /** The six hands of one game. */
 export function dealGame(random: Random = Math.random): Deal[] {
@@ -354,7 +369,8 @@ export function dealGame(random: Random = Math.random): Deal[] {
 
   let need = CHANGING - types.filter(changes).length
   const changing = types.map((t) => CAN_CHANGE.includes(t) && need-- > 0)
-  const withKong = shuffle(types.map((_, i) => i).filter((i) => winAt[i] > 1 && !NO_KONG.includes(types[i])), random).slice(0, KONGS)
+  const canKong = (t: HandType) => (t === 'special' ? SPECIALS_WITH_KONG.includes(name) : !NO_KONG.includes(t))
+  const withKong = shuffle(types.map((_, i) => i).filter((i) => winAt[i] > 1 && canKong(types[i])), random).slice(0, KONGS)
   return types.map((t, i) => deal(t, winAt[i], { changing: changing[i], kong: withKong.includes(i), name: t === 'special' ? name : undefined }, random))
 }
 

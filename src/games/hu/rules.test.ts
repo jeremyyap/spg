@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { button, worth } from './doubles'
-import { type Call, CHANGING, deal, dealGame, HANDS, isHu, judge, kongs, outcomes, partner, result, SPECIALS, CHANCES, type Deal, type HandType } from './rules'
+import { type Call, CHANGING, deal, dealGame, finished, HANDS, isHu, judge, kongs, outcomes, partner, result, SPECIALS, SPECIALS_WITH_KONG, CHANCES, type Deal, type HandType } from './rules'
 import { type Animal, countTiles, waits } from './tiles'
 
 /** '123d 456b 789c EE RRR' and so on. R, G and W are the dragons, with W for white, and w for west. */
@@ -91,7 +91,11 @@ function check(d: Deal) {
     if (w) expect(button(w)).toBe(button(x.worth!))
     // Every fourth of a kind that doesn't win is a Kong, and nothing else is.
     expect(x.kong).toBe(!w && d.hand.filter((y) => y === x.tile).length === 3)
-    if (x.kong) expect(kongs(d.hand)).toContain(x.tile)
+    if (x.kong) {
+      expect(kongs(d.hand)).toContain(x.tile)
+      // It stays a set to the end, so the four can be taken out of the hand.
+      expect(d.worth.groups).toContainEqual([x.tile, x.tile, x.tile])
+    }
   })
   expect(new Set(here).size).toBe(here.length)
 }
@@ -107,6 +111,27 @@ describe('deal', () => {
       check(d)
       expect(d.worth.special).toBe(name)
       if (name === 'Four Animals') expect(d.animals).toHaveLength(4)
+    }
+  })
+})
+
+describe('Kongs', () => {
+  it.each(SPECIALS_WITH_KONG)('can come up in %s', (name) => {
+    for (let n = 0; n < 40; n++) {
+      const d = deal('special', 2 + (n % 4), { name, kong: true })
+      check(d)
+      expect(d.worth.special).toBe(name)
+      expect(d.turns.filter((x) => 'tile' in x && x.kong)).toHaveLength(1)
+    }
+  })
+
+  it('are shown whole at the end, with the winning tile in its group', () => {
+    for (let n = 0; n < 60; n++) {
+      const d = deal('triplets', 3, { kong: true })
+      const { groups, win } = finished(d)
+      const last = d.turns[2]
+      expect(groups.map((g) => g.length).sort()).toEqual([2, 3, 3, 3, 4])
+      expect('tile' in last && last.tile).toBe(groups[win.group][win.at])
     }
   })
 })

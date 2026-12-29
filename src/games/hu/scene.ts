@@ -2,6 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
 import { type Face, face } from './art'
+import { isTriplet } from './rules'
 import { isSuited, suitOf, type Tile } from './tiles'
 
 /** Sizes in hundredths of the screen's width, like the text on top. The middle of the screen is 0, 0. */
@@ -11,6 +12,8 @@ const GAP = 1.7
 const HAND_Y = -9.2
 /** How far away the camera is. Far enough that tiles at the sides don't lean much. */
 const FAR = 130
+/** The four of a Kong, at the right end of the hand. */
+const SET_ASIDE = { scale: 0.72, gap: 3 }
 const DISCARDS = { x: 23, y: 7, scale: 0.72 }
 const PETS = { x: -39, y: 7.2, scale: 1.08 }
 const LANDING = { x: 0, y: 8.2, scale: 1.72 }
@@ -55,14 +58,15 @@ export class HuScene implements PartyScene {
   /** Shows which tile won. */
   private readonly glow = new THREE.Mesh(new RoundedBoxGeometry(SIZE.w + 1.1, SIZE.h + 1.1, 0.5, 3, 0.25), new THREE.MeshBasicMaterial({ color: 0xffc91f }))
 
-  /** The mats of the lobby, or of the winner. */
+  /** The mats of the lobby. */
   private mats: { group: THREE.Group; w: number; h: number }[] = []
   private pieces: Piece[] = []
   private hand: Piece[] = []
   private pets: Piece[] = []
+  /** The four of a Kong. */
+  private aside: Piece[] = []
   private discards = 0
   private current?: Piece
-  private winner = false
   private area: Rect = { x: 0, y: 0, w: 1, h: 1 }
 
   constructor(private readonly renderer: THREE.WebGLRenderer) {
@@ -107,6 +111,7 @@ export class HuScene implements PartyScene {
     this.mats = []
     this.hand = []
     this.pets = []
+    this.aside = []
     this.discards = 0
     this.current = undefined
     this.glow.visible = false
@@ -124,7 +129,6 @@ export class HuScene implements PartyScene {
 
   setPlaces(colors: string[]) {
     this.clear()
-    this.winner = false
     this.colors = []
     colors.forEach((c) => this.addPlace(c))
   }
@@ -151,21 +155,12 @@ export class HuScene implements PartyScene {
   }
 
   rect(i: number): Rect {
-    return this.winner ? { x: innerWidth * 0.4, y: 0, w: innerWidth * 0.6, h: innerHeight } : cell(this.area, this.mats.length, i)
+    return cell(this.area, this.mats.length, i)
   }
 
-  /** The winner's mat, with a hand worth showing off. */
-  showWinner(i: number) {
-    const color = this.colors[i]
+  /** Only the table, because the hands of the game go on top of it. */
+  showWinner() {
     this.clear()
-    this.winner = true
-    const rows: Tile[][] = [[31, 31, 31, 32, 32, 32], [33, 33, 33, 18, 19, 20], [26, 26]]
-    const tiles = rows.flatMap((row, r) => row.map((f, n) => {
-      const t = this.tile(f)
-      t.position.set((n - (row.length - 1) / 2) * STEP + (row.length > 3 ? (n < 3 ? -0.8 : 0.8) : 0), (1 - r) * (SIZE.h + 1.2), 0)
-      return t
-    }))
-    this.mat(color, STEP * 6 + 6, (SIZE.h + 1.2) * 3 + 4, tiles)
   }
 
   // ---- In the game ----
@@ -181,8 +176,7 @@ export class HuScene implements PartyScene {
   /** A new hand slides in, with a gap between suits. `spread` leaves gaps between groups instead. */
   deal(hand: readonly Tile[], animals: readonly Face[]) {
     this.clear()
-    const kind = (t: Tile) => (isSuited(t) ? suitOf(t) : 3)
-    const row = line(hand.map((t, i) => i > 0 && kind(t) !== kind(hand[i - 1])))
+    const row = line(gapsBySuit(hand))
     this.hand = hand.map((t, i) => this.add(t, spot(row[i], HAND_Y - 26), spot(row[i], HAND_Y), i * 0.022))
     animals.forEach((a, i) => this.pet(this.add(a, spot(-75, PETS.y), spot(0, 0), 0.15 + i * 0.08)))
   }
@@ -198,34 +192,56 @@ export class HuScene implements PartyScene {
     this.current = this.add(f, { x: x + 7, y: y + 3, z: 55, scale, turn: 0.5 }, spot(x, y, scale))
   }
 
-  /** The tile in the middle goes to the animals, or to the other tiles that nobody won with. */
-  passOn() {
+  /** The tile in the middle goes to the animals, to its three of a kind, or to the other tiles that nobody won with. */
+  passOn(kong = false) {
     const p = this.current
     this.current = undefined
     if (!p) return
+    if (kong) {
+      this.aside = [...this.hand.filter((x) => x.face === p.face), p]
+      this.hand = this.hand.filter((x) => x.face !== p.face)
+      return this.lineUp(this.hand.map((x) => x.face as Tile))
+    }
     if (typeof p.face === 'string') this.pet(p)
     else p.to = spot(DISCARDS.x + this.discards++ * STEP * DISCARDS.scale, DISCARDS.y, DISCARDS.scale)
   }
 
+  /** Moves the hand to its places, a gap between suits, with any Kong at the end. */
+  private lineUp(tiles: Tile[]) {
+    this.places(gapsBySuit(tiles)).forEach((x, i) => (this.hand[i].to = spot(x, HAND_Y)))
+  }
+
+  /** Where the tiles of the hand go, and puts any Kong after them, with everything in the middle of the screen. */
+  private places(gaps: boolean[], scale = 1): number[] {
+    const row = line(gaps).map((x) => x * scale)
+    if (!this.aside.length) return row
+    const step = STEP * SET_ASIDE.scale
+    const width = this.aside.length * step + SET_ASIDE.gap
+    const end = row[row.length - 1] + (STEP * scale - width) / 2
+    this.aside.forEach((p, i) => (p.to = spot(end + SET_ASIDE.gap + (i + 0.5) * step, HAND_Y - (SIZE.h * (1 - SET_ASIDE.scale)) / 2, SET_ASIDE.scale)))
+    return row.map((x) => x - width / 2)
+  }
+
   /** The winning tile joins the hand, which falls into its groups. */
-  reveal(groups: readonly (readonly Tile[])[]) {
+  reveal(every: readonly (readonly Tile[])[]) {
     const win = this.current
     if (!win) return
     this.current = undefined
     const all = [...this.hand, win]
-    const row = line(groups.flatMap((g, i) => g.map((_, n) => i > 0 && !n)))
+    const groups = every.filter((g) => !this.aside.length || !isTriplet(g, this.aside[0].face as Tile))
     const scale = 0.95
+    const row = this.places(groups.flatMap((g, i) => g.map((_, n) => i > 0 && !n)), scale)
     const free = new Set(all)
     // Starting from the end, so that the winning tile goes last into a group of its kind.
     const order = groups.flat().map((t, i) => ({ t, i }))
     const last = order.findLast(({ t }) => t === win.face)!
-    win.to = { ...spot(row[last.i] * scale, HAND_Y, scale), z: 3.9 }
+    win.to = { ...spot(row[last.i], HAND_Y, scale), z: 3.9 }
     free.delete(win)
     for (const { t, i } of order) {
       if (i === last.i) continue
       const p = [...free].find((x) => x.face === t)!
       free.delete(p)
-      p.to = spot(row[i] * scale, HAND_Y, scale)
+      p.to = spot(row[i], HAND_Y, scale)
     }
     this.glow.visible = true
     this.glow.userData.piece = win
@@ -240,7 +256,7 @@ export class HuScene implements PartyScene {
 
     this.mats.forEach((m, i) => {
       const r = this.rect(i)
-      const size = Math.min(this.winner ? 1.15 : 1.5, (r.w / u) * 0.78 / m.w, (r.h / u) * 0.66 / m.h)
+      const size = Math.min(1.5, (r.w / u) * 0.78 / m.w, (r.h / u) * 0.66 / m.h)
       m.group.position.set((r.x + r.w / 2 - W / 2) / u, (H / 2 - r.y - r.h / 2) / u, 0)
       m.group.scale.setScalar(size)
     })
@@ -271,6 +287,11 @@ function place(g: THREE.Group, at: Piece['to']) {
   g.position.set(at.x, at.y, at.z)
   g.rotation.z = at.turn
   g.scale.setScalar(at.scale)
+}
+
+const gapsBySuit = (tiles: readonly Tile[]) => {
+  const kind = (t: Tile) => (isSuited(t) ? suitOf(t) : 3)
+  return tiles.map((t, i) => i > 0 && kind(t) !== kind(tiles[i - 1]))
 }
 
 /** The middle of each tile in a row, with an extra gap before each one marked true. */

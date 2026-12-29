@@ -1,13 +1,13 @@
 import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
 import type { HuTvMsg, PhoneMsg } from '../../shared/protocol'
-import type { Minigame, Result, Seat } from '../../tv/minigame'
+import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { tile } from './art'
 import { LIMIT, type Worth } from './doubles'
 import {
-  botCalls, button, type Call, type Deal, dealGame, HANDS, isCall, isWrong, type Outcome, outcomes, POINTS, READ_MS, result, REVEAL_MS, TURN_MS,
+  botCalls, button, type Call, type Deal, dealGame, finished, HANDS, isCall, isWrong, type Outcome, outcomes, POINTS, READ_MS, result, REVEAL_MS, TURN_MS,
 } from './rules'
 import type { HuScene } from './scene'
 
@@ -66,7 +66,7 @@ export class Hu implements Minigame {
   constructor(
     private readonly seats: Seat[], private readonly scene: HuScene, private readonly sound: Sound, root: HTMLElement,
     private readonly send: (id: string, m: HuTvMsg) => void,
-    private readonly onDone: (results: Result[]) => void,
+    private readonly onDone: (results: Result[], review: Review) => void,
   ) {
     this.calls = seats.map((s) => this.deals.map((d) => (s.bot ? botCalls(d) : d.turns.map(() => undefined))))
     this.cards = seats.map((s) => {
@@ -144,7 +144,8 @@ export class Hu implements Minigame {
       this.sound.shuffle()
     } else if (kind === 'turn') {
       const x = d.turns[turn]
-      this.scene.passOn()
+      const last = d.turns[turn - 1]
+      this.scene.passOn(!!last && 'tile' in last && last.kong)
       this.scene.land('animal' in x ? x.animal : x.tile)
       this.sound.clack()
     } else {
@@ -204,13 +205,29 @@ export class Hu implements Minigame {
   private finish() {
     this.done = true
     this.sound.gong()
-    this.onDone(this.calls.map((c) => result(this.deals, c)))
+    this.onDone(this.calls.map((c) => result(this.deals, c)), { empty: () => recap(this.deals) })
   }
 
   destroy() {
     this.hud.remove()
   }
 }
+
+/** Every hand of the game with its winning tile and what it was worth, next to the ranking. */
+const recap = (deals: Deal[]) => el('section', { class: 'recap' },
+  el('h2', {}, 'How each hand won'),
+  el('ol', {}, ...deals.map((d) => {
+    const { groups, win } = finished(d)
+    const animals = [...d.animals, ...d.turns.flatMap((t) => ('animal' in t ? [t.animal] : []))]
+    const trap = d.turns.find((t, i) => 'tile' in t && t.worth && i < d.turns.length - 1)
+    return el('li', {},
+      el('div', { class: 'why' },
+        ...(d.worth.special ? [el('b', {}, d.worth.special)] : d.worth.parts.map(([name, n]) => el('span', {}, name, el('b', {}, String(n))))),
+        ...(animals.length ? [el('div', { class: 'group' }, ...animals.map((a) => tile(a)))] : []),
+        ...(trap && 'tile' in trap ? [el('span', { class: 'trap' }, tile(trap.tile), 'completes it too, but for no doubles')] : [])),
+      el('div', { class: 'tiles' }, ...groups.map((g, i) => el('div', { class: 'group' }, ...g.map((t, n) => tile(t, i === win.group && n === win.at ? 'won' : ''))))),
+      el('b', { class: 'total' }, answerText(d.worth)))
+  })))
 
 const group = (tiles: number[], ...extra: string[]) => el('div', { class: 'group' }, ...tiles.map((t) => tile(t)), ...extra.map((c) => el('i', { class: c }, '?')))
 
