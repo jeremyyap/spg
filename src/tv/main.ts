@@ -10,7 +10,7 @@ import { PaintScene } from '../games/paint-the-stop/scene'
 import { keepAwake } from '../shared/awake'
 import { loHeiTutorial } from '../games/lo-hei/tutorial'
 import { el } from '../shared/dom'
-import { GAME_IDS, GAMES, otherGame, type GameId } from '../shared/games'
+import { ALL_GAME_IDS, GAME_IDS, GAMES, otherGame, type GameId } from '../shared/games'
 import { RoomSocket } from '../shared/net'
 import { NAMES, SEAT_COLORS } from '../shared/palette'
 import { randomId, type PhoneMsg, type TvMsg } from '../shared/protocol'
@@ -26,6 +26,8 @@ const MAX_SEATS = SEAT_COLORS.length
  * For trying out a full table alone, open the TV page with `/?seats=8`.
  */
 const MIN_SEATS = Math.max(2, Math.min(MAX_SEATS, Math.floor(Number(new URLSearchParams(location.search).get('seats'))) || 0))
+/** The games to choose from. `/?all` adds the hidden ones. */
+const OFFERED = new URLSearchParams(location.search).has('all') ? ALL_GAME_IDS : GAME_IDS
 
 interface Guest extends Seat {
   slot: number
@@ -201,7 +203,7 @@ function showTitle() {
     el('section', { class: 'notice title' },
       el('h1', {}, 'SPG'),
       el('p', { class: 'full' }, 'Singapore Party Games'),
-      el('p', { class: 'say' }, 'Tonight’s activities are Lo Hei, Bak Kwa Grill and Paint the Stop. Attendance is encouraged.'),
+      el('p', { class: 'say' }, 'Tonight’s activities are Lo Hei and Bak Kwa Grill. Attendance is encouraged.'),
       begin),
   )
 }
@@ -214,7 +216,7 @@ function joinUrl() {
 
 /** Changes the game in the lobby. */
 function choose(id: GameId) {
-  if (!GAME_IDS.includes(id) || id === chosen) return
+  if (!OFFERED.includes(id) || id === chosen) return
   chosen = id
   showLobby()
 }
@@ -228,7 +230,7 @@ function showLobby() {
   qr.removeAttribute('style')
   const begin = el('button', { class: 'cta', id: 'start' }, 'Start')
   begin.addEventListener('click', () => start())
-  const games = GAME_IDS.map((id) => {
+  const games = OFFERED.map((id) => {
     const b = el('button', { 'aria-pressed': String(id === chosen) }, GAMES[id].name)
     b.addEventListener('click', () => choose(id))
     return b
@@ -281,7 +283,7 @@ function layoutNames() {
 
 function start(next = chosen) {
   if (screen !== 'lobby' && screen !== 'results') return
-  if (GAME_IDS.includes(next)) chosen = next
+  if (OFFERED.includes(next)) chosen = next
   guests = guests.filter((g) => g.online)
   playing = guests.map(({ id, name, color, ink }) => ({ id, name, color, ink, bot: false }))
   const slots = guests.map((g) => g.slot)

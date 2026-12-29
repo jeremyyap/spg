@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LINES, type Line } from './lines'
-import { botTaps, drawStops, EXAMPLE, isInterchange, MIN_INTERCHANGES, PAINT_MS, PER_GROUP, points, result, STOPS } from './rules'
+import { botTaps, drawStops, EXAMPLE, PAINT_MS, PER_GROUP, points, result, STOPS } from './rules'
 import { GROUPS, lineOf, linesOf, STATIONS } from './stations'
 
 const station = (name: string) => STATIONS.find((s) => s.name === name)!
@@ -9,7 +9,7 @@ describe('stations', () => {
   it('has all 149 once, 26 of them interchanges', () => {
     expect(new Set(STATIONS.map((s) => s.name)).size).toBe(149)
     expect(STATIONS).toHaveLength(149)
-    expect(STATIONS.filter(isInterchange)).toHaveLength(26)
+    expect(STATIONS.filter((s) => s.codes.length > 1)).toHaveLength(26)
   })
 
   it('has every line, without a code twice or a line twice at one stop', () => {
@@ -23,13 +23,12 @@ describe('stations', () => {
 })
 
 describe('drawStops', () => {
-  it('goes through the groups in order, with enough interchanges and without the example', () => {
+  it('goes through the groups in order, without the example', () => {
     for (let n = 0; n < 300; n++) {
       const stops = drawStops(new Set())
       expect(stops).toHaveLength(STOPS)
       stops.forEach((s, i) => expect(GROUPS[Math.floor(i / PER_GROUP)]).toContain(s))
       expect(new Set(stops).size).toBe(STOPS)
-      expect(stops.filter(isInterchange).length).toBeGreaterThanOrEqual(MIN_INTERCHANGES)
       expect(stops.map((s) => s.name)).not.toContain(EXAMPLE.name)
     }
   })

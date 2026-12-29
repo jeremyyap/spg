@@ -9,14 +9,10 @@ export const PER_GROUP = 5
 export const STOPS = PER_GROUP * GROUPS.length
 /** Taps this soon after a new stop were meant for the last one. */
 export const TOO_SOON_MS = 200
-/** With fewer than this, nobody gets caught out. */
-export const MIN_INTERCHANGES = 2
 /** The stop in the tutorial, which gives its answer away. */
 export const EXAMPLE: Station = { name: 'Bishan', codes: ['NS17', 'CC15'] }
 
 if (STOPS * (PAINT_MS + REVEAL_MS) !== PLAY_SECONDS * 1000) throw new Error('The stops have to fill the minute')
-
-export const isInterchange = (s: Station) => s.codes.length > 1
 
 function pick<T>(list: readonly T[], count: number, random: () => number): T[] {
   const left = [...list]
@@ -24,7 +20,8 @@ function pick<T>(list: readonly T[], count: number, random: () => number): T[] {
 }
 
 /**
- * The stops of one game, five from each group. It leaves out the names in `used`
+ * The stops of one game: five from each group, purely at random, so some games have
+ * no interchanges. It leaves out the names in `used`
  * and adds the new ones to it. A group that has run out starts again.
  */
 export function drawStops(used: Set<string>, random = Math.random): Station[] {
@@ -35,10 +32,7 @@ export function drawStops(used: Set<string>, random = Math.random): Station[] {
     known.forEach((s) => used.delete(s.name))
     return known
   })
-  const enough = Math.min(MIN_INTERCHANGES, pools.flat().filter(isInterchange).length)
-  let stops: Station[]
-  do stops = pools.flatMap((pool) => pick(pool, PER_GROUP, random))
-  while (stops.filter(isInterchange).length < enough)
+  const stops = pools.flatMap((pool) => pick(pool, PER_GROUP, random))
   stops.forEach((s) => used.add(s.name))
   return stops
 }
