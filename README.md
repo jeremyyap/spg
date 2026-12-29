@@ -46,8 +46,8 @@ Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles la
 
 - There are 6 hands in a minute. Each has 4.5 seconds to read it, 1.6 seconds for each tile and 1.5 seconds for the answer. The TV counts down to the first tile.
 - A Hu in time is worth 2 points, and the right doubles 1 more. Speed earns nothing.
-- Press **Kong** for 1 point when a tile is the fourth of a kind. If that tile also wins, only Hu is right.
-- When a tile is neither, wait: not pressing is worth 1 point. A wrong press earns nothing for that tile, and you can carry on with the next. Animals earn nothing. The TV shows who was right only once the tile's time is up.
+- Press **Kong** for 2 points when a tile is the fourth of a kind. If that tile also wins, only Hu is right.
+- When a tile is neither, wait: not pressing is worth 2 points. A wrong press earns nothing for that tile, and you can carry on with the next. Animals earn nothing. The TV shows who was right only once the tile's time is up.
 - A hand needs at least 1 double. A tile that completes a hand worth nothing is a trap, and the hand carries on.
 - Animal tiles add 1 double each, and a hand can have up to four. They are there from the start or take the place of a tile. A pair (cat and mouse, or rooster and centipede) can be there from the start, but an animal never arrives when its partner is already there.
 

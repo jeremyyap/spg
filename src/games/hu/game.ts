@@ -40,7 +40,7 @@ export function timeline(deals: readonly Deal[]): Part[] {
 }
 
 export const labelOf = (o: Outcome) =>
-  ({ 'hu': '+2', 'exact': '+3', 'kong': 'Kong +1', 'wait': '+1', 'false-hu': 'False Hu', 'no-tai': 'No tai!', 'false-kong': 'Not a Kong' })[o]
+  ({ 'hu': '+2', 'exact': '+3', 'kong': 'Kong +2', 'wait': '+2', 'false-hu': 'False Hu', 'no-tai': 'No tai!', 'false-kong': 'Not a Kong' })[o]
 export const answerText = (w: Worth) => (button(w) === LIMIT ? '5+' : String(button(w)))
 
 /** Six hands, the same for everyone. Everyone presses how many doubles the winning tile makes, when it lands. */
@@ -234,7 +234,7 @@ export function huTutorial(): TutorialInfo {
       },
       {
         title: 'Kong!',
-        text: 'For a fourth of a kind that doesn’t win. Neither? Wait, for 1 point.',
+        text: 'For a fourth of a kind that doesn’t win. Neither? Wait, for 2 points.',
         art: el('div', { class: 'example-hand' }, group([13, 13, 13]), group([13])),
       },
     ],

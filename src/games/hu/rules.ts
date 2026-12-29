@@ -21,11 +21,12 @@ export const TOO_SOON_MS = 200
 for (const w of WIN_AT)
   if (HANDS * (READ_MS + REVEAL_MS) + w.reduce((a, b) => a + b) * TURN_MS !== PLAY_SECONDS * 1000) throw new Error('The hands have to fill the minute')
 
+/** Every right answer pays the same, so pressing on everything does no better than never pressing. */
 export const HU_POINTS = 2
 export const DOUBLES_POINTS = 1
-export const KONG_POINTS = 1
+export const KONG_POINTS = 2
 /** For leaving a tile alone that is no use. */
-export const WAIT_POINTS = 1
+export const WAIT_POINTS = 2
 
 /** What a player presses: how many doubles the hand is worth, or Kong. */
 export type Call = 1 | 2 | 3 | 4 | 5 | 'kong'

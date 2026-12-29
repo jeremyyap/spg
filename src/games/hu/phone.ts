@@ -130,7 +130,7 @@ export class HuPhone {
       const x = d.turns[turn]
       outcome = judge(x, call)
       this.host.sound.tone(520, 340, 0.09, 0.25, 'triangle')
-      says.textContent = outcome === 'kong' ? 'Kong! +1'
+      says.textContent = outcome === 'kong' ? 'Kong! +2'
         : outcome === 'false-kong' ? 'Not a Kong. No points.'
         : isWrong(outcome) ? 'Not a Hu. No points.'
         : outcome === 'exact' ? 'Hu, and the doubles are right! +3' : `Hu! +2. The doubles were ${button(d.worth)}.`
@@ -158,7 +158,7 @@ export class HuPhone {
       const x = d.turns[turn]
       landed.replaceChildren(tile('tile' in x ? x.tile : x.animal))
       landed.animate([{ transform: 'translateY(-40%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' })
-      says.textContent = `${waited ? '+1 for waiting. ' : ''}Doubles for Hu, Kong, or wait?`
+      says.textContent = `${waited ? '+2 for waiting. ' : ''}Doubles for Hu, Kong, or wait?`
       pad.choose()
       pad.shut(false)
       later(turn < d.turns.length - 1 ? land : explain, PRACTICE.turn)

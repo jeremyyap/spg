@@ -155,11 +155,11 @@ describe('points', () => {
 
   const trap = 1 - kong
 
-  it('pays 2 for a Hu, 1 for the doubles, 1 for a Kong and 1 for waiting', () => {
+  it('pays 2 for a Hu, a Kong or waiting, and 1 for the doubles', () => {
     expect(result([d], [calls({ [trap]: 1, 2: right })])).toEqual({ score: 3, tieBreak: 1 })
     expect(result([d], [calls({ [trap]: 1, 2: 5 })])).toEqual({ score: 2, tieBreak: 0 })
-    expect(result([d], [calls({ 2: right })])).toEqual({ score: 4, tieBreak: 1 })
-    expect(result([d], [calls({ [kong]: 'kong', 2: right })])).toEqual({ score: 5, tieBreak: 1 })
+    expect(result([d], [calls({ 2: right })])).toEqual({ score: 5, tieBreak: 1 })
+    expect(result([d], [calls({ [kong]: 'kong', 2: right })])).toEqual({ score: 7, tieBreak: 1 })
   })
 
   it('pays nothing for a wrong call, and carries on', () => {
