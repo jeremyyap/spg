@@ -24,6 +24,8 @@ for (const w of WIN_AT)
 export const HU_POINTS = 2
 export const DOUBLES_POINTS = 1
 export const KONG_POINTS = 1
+/** For leaving a tile alone that is no use. */
+export const WAIT_POINTS = 1
 
 /** What a player presses: how many doubles the hand is worth, or Kong. */
 export type Call = 1 | 2 | 3 | 4 | 5 | 'kong'
@@ -357,10 +359,16 @@ export function dealGame(random: Random = Math.random): Deal[] {
 
 // ---- Points ----
 
-export type Outcome = 'hu' | 'exact' | 'kong' | 'false-hu' | 'no-tai' | 'false-kong'
+export type Outcome = 'hu' | 'exact' | 'kong' | 'wait' | 'false-hu' | 'no-tai' | 'false-kong'
 
-/** What a call was worth on one turn. */
-export function judge(turn: Turn, call: Call): Outcome {
+/**
+ * What a call was worth on one turn, or no call. Waiting is right for a tile that is
+ * neither a Hu nor a Kong. An animal asks nothing of anyone, so it pays nothing.
+ */
+export function judge(turn: Turn, call: Call): Outcome
+export function judge(turn: Turn, call?: Call): Outcome | undefined
+export function judge(turn: Turn, call?: Call): Outcome | undefined {
+  if (!call) return 'tile' in turn && !turn.kong && !isHu(turn) ? 'wait' : undefined
   if (call === 'kong') return 'tile' in turn && turn.kong ? 'kong' : 'false-kong'
   if (isHu(turn)) return button((turn as { worth: Worth }).worth) === call ? 'exact' : 'hu'
   return 'tile' in turn && turn.worth ? 'no-tai' : 'false-hu'
@@ -368,19 +376,12 @@ export function judge(turn: Turn, call: Call): Outcome {
 
 export const isWrong = (o: Outcome) => o === 'false-hu' || o === 'no-tai' || o === 'false-kong'
 export const POINTS: Record<Outcome, number> = {
-  'hu': HU_POINTS, 'exact': HU_POINTS + DOUBLES_POINTS, 'kong': KONG_POINTS, 'false-hu': 0, 'no-tai': 0, 'false-kong': 0,
+  'hu': HU_POINTS, 'exact': HU_POINTS + DOUBLES_POINTS, 'kong': KONG_POINTS, 'wait': WAIT_POINTS, 'false-hu': 0, 'no-tai': 0, 'false-kong': 0,
 }
 
-/** One player's calls for each turn of a hand. After a wrong one, the rest of the hand doesn't count. */
+/** What one player's calls came to on each turn of a hand. A wrong one costs nothing but its own tile. */
 export function outcomes(d: Deal, calls: readonly (Call | undefined)[]): (Outcome | undefined)[] {
-  let out = false
-  return d.turns.map((turn, i) => {
-    const call = calls[i]
-    if (out || !call) return undefined
-    const o = judge(turn, call)
-    out = isWrong(o)
-    return o
-  })
+  return d.turns.map((turn, i) => judge(turn, calls[i]))
 }
 
 /** The total, and for a tie, who counted more doubles right. Nobody is paid for speed. */

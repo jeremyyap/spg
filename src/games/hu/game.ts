@@ -40,7 +40,7 @@ export function timeline(deals: readonly Deal[]): Part[] {
 }
 
 export const labelOf = (o: Outcome) =>
-  ({ 'hu': '+2', 'exact': '+3', 'kong': 'Kong +1', 'false-hu': 'False Hu', 'no-tai': 'No tai!', 'false-kong': 'Not a Kong' })[o]
+  ({ 'hu': '+2', 'exact': '+3', 'kong': 'Kong +1', 'wait': '+1', 'false-hu': 'False Hu', 'no-tai': 'No tai!', 'false-kong': 'Not a Kong' })[o]
 export const answerText = (w: Worth) => (button(w) === LIMIT ? '5+' : String(button(w)))
 
 /** Six hands, the same for everyone. Everyone presses how many doubles the winning tile makes, when it lands. */
@@ -91,7 +91,7 @@ export class Hu implements Minigame {
     const part = this.parts[n]
     if (performance.now() - this.since > part.at + part.ms + GRACE_MS) return
     const calls = this.calls[i][m.hand]
-    if (calls[m.turn] || this.isOut(i, m.hand, m.turn)) return
+    if (calls[m.turn]) return
     calls[m.turn] = m.call
     // Nobody finds out who pressed until the tile's time is up.
     if (n < this.now) this.settle(i, part)
@@ -102,22 +102,17 @@ export class Hu implements Minigame {
     if (i >= 0 && !this.done) this.tell(i)
   }
 
-  /** Whether a wrong call before this turn has ended the hand for a player. */
-  private isOut(i: number, hand: number, before: number) {
-    return outcomes(this.deals[hand], this.calls[i][hand]).slice(0, before).some((o) => o && isWrong(o))
-  }
-
   private tell(i: number) {
     const part = this.parts[this.now]
     const { hand, kind, turn, at, ms } = part
     const calls = this.calls[i][hand]
     if (kind === 'reveal') {
       const last = outcomes(this.deals[hand], calls)[turn - 1]
-      return this.send(this.seats[i].id, { t: 'hu-end', hand, answer: button(this.deals[hand].worth), ...(last && { outcome: last }), out: this.isOut(i, hand, turn - 1) })
+      return this.send(this.seats[i].id, { t: 'hu-end', hand, answer: button(this.deals[hand].worth), ...(last && { outcome: last }) })
     }
     this.send(this.seats[i].id, {
       t: 'hu-turn', hand, of: HANDS, turn, elapsed: Math.round(performance.now() - this.since - at), ms,
-      ...(calls[turn] && { call: calls[turn] }), out: this.isOut(i, hand, Math.max(0, turn)),
+      ...(calls[turn] && { call: calls[turn] }),
     })
   }
 
@@ -145,10 +140,7 @@ export class Hu implements Minigame {
       this.scene.deal(d.hand, d.animals)
       this.count.textContent = `Hand ${hand + 1} of ${HANDS}`
       this.answer.replaceChildren()
-      this.cards.forEach((c) => {
-        c.root.classList.remove('out')
-        this.note(c.note)
-      })
+      this.cards.forEach((c) => this.note(c.note))
       this.sound.shuffle()
     } else if (kind === 'turn') {
       const x = d.turns[turn]
@@ -161,7 +153,10 @@ export class Hu implements Minigame {
     }
     if (before?.kind === 'turn') this.seats.forEach((_, i) => this.settle(i, before))
     if (kind === 'reveal') {
-      const best = this.seats.findIndex((_, i) => outcomes(d, this.calls[i][hand])[turn - 1])
+      const best = this.seats.findIndex((_, i) => {
+        const o = outcomes(d, this.calls[i][hand])[turn - 1]
+        return o && !isWrong(o)
+      })
       if (d.worth.special) this.sound.sparkle()
       // Two people being right shouldn't be louder than one.
       if (best >= 0) this.sound.perfect(best)
@@ -177,8 +172,7 @@ export class Hu implements Minigame {
     // By now this may already be the next hand.
     card.score.textContent = String(this.scoreSoFar(i))
     if (hand !== this.parts[this.now].hand) return
-    if (!o) return card.root.classList.contains('out') ? undefined : this.note(card.note)
-    if (isWrong(o)) card.root.classList.add('out')
+    if (!o) return this.note(card.note)
     this.note(card.note, labelOf(o), isWrong(o) ? 'wrong' : 'right')
   }
 
@@ -240,7 +234,7 @@ export function huTutorial(): TutorialInfo {
       },
       {
         title: 'Kong!',
-        text: 'For a fourth of a kind that doesn’t win. Wrong presses sit you out.',
+        text: 'For a fourth of a kind that doesn’t win. Neither? Wait, for 1 point.',
         art: el('div', { class: 'example-hand' }, group([13, 13, 13]), group([13])),
       },
     ],

@@ -87,17 +87,17 @@ export class HuPhone {
       const answer = m.answer === LIMIT ? '5 or more' : m.answer
       this.status.textContent = m.outcome === 'exact' ? `+3. It was ${answer}.`
         : m.outcome === 'hu' ? `+2. It was ${answer}.`
-        : m.outcome || m.out ? `Out. It was ${answer}.`
+        : m.outcome ? `No Kong. It was ${answer}.`
         : `Missed. It was ${answer}.`
       return
     }
     const left = m.ms - m.elapsed
-    const open = m.turn >= 0 && !m.out && left > 0
+    const open = m.turn >= 0 && left > 0
     this.at = { hand: m.hand, turn: m.turn }
     this.startedAt = performance.now() - m.elapsed
     this.until = open ? this.startedAt + m.ms : 0
     this.count.textContent = `Hand ${m.hand + 1} of ${m.of}`
-    this.status.textContent = m.out ? 'Wrong call. Sit out this hand.' : m.turn < 0 ? 'Read the hand on the TV' : 'Doubles for Hu, or Kong'
+    this.status.textContent = m.turn < 0 ? 'Read the hand on the TV' : 'Doubles for Hu, Kong, or wait'
     this.pad.choose(m.call)
     this.pad.shut(!open)
     this.time.getAnimations().forEach((a) => a.cancel())
@@ -131,8 +131,8 @@ export class HuPhone {
       outcome = judge(x, call)
       this.host.sound.tone(520, 340, 0.09, 0.25, 'triangle')
       says.textContent = outcome === 'kong' ? 'Kong! +1'
-        : outcome === 'false-kong' ? 'Not a Kong. You’d sit out this hand.'
-        : isWrong(outcome) ? 'Not a Hu. You’d sit out this hand.'
+        : outcome === 'false-kong' ? 'Not a Kong. No points.'
+        : isWrong(outcome) ? 'Not a Hu. No points.'
         : outcome === 'exact' ? 'Hu, and the doubles are right! +3' : `Hu! +2. The doubles were ${button(d.worth)}.`
       return true
     })
@@ -152,12 +152,13 @@ export class HuPhone {
       later(land, PRACTICE.read)
     }
     const land = () => {
+      const waited = turn >= 0 && !outcome && judge(d.turns[turn]) === 'wait'
       turn++
       outcome = undefined
       const x = d.turns[turn]
       landed.replaceChildren(tile('tile' in x ? x.tile : x.animal))
       landed.animate([{ transform: 'translateY(-40%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 160, easing: 'ease-out' })
-      says.textContent = 'Doubles for Hu, or Kong?'
+      says.textContent = `${waited ? '+1 for waiting. ' : ''}Doubles for Hu, Kong, or wait?`
       pad.choose()
       pad.shut(false)
       later(turn < d.turns.length - 1 ? land : explain, PRACTICE.turn)

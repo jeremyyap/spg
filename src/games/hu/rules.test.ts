@@ -153,17 +153,23 @@ describe('points', () => {
   const right = button(d.worth) as Call
   const calls = (at: Record<number, Call>) => d.turns.map((_, i) => at[i])
 
-  it('pays 2 for a Hu, 1 for the doubles and 1 for a Kong', () => {
-    expect(result([d], [calls({ 2: right })])).toEqual({ score: 3, tieBreak: 1 })
-    expect(result([d], [calls({ 2: 5 })])).toEqual({ score: 2, tieBreak: 0 })
-    expect(result([d], [calls({ [kong]: 'kong', 2: right })])).toEqual({ score: 4, tieBreak: 1 })
+  const trap = 1 - kong
+
+  it('pays 2 for a Hu, 1 for the doubles, 1 for a Kong and 1 for waiting', () => {
+    expect(result([d], [calls({ [trap]: 1, 2: right })])).toEqual({ score: 3, tieBreak: 1 })
+    expect(result([d], [calls({ [trap]: 1, 2: 5 })])).toEqual({ score: 2, tieBreak: 0 })
+    expect(result([d], [calls({ 2: right })])).toEqual({ score: 4, tieBreak: 1 })
+    expect(result([d], [calls({ [kong]: 'kong', 2: right })])).toEqual({ score: 5, tieBreak: 1 })
   })
 
-  it('ends the hand after a wrong call, but keeps what came before it', () => {
-    const trap = 1 - kong
-    expect(outcomes(d, calls({ [trap]: 1, 2: right }))[trap]).toBe('no-tai')
-    expect(result([d], [calls({ [trap]: 1, 2: right })]).score).toBe(0)
-    expect(result([d], [calls({ 2: 'kong' })]).score).toBe(0)
+  it('pays nothing for a wrong call, and carries on', () => {
+    expect(outcomes(d, calls({ [trap]: 1, 2: right }))).toEqual(Object.assign([], { [trap]: 'no-tai', [kong]: undefined, 2: 'exact' }))
+    expect(result([d], [calls({ [trap]: 1, 2: 'kong' })]).score).toBe(0)
+  })
+
+  it('pays for waiting only when there was nothing to press', () => {
+    expect(outcomes(d, calls({}))).toEqual(Object.assign([], { [trap]: 'wait', [kong]: undefined, 2: undefined }))
+    expect(judge({ animal: 'cat' })).toBeUndefined()
   })
 
   it('calls Kong wrong on a tile that wins', () => {

@@ -97,9 +97,9 @@ export type HuTvMsg =
    * A tile landed `elapsed` ms ago, or for turn -1, a new hand is up to read. `call` is
    * what this phone has already pressed, and `out` means it has to sit out the hand.
    */
-  | { t: 'hu-turn'; hand: number; of: number; turn: number; elapsed: number; ms: number; call?: Call; out: boolean }
+  | { t: 'hu-turn'; hand: number; of: number; turn: number; elapsed: number; ms: number; call?: Call }
   /** The hand is over. `outcome` is for this phone's call on the winning tile. */
-  | { t: 'hu-end'; hand: number; answer: number; outcome?: Outcome; out: boolean }
+  | { t: 'hu-end'; hand: number; answer: number; outcome?: Outcome }
 
 export const isRoomCode = (s: string) => /^[A-Z]{4}$/.test(s)
 
