@@ -57,6 +57,8 @@ export class Hu implements Minigame {
   private readonly clock = el('b', { class: 'clock' })
   private readonly count = el('p', { class: 'count' })
   private readonly time = el('i')
+  /** Seconds until the first tile, where it is going to land. */
+  private readonly reading = el('b', { class: 'reading' })
   private readonly answer = el('div', { class: 'answer' })
   private readonly cards: { root: HTMLElement; score: HTMLElement; note: HTMLElement }[]
   private readonly hud: HTMLElement
@@ -74,7 +76,7 @@ export class Hu implements Minigame {
     })
     this.hud = el('div', { class: 'hud hu' },
       el('header', { class: 'bar' }, el('b', { class: 'phase' }, 'Hu!'), this.clock),
-      this.count, el('div', { class: 'left' }, this.time), this.answer,
+      this.count, el('div', { class: 'left' }, this.time), this.reading, this.answer,
       el('ul', { class: 'callers' }, ...this.cards.map((c) => c.root)))
     root.append(this.hud)
     sound.gong()
@@ -125,7 +127,8 @@ export class Hu implements Minigame {
     if (t >= PLAY_SECONDS * 1000) return this.finish()
     while (this.now + 1 < this.parts.length && this.parts[this.now + 1].at <= t) this.enter(this.now + 1)
     const part = this.parts[this.now]
-    this.time.style.transform = `scaleX(${part.kind === 'turn' ? Math.max(0, 1 - (t - part.at) / part.ms) : 0})`
+    this.time.style.transform = `scaleX(${Math.max(0, 1 - (t - part.at) / part.ms)})`
+    if (part.kind === 'read') this.reading.textContent = String(Math.ceil((part.at + part.ms - t) / 1000))
     const n = Math.ceil(PLAY_SECONDS - t / 1000)
     this.clock.textContent = String(n)
     if (n !== this.beeped && n <= 5) this.sound.tick()
