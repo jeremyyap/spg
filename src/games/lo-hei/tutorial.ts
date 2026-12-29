@@ -41,7 +41,7 @@ class Moves {
 export function loHeiTutorial(): TutorialInfo {
   const moves = new Moves()
   return {
-    title: 'Lo Hei',
+    title: 'Lo-Prep',
     goal: 'One point for everything you prepare or plate. Most points wins.',
     steps: [
       { title: 'Prepare', text: 'Remember the moves.', art: moves.root },

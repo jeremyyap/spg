@@ -136,7 +136,7 @@ function stepSound(s: Synth, a: Action) {
   else s.hiss(1800, 3200, 0.09, 0.4)
 }
 
-/** Lo Hei on the phone. The TV keeps the time and the score. */
+/** Lo-Prep on the phone. The TV keeps the time and the score. */
 export class LoHeiPhone implements PhoneGame {
   readonly usesMotion = true
   private readonly lessons = prepList()

@@ -1,8 +1,8 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei**, **Bak Flip** and **Waiting for Hu**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip** and **Waiting for Hu**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
-## Lo Hei
+## Lo-Prep
 
 Everyone makes their own plate of yusheng. The TV shows all the plates side by side.
 
@@ -110,7 +110,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `worker/` | The relay. It passes messages between the TV and the phones and knows nothing about the games. |
 | `src/tv/` | The big screen: room, lobby, results and sound. |
 | `src/phone/` | The controller: joining, motion sensors and fingers. |
-| `src/games/lo-hei/` | Lo Hei. |
+| `src/games/lo-hei/` | Lo-Prep. |
 | `src/tv/tutorial.ts` | The tutorial before every minigame. Each game supplies its own steps. |
 | `src/tv/clock.ts` | The bar along the top with the title and the seconds left, a time bar for one turn, and "Hand 1 of 6". |
 | `src/phone/round.ts` | Big buttons on the phone that open and close with each turn. |
@@ -120,7 +120,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/games/paint-the-stop/` | Whose Line Is It. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
-To tune Lo Hei, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
+To tune Lo-Prep, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
 
 To tune Bak Flip, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
 

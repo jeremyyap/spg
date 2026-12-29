@@ -9,7 +9,7 @@ interface Info {
  * itself in its own folder: see `tv.ts` and `phone.ts` in `src/games/`.
  */
 export const GAMES = {
-  'lo-hei': { name: 'Lo Hei' },
+  'lo-hei': { name: 'Lo-Prep' },
   'bak-kwa': { name: 'Bak Flip' },
   'hu': { name: 'Waiting for Hu' },
   'paint-the-stop': { name: 'Whose Line Is It', hidden: true },
