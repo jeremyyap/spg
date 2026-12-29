@@ -60,7 +60,10 @@ function score(hand: readonly Tile[], all: Tile[], split: Split, animals: readon
   return { doubles: parts.reduce((sum, [, d]) => sum + d, 0), parts, groups: shown, split }
 }
 
+/** Whether a run that starts at `first` could also have been finished at its other end instead of with `tile`. */
+export const isOpenEnd = (first: Tile, tile: Tile) => (tile === first && numberOf(tile) !== 7) || (tile === first + 2 && numberOf(tile) !== 3)
+
 /** Whether `tile` finishes a run that was open at both ends, like 4 5 waiting for 3 or 6. */
 export function endsRun(groups: readonly Group[], tile: Tile): boolean {
-  return groups.some((g) => g.run && ((tile === g.tile && numberOf(tile) !== 7) || (tile === g.tile + 2 && numberOf(tile) !== 3)))
+  return groups.some((g) => g.run && isOpenEnd(g.tile, tile))
 }

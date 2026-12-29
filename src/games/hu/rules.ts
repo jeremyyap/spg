@@ -1,5 +1,5 @@
 import { PLAY_SECONDS } from '../../shared/format'
-import { button, endsRun, isNineGates, LIMIT, MINIMUM, worth, type Worth } from './doubles'
+import { button, endsRun, isOpenEnd, isNineGates, LIMIT, MINIMUM, worth, type Worth } from './doubles'
 import {
   type Animal, ANIMAL_PAIRS, ANIMALS, countTiles, EAST, isDragon, isSuited, isWind, KINDS, numberOf, RED, suitOf, type Tile, waits, WONDERS,
 } from './tiles'
@@ -333,7 +333,9 @@ export function finished(d: Deal): { groups: Tile[][]; win: { group: number; at:
   const kong = d.turns.find((t) => 'tile' in t && t.kong)
   const last = d.turns[d.turns.length - 1]
   const tile = 'tile' in last ? last.tile : -1
-  const group = d.worth.groups.findLastIndex((g) => g.includes(tile))
+  // A ping hu waits at both ends of a run, so if there is a choice, that is where the tile goes.
+  const open = d.worth.groups.findIndex((g) => g.length === 3 && g[0] !== g[1] && isOpenEnd(g[0], tile))
+  const group = open >= 0 ? open : d.worth.groups.findLastIndex((g) => g.includes(tile))
   const at = d.worth.groups[group].lastIndexOf(tile)
   return { groups: d.worth.groups.map((g) => (kong && 'tile' in kong && isTriplet(g, kong.tile) ? [...g, kong.tile] : g)), win: { group, at } }
 }

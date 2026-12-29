@@ -149,7 +149,7 @@ export class Hu implements Minigame {
       this.scene.land('animal' in x ? x.animal : x.tile)
       this.sound.clack()
     } else {
-      this.scene.reveal(d.worth.groups)
+      this.scene.reveal(finished(d))
       this.showAnswer(d.worth)
     }
     if (before?.kind === 'turn') this.seats.forEach((_, i) => this.settle(i, before))

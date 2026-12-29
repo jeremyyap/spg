@@ -2,7 +2,7 @@ import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
 import { type Face, face } from './art'
-import { isTriplet } from './rules'
+import type { finished } from './rules'
 import { isSuited, suitOf, type Tile } from './tiles'
 
 /** Sizes in hundredths of the screen's width, like the text on top. The middle of the screen is 0, 0. */
@@ -223,26 +223,20 @@ export class HuScene implements PartyScene {
   }
 
   /** The winning tile joins the hand, which falls into its groups. */
-  reveal(every: readonly (readonly Tile[])[]) {
+  reveal({ groups, win: goes }: ReturnType<typeof finished>) {
     const win = this.current
     if (!win) return
     this.current = undefined
-    const all = [...this.hand, win]
-    const groups = every.filter((g) => !this.aside.length || !isTriplet(g, this.aside[0].face as Tile))
+    // A Kong already stands next to the hand.
+    const left = groups.flatMap((g, i) => (g.length === 4 ? [] : g.map((t, n) => ({ t, first: !n, wins: i === goes.group && n === goes.at }))))
     const scale = 0.95
-    const row = this.places(groups.flatMap((g, i) => g.map((_, n) => i > 0 && !n)), scale)
-    const free = new Set(all)
-    // Starting from the end, so that the winning tile goes last into a group of its kind.
-    const order = groups.flat().map((t, i) => ({ t, i }))
-    const last = order.findLast(({ t }) => t === win.face)!
-    win.to = { ...spot(row[last.i], HAND_Y, scale), z: 3.9 }
-    free.delete(win)
-    for (const { t, i } of order) {
-      if (i === last.i) continue
-      const p = [...free].find((x) => x.face === t)!
+    const row = this.places(left.map(({ first }, i) => i > 0 && first), scale)
+    const free = new Set(this.hand)
+    left.forEach(({ t, wins }, i) => {
+      const p = wins ? win : [...free].find((x) => x.face === t)!
       free.delete(p)
-      p.to = spot(row[i], HAND_Y, scale)
-    }
+      p.to = { ...spot(row[i], HAND_Y, scale), z: wins ? 3.9 : 0 }
+    })
     this.glow.visible = true
     this.glow.userData.piece = win
   }

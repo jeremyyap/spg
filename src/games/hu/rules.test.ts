@@ -115,6 +115,19 @@ describe('deal', () => {
   })
 })
 
+describe('finished', () => {
+  it('leaves the winning tile of a ping hu at an open end', () => {
+    for (const type of ['ping-hu', 'ping-hu-1', 'ping-hu-2', 'ping-hu-3'] as const)
+      for (let n = 0; n < 100; n++) {
+        const { groups, win } = finished(deal(type, 1, {}))
+        const g = groups[win.group].map((x) => (x % 9) + 1)
+        expect(g[0] + 1).toBe(g[1])
+        // At an end, with room on the other side: 1 2 waiting for 3 only, or 5 7 for 6, won't do.
+        expect(win.at === 0 ? g[0] !== 7 : win.at === 2 && g[0] !== 1).toBe(true)
+      }
+  })
+})
+
 describe('Kongs', () => {
   it.each(SPECIALS_WITH_KONG)('can come up in %s', (name) => {
     for (let n = 0; n < 40; n++) {

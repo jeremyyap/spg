@@ -3,7 +3,7 @@ import type { HuPhoneMsg, HuTvMsg } from '../../shared/protocol'
 import type { Synth } from '../../shared/synth'
 import { tile } from './art'
 import { LIMIT } from './doubles'
-import { button, type Call, CALLS, deal, type Deal, type HandType, isTriplet, isWrong, judge, type Outcome, TOO_SOON_MS } from './rules'
+import { button, type Call, CALLS, deal, type Deal, finished, type HandType, isTriplet, isWrong, judge, type Outcome, TOO_SOON_MS } from './rules'
 import type { Tile } from './tiles'
 
 export interface PhoneScreen {
@@ -186,10 +186,9 @@ export class HuPhone {
 
 /** The groups of a hand, with the winning tile taken out of the one that it completes. */
 function unfinished(d: Deal): Tile[][] {
-  const last = d.turns[d.turns.length - 1]
-  const win = 'tile' in last ? last.tile : -1
   const groups = d.worth.groups.map((g) => [...g])
-  const short = groups.findLast((g) => g.includes(win))!
-  short.splice(short.indexOf(win), 1)
+  const { win } = finished(d)
+  const short = groups[win.group]
+  short.splice(win.at, 1)
   return [...groups.filter((g) => g !== short), short]
 }
