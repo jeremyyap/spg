@@ -5,8 +5,8 @@ import {
 } from './tiles'
 
 /** How long there is to read a hand, how long each tile stays up, and how long the answer does. */
-export const READ_MS = 3500
-export const TURN_MS = 2000
+export const READ_MS = 4500
+export const TURN_MS = 1600
 export const REVEAL_MS = 1500
 export const HANDS = 6
 /**

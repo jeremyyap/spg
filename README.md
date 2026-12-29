@@ -44,7 +44,7 @@ The most points after a minute wins, and a tie goes to whoever had more perfect 
 
 Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles landing one at a time. When one completes the hand, press how many doubles (tai) it is worth: 1, 2, 3, 4 or 5+.
 
-- There are 6 hands in a minute. Each has 3.5 seconds to read it, 2 seconds for each tile and 1.5 seconds for the answer.
+- There are 6 hands in a minute. Each has 4.5 seconds to read it, 1.6 seconds for each tile and 1.5 seconds for the answer.
 - A Hu in time is worth 2 points, and the right doubles 1 more. Speed earns nothing.
 - Press **Kong** for 1 point when a tile is the fourth of a kind. If that tile also wins, only Hu is right.
 - A wrong press earns nothing and sits you out for the rest of that hand. The TV shows who pressed only once the tile's time is up.
