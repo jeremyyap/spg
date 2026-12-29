@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { button, worth } from './doubles'
-import { type Call, CHANGING, deal, dealGame, HANDS, isHu, judge, kongs, outcomes, result, SPECIALS, STEPS, type Deal, type HandType } from './rules'
+import { type Call, CHANGING, deal, dealGame, HANDS, isHu, judge, kongs, outcomes, result, SPECIALS, CHANCES, type Deal, type HandType } from './rules'
 import { type Animal, ANIMAL_PAIRS, countTiles, waits } from './tiles'
 
 /** '123d 456b 789c EE RRR' and so on. R, G and W are the dragons, with W for white, and w for west. */
@@ -65,7 +65,11 @@ describe('doubles', () => {
   })
 })
 
-const everyType = [...new Set(Object.values(STEPS).flatMap((s) => Object.keys(s)))] as HandType[]
+const everyType = [...Object.keys(CHANCES), 'special'] as HandType[]
+
+it('has chances that add up to 100', () => {
+  expect(Object.values(CHANCES).reduce((sum, [c]) => sum + c, 0)).toBe(100)
+})
 
 /** Checks everything that has to hold for any hand. */
 function check(d: Deal) {
@@ -120,7 +124,7 @@ describe('dealGame', () => {
 
   it('makes no button a safe guess', () => {
     const share = [1, 2, 3, 4, 5].map((b) => hands.filter((d) => button(d.worth) === b).length / hands.length)
-    ;[0.2, 0.17, 0.25, 0.21, 0.17].forEach((s, i) => expect(Math.abs(share[i] - s)).toBeLessThan(0.05))
+    ;[0.22, 0.21, 0.2, 0.21, 0.16].forEach((s, i) => expect(Math.abs(share[i] - s)).toBeLessThan(0.05))
   })
 
   it('has a hand worth 5 or more before the last round in some games', () => {
