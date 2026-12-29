@@ -2,6 +2,7 @@ import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
 import type { HuTvMsg, PhoneMsg } from '../../shared/protocol'
 import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
+import { PlayerCards } from '../../tv/players'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { tile } from './art'
@@ -60,7 +61,7 @@ export class Hu implements Minigame {
   /** Seconds until the first tile, where it is going to land. */
   private readonly reading = el('b', { class: 'reading' })
   private readonly answer = el('div', { class: 'answer' })
-  private readonly cards: { root: HTMLElement; score: HTMLElement; note: HTMLElement }[]
+  private readonly cards: PlayerCards
   private readonly hud: HTMLElement
 
   constructor(
@@ -69,15 +70,12 @@ export class Hu implements Minigame {
     private readonly onDone: (results: Result[], review: Review) => void,
   ) {
     this.calls = seats.map((s) => this.deals.map((d) => (s.bot ? botCalls(d) : d.turns.map(() => undefined))))
-    this.cards = seats.map((s) => {
-      const score = el('b', {}, '0')
-      const note = el('span', { class: 'note' })
-      return { root: el('li', { style: `--c:${s.color}` }, note, score, el('span', {}, s.name)), score, note }
-    })
+    this.cards = new PlayerCards(seats)
+    seats.forEach((_, i) => this.cards.score(i, 0))
     this.hud = el('div', { class: 'hud hu' },
       el('header', { class: 'bar' }, el('b', { class: 'phase' }, 'Hu!'), this.clock),
       this.count, el('div', { class: 'left' }, this.time), this.reading, this.answer,
-      el('ul', { class: 'callers' }, ...this.cards.map((c) => c.root)))
+      this.cards.root)
     root.append(this.hud)
     sound.gong()
     this.update()
@@ -140,7 +138,7 @@ export class Hu implements Minigame {
       this.scene.deal(d.hand, d.animals)
       this.count.textContent = `Hand ${hand + 1} of ${HANDS}`
       this.answer.replaceChildren()
-      this.cards.forEach((c) => this.note(c.note))
+      this.seats.forEach((_, i) => this.cards.label(i))
       this.sound.shuffle()
     } else if (kind === 'turn') {
       const x = d.turns[turn]
@@ -169,12 +167,11 @@ export class Hu implements Minigame {
   /** Shows what a player's call on a turn that is over came to. */
   private settle(i: number, { hand, turn }: Part) {
     const o = outcomes(this.deals[hand], this.calls[i][hand])[turn]
-    const card = this.cards[i]
     // By now this may already be the next hand.
-    card.score.textContent = String(this.scoreSoFar(i))
+    this.cards.score(i, this.scoreSoFar(i))
     if (hand !== this.parts[this.now].hand) return
-    if (!o) return this.note(card.note)
-    this.note(card.note, labelOf(o), isWrong(o) ? 'wrong' : 'right')
+    if (o) this.cards.label(i, labelOf(o), isWrong(o) ? 'wrong' : 'right')
+    else this.cards.label(i)
   }
 
   /** Only what everyone can already see. */
@@ -185,13 +182,6 @@ export class Hu implements Minigame {
       if (o && (h < part.hand || (h === part.hand && t < part.turn))) sum += POINTS[o]
     }))
     return sum
-  }
-
-  private note(note: HTMLElement, text = '', kind = '') {
-    if (note.textContent === text) return
-    note.textContent = text
-    note.className = `note ${kind}`
-    if (text) note.animate([{ translate: '0 105%', easing: 'ease-out' }, { translate: '0 -22%', offset: 0.55, easing: 'ease-in-out' }, { translate: '0 0' }], { duration: 300 })
   }
 
   private showAnswer(w: Worth) {

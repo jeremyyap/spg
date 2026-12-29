@@ -111,6 +111,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/phone/` | The controller: joining, motion sensors and fingers. |
 | `src/games/lo-hei/` | Lo Hei. |
 | `src/tv/tutorial.ts` | The tutorial before every minigame. Each game supplies its own steps. |
+| `src/tv/players.ts` | The row of player cards along the bottom of the TV: names, scores, and labels that jump up. Any minigame can use it. |
 | `src/games/bak-kwa/` | Bak Kwa Grill. |
 | `src/games/hu/` | Hu! |
 | `src/games/paint-the-stop/` | Paint the Stop. |
@@ -124,6 +125,17 @@ To tune Hu!, change the times, the points, how often each hand comes up and how 
 
 To tune Paint the Stop, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
-To add a minigame, list it in `src/shared/games.ts`, then give it a scene, a game and a tutorial in `src/tv/main.ts` and a phone side in `src/phone/main.ts`.
+To add a minigame, list it in `src/shared/games.ts`, then give it a scene, a game and a tutorial in `src/tv/main.ts` and a phone side in `src/phone/main.ts`. If everyone looks at the same thing on the TV, show the players with `PlayerCards` from `src/tv/players.ts`:
+
+```ts
+const cards = new PlayerCards(seats)
+hud.append(cards.root)
+cards.score(i, 12)                 // the number above the name
+cards.label(i, '+3', 'right')      // jumps up from behind the card; 'wrong' is dark
+cards.fill(i, anything)            // instead of a number
+cards.pop(i, anything)             // instead of a label
+```
+
+Hu! uses it as it comes. Paint the Stop puts its own signs and marks on it, and changes the look in `stop.css`.
 
 `npm test` checks the rules and the actions, and `npm run build` checks the types.

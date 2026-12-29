@@ -14,14 +14,6 @@
 .hu .answer p b { margin-left: .4em; font-weight: 900; }
 .hu .answer .total { display: grid; place-items: center; min-width: calc(var(--u) * 11); padding: 0 calc(var(--u) * 1.6); background: var(--red); color: #fff; font-size: calc(var(--u) * 8.4); line-height: 1; font-weight: 900; font-stretch: 110%; letter-spacing: -.04em; }
 
-.callers { isolation: isolate; position: absolute; left: calc(var(--u) * 2.4); right: calc(var(--u) * 2.4); bottom: calc(var(--u) * 1.6); padding: 0; list-style: none; display: flex; justify-content: center; gap: calc(var(--u) * .9); }
-.callers li { position: relative; flex: 1 1 0; min-width: 0; max-width: calc(var(--u) * 16); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * .35); padding: calc(var(--u) * .8) calc(var(--u) * .5) calc(var(--u) * .7); background: var(--paper); border-top: calc(var(--u) * .8) solid var(--c); text-align: center; }
-.callers b { font-size: calc(var(--u) * 2.7); line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
-.callers span:not(.note) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-size: calc(var(--u) * 1.3); line-height: 1.15; font-weight: 700; white-space: nowrap; }
-.callers .note { position: absolute; z-index: -1; left: 50%; bottom: calc(100% + var(--u) * .8); transform: translateX(-50%); padding: .28em .6em; background: #ffc91f; font-size: calc(var(--u) * 1.75); line-height: 1; font-weight: 900; white-space: nowrap; }
-.callers .note.wrong { background: var(--ink); color: #fff; }
-.callers .note:empty { display: none; }
-
 /* After the game */
 .recap { position: absolute; left: calc(var(--u) * 40.4); right: calc(var(--u) * 3.2); top: 50%; transform: translateY(-50%); padding: calc(var(--u) * 1.5) calc(var(--u) * 1.8) calc(var(--u) * .5); background: var(--paper); }
 .recap header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: calc(var(--u) * 1); padding-right: calc(var(--u) * 5.6); font-size: calc(var(--u) * 1.3); font-weight: 700; color: var(--quiet); }

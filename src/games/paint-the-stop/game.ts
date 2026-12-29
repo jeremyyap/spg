@@ -2,6 +2,7 @@ import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
 import type { PaintTvMsg, PaintedStop, PhoneMsg } from '../../shared/protocol'
 import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
+import { PlayerCards } from '../../tv/players'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { isLine, LINES, type Line } from './lines'
@@ -29,7 +30,7 @@ export class PaintTheStop implements Minigame {
   private readonly count = el('p', { class: 'count' })
   private readonly time = el('i')
   private readonly main = el('section', { class: 'paint' })
-  private readonly cards: HTMLElement[]
+  private readonly cards: PlayerCards
   private readonly hud: HTMLElement
   private sign = sign('')
 
@@ -39,10 +40,10 @@ export class PaintTheStop implements Minigame {
     private readonly onDone: (results: Result[], review: Review) => void,
   ) {
     this.taps = seats.map(() => this.stops.map(() => []))
-    this.cards = seats.map(() => el('li'))
+    this.cards = new PlayerCards(seats, 'painters')
     this.hud = el('div', { class: 'hud' },
       el('header', { class: 'bar' }, el('b', { class: 'phase' }, 'Paint the Stop'), this.clock),
-      this.main, el('ul', { class: 'painters' }, ...this.cards))
+      this.main, this.cards.root)
     root.append(this.hud)
     sound.gong()
     this.update()
@@ -56,7 +57,7 @@ export class PaintTheStop implements Minigame {
     const taps = this.taps[i][this.stop]
     if (taps.some((t) => t.line === m.line)) return
     taps.push({ line: m.line, ms: Math.max(0, m.ms) })
-    if (this.revealed) this.fillCard(i)
+    if (this.revealed) this.fillCard(i, false)
   }
 
   resume(id: string) {
@@ -94,7 +95,10 @@ export class PaintTheStop implements Minigame {
     this.count.textContent = `Station ${stop + 1} of ${STOPS}`
     this.main.replaceChildren(this.count, this.sign, el('div', { class: 'left' }, this.time))
     this.sign.animate([{ transform: 'translateX(12%)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' })
-    this.cards.forEach((c, i) => c.replaceChildren(el('span', {}, this.seats[i].name)))
+    this.seats.forEach((_, i) => {
+      this.cards.fill(i)
+      this.cards.pop(i)
+    })
     this.sound.prompt()
     this.seats.forEach((s, i) => {
       if (s.bot) this.taps[i][stop] = botTaps(this.stops[stop], GROUP_OF[stop])
@@ -108,22 +112,18 @@ export class PaintTheStop implements Minigame {
     paintSign(this.sign, linesOf(s))
     this.sign.animate([{ transform: 'scale(1.04)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
     this.main.replaceChildren(this.count, this.sign, codes(s.codes))
-    this.seats.forEach((_, i) => {
-      this.fillCard(i)
-      // Up from behind the card, a little too far, and back down onto its edge.
-      this.cards[i].querySelector('.mark')!.animate(
-        [{ translate: '0 105%', easing: 'ease-out' }, { translate: '0 -28%', offset: 0.55, easing: 'ease-in-out' }, { translate: '0 0' }], { duration: 340 })
-    })
+    this.seats.forEach((_, i) => this.fillCard(i, true))
     this.sound.slap(0)
     // Two people being right shouldn't be louder than one.
     const best = this.seats.findIndex((_, i) => points(s, painted(this.taps[i][this.stop])) > s.codes.length)
     if (best >= 0) this.sound.perfect(best)
   }
 
-  private fillCard(i: number) {
+  private fillCard(i: number, jump: boolean) {
     const lines = painted(this.taps[i][this.stop])
     const s = this.stops[this.stop]
-    this.cards[i].replaceChildren(mark(exact(s, lines)), sign('', lines), worth(points(s, lines)), el('span', {}, this.seats[i].name))
+    this.cards.fill(i, sign('', lines), worth(points(s, lines)))
+    this.cards.pop(i, mark(exact(s, lines)), jump)
   }
 
   private finish() {
