@@ -110,6 +110,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `worker/` | The relay. It passes messages between the TV and the phones and knows nothing about the games. |
 | `src/tv/` | The big screen: room, lobby, results and sound. |
 | `src/phone/` | The controller: joining, motion sensors and fingers. |
+| `src/phone/draw.ts` | Drawing an avatar on the phone. `src/shared/avatar.ts` is what both sides know about a drawing. |
 | `src/games/lo-hei/` | Lo-Prep. |
 | `src/tv/tutorial.ts` | The tutorial before every minigame. Each game supplies its own steps. |
 | `src/tv/clock.ts` | The bar along the top with the title and the seconds left, a time bar for one turn, and "Hand 1 of 6". |

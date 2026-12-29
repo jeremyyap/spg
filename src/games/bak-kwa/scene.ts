@@ -643,7 +643,7 @@ export class BakKwaScene implements PartyScene {
     colors.forEach((c) => this.addPlace(c))
   }
 
-  addPlace(color: string) {
+  private addPlace(color: string) {
     const g = new Grill(color)
     this.grills.push(g)
     this.scene.add(g.group)

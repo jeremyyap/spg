@@ -4,13 +4,10 @@ import * as THREE from 'three'
 export interface Rect { x: number; y: number; w: number; h: number }
 
 /**
- * A minigame's 3D view, with a place on the screen for each player. In the lobby
- * every place is filled with its player's colour, and the rest of the screen stays
- * empty, so that the lobby looks the same whichever game is chosen.
+ * A minigame's 3D view, with a place on the screen for each player. The lobby covers it.
  */
 export interface PartyScene {
   setPlaces(colors: string[]): void
-  addPlace(color: string): void
   /** One finished place that stands in for the players before anyone joins. */
   showSample(): void
   /** The part of the screen that the places share. */

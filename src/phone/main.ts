@@ -1,5 +1,6 @@
 import '../shared/base.css'
 import './phone.css'
+import { avatarCanvas, changes, drawAvatar } from '../shared/avatar'
 import { keepAwake } from '../shared/awake'
 import { el } from '../shared/dom'
 import { ALL_GAME_IDS, GAMES, otherGame, type GameId } from '../shared/games'
@@ -7,6 +8,7 @@ import { RoomSocket } from '../shared/net'
 import { isRoomCode, randomId, type TvMsg } from '../shared/protocol'
 import { ordinal } from '../shared/ranking'
 import { Synth } from '../shared/synth'
+import { Easel, savedAvatar } from './draw'
 import type { Final } from './game'
 import { phoneGames } from './games'
 import { Sensors, watchFingers } from './sensors'
@@ -83,7 +85,7 @@ function askToJoin() {
     void keepAwake((on) => {
       awake = on
       // Only the lobby has room for the warning.
-      if (inLobby()) redrawLobby?.()
+      if (document.body.dataset.screen === 'lobby') showLobby()
     })
   })
   show('join', big('SPG'), small(`Room ${code}`), join, small('Your phone may ask to use motion. Allow it, because your phone is what you’ll shake, tip and flip.'))
@@ -109,6 +111,12 @@ document.addEventListener('visibilitychange', () => document.hidden || !socket |
 
 // ---- Playing ----
 
+/** The TV may be new, or may have missed something, so it gets the whole drawing again. */
+function sayHello() {
+  socket.send({ t: 'hello' })
+  for (const c of changes([], avatar)) socket.send({ t: 'avatar', ...c })
+}
+
 function wear(m: { color: string; ink: string }) {
   document.body.style.setProperty('--c', m.color)
   document.body.style.setProperty('--on-c', m.ink)
@@ -117,21 +125,24 @@ function wear(m: { color: string; ink: string }) {
 function onTv(m: TvMsg) {
   switch (m.t) {
     case 'tv-here':
-      return socket.send({ t: 'hello' })
+      return sayHello()
     case 'tv-gone':
       stopGames()
       return show('lost', big('Waiting for the TV'), small(`Is room ${code} open there?`))
     case 'full':
-      return show('lost', big('Table’s full'), button('Try again', () => socket.send({ t: 'hello' })))
+      return show('lost', big('Table’s full'), button('Try again', sayHello))
     case 'lobby':
       wear(m)
-      return showLobby(m.name, m.lead, m.game)
+      lobby = m
+      return drawing ? showEasel() : showLobby()
     case 'next-game':
+      drawing = false
       return show('lost', big('You’re in the next one'), small('A game is on. Your seat is saved.'))
     case 'final':
       stopGames()
       return showFinal(m)
     case 'seat':
+      drawing = false
       now = m.game
       return wear(m)
     case 'tutorial':
@@ -152,18 +163,44 @@ function showFinal(m: Final) {
   show('final', big(ordinal(m.rank)), small(`${m.score} in ${GAMES[m.game].name}, +${m.points} party ${m.points === 1 ? 'point' : 'points'}`), ...next)
 }
 
-const inLobby = () => document.body.dataset.screen === 'lobby'
-let redrawLobby: (() => void) | undefined
+/** What the TV last said about the lobby. */
+let lobby: Extract<TvMsg, { t: 'lobby' }>
+let avatar = savedAvatar()
+/** Whether the player is drawing. News about the lobby waits until they're done. */
+let drawing = false
 
-function showLobby(name: string, lead: boolean, game: GameId) {
-  redrawLobby = () => showLobby(name, lead, game)
+function showEasel() {
+  // Someone else joining, for example, shouldn't interrupt a line.
+  if (document.body.dataset.screen === 'draw') return
+  drawing = true
+  stopGames()
+  const easel = new Easel(avatar, (next) => {
+    for (const c of changes(avatar, next)) socket.send({ t: 'avatar', ...c })
+    avatar = next
+  })
+  show('draw', easel.root, button('Done', () => {
+    drawing = false
+    showLobby()
+  }))
+}
+
+function showLobby() {
+  const { name, lead, game, color, ink } = lobby
   now = game
   // The chosen one may already be practising here.
   stopGames(game)
-  const lobby = games[game].lobby()
+  const practice = games[game].lobby()
+  const face = avatarCanvas()
+  drawAvatar(face, avatar, color, ink)
+  const me = el('button', { class: 'me', 'aria-label': 'Draw your avatar' }, face)
+  me.addEventListener('click', showEasel)
   const parts: Node[] = [
-    el('div', { class: 'who' }, el('b', {}, name), button('Change name', () => socket.send({ t: 'rename' }), 'plain')),
-    el('div', { class: 'try' }, ...(typeof lobby === 'string' ? [big(GAMES[game].name), small(lobby)] : [small('Practise here'), lobby])),
+    el('div', { class: 'who' }, me,
+      el('div', {}, el('b', {}, name),
+        el('p', {},
+          button(avatar.length ? 'Redraw' : 'Draw', showEasel, 'plain'),
+          button('Change name', () => socket.send({ t: 'rename' }), 'plain')))),
+    el('div', { class: 'try' }, ...(typeof practice === 'string' ? [big(GAMES[game].name), small(practice)] : [small('Practise here'), practice])),
   ]
   if (!awake) parts.push(el('p', { class: 'small warn' }, 'This phone may go to sleep. Turn off low power mode, or set auto-lock to a few minutes.'))
   if (canMove && games[game].usesMotion)
@@ -171,7 +208,7 @@ function showLobby(name: string, lead: boolean, game: GameId) {
       canMove = false
       sensors.stop()
       games[game].motionOff?.()
-      showLobby(name, lead, game)
+      showLobby()
     }, 'plain'))
   if (lead) {
     const other = otherGame(game)

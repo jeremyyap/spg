@@ -451,7 +451,7 @@ export class LoHeiScene implements PartyScene {
     colors.forEach((c) => this.addPlace(c))
   }
 
-  addPlace(color: string) {
+  private addPlace(color: string) {
     const p = new Place(color)
     this.places.push(p)
     this.scene.add(p.group)

@@ -104,7 +104,7 @@ export class PaintScene implements PartyScene {
     colors.forEach((c) => this.addPlace(c))
   }
 
-  addPlace(color: string) {
+  private addPlace(color: string) {
     const rim = new THREE.Mesh(this.outer, flat(0x1c1a1f))
     const paint = new THREE.Mesh(this.inner, flat(0xffffff))
     paint.position.z = 0.5

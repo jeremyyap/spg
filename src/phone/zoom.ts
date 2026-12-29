@@ -20,8 +20,8 @@ export function preventZoom() {
     // This list has to scroll.
     if (e.type !== 'touchend' && e.touches.length < 2 && target.closest('.mine')) return
     const button = target.closest('button')
-    // Buttons need the first tap to become a click, except on the tray and the pads, which don't wait for one.
-    if (button && !button.closest('.tray, .pad')) {
+    // Buttons need the first tap to become a click, except on the tray, the pads and the easel, which don't wait for one.
+    if (button && !button.closest('.tray, .pad, .easel')) {
       if (e.type !== 'touchend') return
       const quick = last?.button === button && e.timeStamp - last.at < DOUBLE_TAP_MS
       last = { button, at: e.timeStamp }

@@ -2,6 +2,7 @@ import type { BakKwaPhoneMsg, BakKwaTvMsg } from '../games/bak-kwa/messages'
 import type { HuPhoneMsg, HuTvMsg } from '../games/hu/messages'
 import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../games/lo-hei/messages'
 import type { PaintPhoneMsg, PaintTvMsg } from '../games/paint-the-stop/messages'
+import type { AvatarChange } from './avatar'
 import type { GameId } from './games'
 
 /** Every minigame's own messages, from its `messages.ts`. */
@@ -12,6 +13,8 @@ export type GameTvMsg = LoHeiTvMsg | BakKwaTvMsg | PaintTvMsg | HuTvMsg
 export type PhoneMsg =
   | { t: 'hello' }
   | { t: 'rename' }
+  /** Part of the player's drawing. The whole of it follows every 'hello'. */
+  | ({ t: 'avatar' } & AvatarChange)
   /** Starts the chosen game, or this one. */
   | { t: 'start'; game?: GameId }
   | { t: 'choose'; game: GameId }

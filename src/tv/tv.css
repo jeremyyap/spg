@@ -40,6 +40,17 @@
 .lobby .rules { list-style: none; padding: calc(var(--u) * .9) 0; margin: calc(var(--u) * .9) 0; border-block: 2px solid var(--ink); font-weight: 700; font-size: calc(var(--u) * 1.4); line-height: 1.5; }
 .lobby .hint { margin-top: .8em; text-align: center; color: var(--quiet); }
 
+/* Behind everything in the lobby. The notice and the seats are easy to read on top of any picture. */
+.backdrop { position: absolute; inset: 0; background: var(--paper) center / cover; }
+.seats {
+  position: absolute; inset: 0 calc(var(--u) * 3.2) 0 calc(var(--u) * 35.4); margin: 0; padding: 0; list-style: none;
+  display: grid; grid-template-columns: repeat(4, calc(var(--u) * 14.2)); grid-auto-rows: calc(var(--u) * 17.8); gap: calc(var(--u) * 1.5); place-content: center;
+}
+.seats li { display: flex; flex-direction: column; padding: calc(var(--u) * .6); background: var(--c); color: var(--ink); }
+.seats canvas { width: 100%; aspect-ratio: 1; }
+.seats span { flex: 1; display: grid; place-items: center; font-size: calc(var(--u) * 1.7); line-height: 1; font-weight: 800; white-space: nowrap; }
+.seats .free { background: color-mix(in srgb, var(--paper) 60%, transparent); border: calc(var(--u) * .2) dashed #1c1a1f40; }
+
 .results nav { display: flex; justify-content: center; }
 .results { width: calc(var(--u) * 34); }
 .results h1 { font-size: calc(var(--u) * 4); }

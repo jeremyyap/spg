@@ -1,6 +1,7 @@
 import QRCode from 'qrcode'
 import '../shared/base.css'
 import './tv.css'
+import { avatarCanvas, change, drawAvatar, type Stroke } from '../shared/avatar'
 import { keepAwake } from '../shared/awake'
 import { el } from '../shared/dom'
 import { ALL_GAME_IDS, GAME_IDS, GAMES, otherGame, type GameId } from '../shared/games'
@@ -26,6 +27,9 @@ const OFFERED = new URLSearchParams(location.search).has('all') ? ALL_GAME_IDS :
 interface Guest extends Seat {
   slot: number
   online: boolean
+  avatar: Stroke[]
+  /** The avatar, drawn. */
+  face: HTMLCanvasElement
 }
 
 const ui = document.querySelector<HTMLElement>('#ui')!
@@ -110,6 +114,10 @@ function onPhone(id: string, m: PhoneMsg) {
       guest.name = freeName()
       renderSeats()
       return tellPhones(id)
+    case 'avatar':
+      if (!guest) return
+      guest.avatar = change(guest.avatar, m)
+      return drawAvatar(guest.face, guest.avatar, guest.color, guest.ink)
     case 'start':
       if (id === lead()) start(m.game)
       return
@@ -129,7 +137,10 @@ function onPhone(id: string, m: PhoneMsg) {
 function seatGuest(id: string) {
   const slot = SEAT_COLORS.findIndex((_, i) => !guests.some((g) => g.slot === i))
   if (slot < 0) return false
-  guests.push({ id, slot, name: freeName(), ...SEAT_COLORS[slot], bot: false, online: true })
+  const { color, ink } = SEAT_COLORS[slot]
+  const face = avatarCanvas()
+  drawAvatar(face, [], color, ink)
+  guests.push({ id, slot, name: freeName(), color, ink, bot: false, online: true, avatar: [], face })
   sound.join()
   return true
 }
@@ -223,6 +234,7 @@ function showLobby() {
     return b
   })
   ui.replaceChildren(
+    el('div', { class: 'backdrop' }),
     el('section', { class: 'notice lobby' },
       el('div', { class: 'games' }, ...games),
       qr,
@@ -230,42 +242,24 @@ function showLobby() {
       el('ul', { class: 'rules' }, ...TV_GAMES[chosen].rules.map((r) => el('li', {}, r))),
       begin,
       el('p', { class: 'hint', id: 'seats-hint' })),
-    el('div', { class: 'names', id: 'names' }),
+    el('ul', { class: 'seats' }),
   )
-  shownSeats = undefined
   renderSeats()
   tellPhones()
 }
 
-let shownSeats: string | undefined
-
+/** Everyone who has joined, each at a place that stays theirs. */
 function renderSeats() {
-  const key = guests.map((g) => g.slot).join()
-  if (key !== shownSeats) {
-    // Only build the newcomer, so that the places already there stay put.
-    if (shownSeats && key.startsWith(`${shownSeats},`)) {
-      for (const g of guests.slice(shownSeats.split(',').length)) scene().addPlace(g.color)
-    } else if (guests.length) scene().setPlaces(guests.map((g) => g.color))
-    else scene().showSample()
-    shownSeats = key
-  }
-  document.querySelector('#names')?.replaceChildren(
-    ...guests.map((g) => el('div', { class: 'label', style: `--c:${g.color};--ink:${g.ink}` }, el('div', { class: 'name' }, el('span', {}, g.name)))))
+  document.querySelector('.seats')?.replaceChildren(...SEAT_COLORS.map((_, slot) => {
+    const g = guests.find((x) => x.slot === slot)
+    return g ? el('li', { style: `--c:${g.color};--ink:${g.ink}` }, g.face, el('span', {}, g.name)) : el('li', { class: 'free' })
+  }))
   const bots = Math.max(0, MIN_SEATS - guests.length)
   const hint = document.querySelector('#seats-hint')
   if (hint)
     hint.textContent = !guests.length ? 'Nobody is seated yet. Bots will play if you start now.'
       : bots ? `You’ll play against ${bots > 1 ? `${bots} bots` : 'a bot'} unless someone joins.`
       : `${guests.length} seated. The table takes ${MAX_SEATS}.`
-}
-
-function layoutNames() {
-  document.querySelectorAll<HTMLElement>('#names .label').forEach((label, i) => {
-    const r = scene().rect(i)
-    label.style.transform = `translate(${r.x}px, ${r.y}px)`
-    label.style.width = `${r.w}px`
-    label.style.height = `${r.h}px`
-  })
 }
 
 function start(next = chosen) {
@@ -364,9 +358,10 @@ function boot() {
     last = now
     tutorial?.update()
     game?.update()
+    // The lobby covers the whole scene.
+    if (screen === 'lobby') return
     fitScene()
     scene().update(dt)
-    if (screen === 'lobby') layoutNames()
   })
 }
 boot()

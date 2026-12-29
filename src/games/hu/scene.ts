@@ -136,7 +136,7 @@ export class HuScene implements PartyScene {
   }
   private colors: string[] = []
 
-  addPlace(color: string) {
+  private addPlace(color: string) {
     const t = this.tile(FACES[this.colors.length % FACES.length])
     this.colors.push(color)
     this.place(color, SIZE.w, [t])
