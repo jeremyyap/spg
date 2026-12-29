@@ -43,11 +43,11 @@ export const CHANCES = {
   // 2
   'triplets': [4, 0], 'half-flush': [4, 0], 'two-dragons': [3, 0], 'dragon-1': [3, 1], 'ping-hu-1': [5, 1], 'plain-2': [2, 2], 'one-tile-2': [2, 2],
   // 3
-  'half-dragon': [5, 0], 'triplets-dragon': [4, 0], 'half-flush-1': [3, 1], 'triplets-1': [3, 1], 'ping-hu-2': [4, 2], 'dragon-2': [2, 2],
+  'half-dragon': [4, 0], 'triplets-dragon': [3, 0], 'half-flush-1': [3, 1], 'triplets-1': [3, 1], 'ping-hu-2': [4, 2], 'dragon-2': [2, 2], 'plain-3': [1, 3], 'one-tile-3': [1, 3],
   // 4
-  'ping-hu': [6, 0], 'full-flush': [5, 0], 'half-two-dragons': [3, 0], 'half-flush-2': [2, 2], 'half-triplets': [3, 0], 'triplets-2': [2, 2], 'half-dragon-1': [2, 1],
+  'ping-hu': [5, 0], 'full-flush': [4, 0], 'half-two-dragons': [3, 0], 'half-flush-2': [2, 2], 'half-triplets': [3, 0], 'triplets-2': [2, 2], 'half-dragon-1': [2, 1], 'ping-hu-3': [1, 3], 'dragon-3': [1, 3],
   // 5+
-  'full-flush-big': [3, 0], 'half-triplets-dragon': [3, 0], 'full-flush-1': [2, 1],
+  'full-flush-big': [2, 0], 'half-triplets-dragon': [2, 0], 'full-flush-1': [2, 1], 'half-flush-3': [1, 3], 'triplets-3': [1, 3],
 } as const satisfies Record<string, readonly [chance: number, animals: number]>
 export type HandType = keyof typeof CHANCES | 'special'
 /** How often the last hand is a special one. */
@@ -121,9 +121,11 @@ function draft(type: HandType, r: Random): Draft {
     case 'dragon':
     case 'dragon-1':
     case 'dragon-2':
+    case 'dragon-3':
       return any([...three(dragon(r)), ...times(3, mixed).flat(), ...two(suited(r))])
     case 'plain-1':
     case 'plain-2':
+    case 'plain-3':
       return any([...times(4, mixed).flat(), ...two(suited(r))])
     case 'two-dragons': {
       const [d, e] = shuffle([31, 32, 33], r)
@@ -147,10 +149,12 @@ function draft(type: HandType, r: Random): Draft {
     case 'triplets':
     case 'triplets-1':
     case 'triplets-2':
+    case 'triplets-3':
       return any([...times(4, () => three(suited(r))).flat(), ...two(suited(r))])
     case 'half-flush':
     case 'half-flush-1':
     case 'half-flush-2':
+    case 'half-flush-3':
       return any([...times(4, () => group(s, r)).flat(), ...two(honour(r))])
     case 'half-dragon':
     case 'half-dragon-1': {
@@ -165,8 +169,10 @@ function draft(type: HandType, r: Random): Draft {
     case 'ping-hu':
     case 'ping-hu-1':
     case 'ping-hu-2':
+    case 'ping-hu-3':
     case 'one-tile':
     case 'one-tile-2':
+    case 'one-tile-3':
       return any([...times(4, () => run(int(3, r), r)).flat(), ...two(suited(r))])
     case 'no-tai': {
       const d = dragon(r)
@@ -212,9 +218,9 @@ function special(name: (typeof SPECIALS)[number], r: Random): Draft {
 const ANSWER: Record<Exclude<HandType, 'special'>, number> = {
   'dragon': 1, 'plain-1': 1, 'no-tai': 1, 'one-tile': 1,
   'triplets': 2, 'half-flush': 2, 'two-dragons': 2, 'dragon-1': 2, 'ping-hu-1': 2, 'plain-2': 2, 'one-tile-2': 2,
-  'half-dragon': 3, 'triplets-dragon': 3, 'half-flush-1': 3, 'triplets-1': 3, 'ping-hu-2': 3, 'dragon-2': 3,
-  'ping-hu': 4, 'full-flush': 4, 'half-two-dragons': 4, 'half-flush-2': 4, 'half-triplets': 4, 'triplets-2': 4, 'half-dragon-1': 4,
-  'full-flush-big': 5, 'half-triplets-dragon': 5, 'full-flush-1': 5,
+  'half-dragon': 3, 'triplets-dragon': 3, 'half-flush-1': 3, 'triplets-1': 3, 'ping-hu-2': 3, 'dragon-2': 3, 'plain-3': 3, 'one-tile-3': 3,
+  'ping-hu': 4, 'full-flush': 4, 'half-two-dragons': 4, 'half-flush-2': 4, 'half-triplets': 4, 'triplets-2': 4, 'half-dragon-1': 4, 'ping-hu-3': 4, 'dragon-3': 4,
+  'full-flush-big': 5, 'half-triplets-dragon': 5, 'full-flush-1': 5, 'half-flush-3': 5, 'triplets-3': 5,
 }
 
 const isPingHu = (type: HandType) => type.startsWith('ping-hu')
@@ -262,8 +268,8 @@ function fits(type: HandType, c: Candidate, animals: Animal[], changing: boolean
   return !changing || new Set(all.map(button)).size > 1
 }
 
-/** One from each pair, so that no pair is ever complete. */
-const pickAnimals = (n: number, r: Random) => shuffle(ANIMAL_PAIRS.map((p) => one(p, r)), r).slice(0, n)
+/** The other animal of its pair. */
+export const partner = (a: Animal) => ANIMAL_PAIRS.find((p) => p.includes(a))!.find((b) => b !== a)!
 
 /** Triplets that can take their fourth without changing what the hand waits for. */
 export function kongs(hand: readonly Tile[], ways = waits(hand)): Tile[] {
@@ -284,21 +290,22 @@ function others(hand: Tile[], ways: Tile[], r: Random): { near: Tile[]; easy: Ti
 
 /** Deals one hand whose winning tile comes as number `winAt`. */
 export function deal(type: HandType, winAt: number, { changing = false, kong = false, name = undefined as (typeof SPECIALS)[number] | undefined }, random: Random = Math.random): Deal {
-  const pick = name ?? one(SPECIALS.filter((s) => winAt > 1 || s !== 'Four Animals'), random)
+  const pick = name ?? one(SPECIALS, random)
   const four = type === 'special' && pick === 'Four Animals'
   const count = type === 'special' ? 0 : CHANCES[type][1]
-  const animals = four ? shuffle(ANIMALS, random) : pickAnimals(count, random)
+  const animals = shuffle(ANIMALS, random).slice(0, four ? 4 : count)
   for (let tries = 0; tries < 200_000; tries++) {
     const c = candidate(type === 'special' ? special(pick, random) : draft(type, random), animals)
     if (!c || !fits(type, c, animals, changing) || (type === 'special' && c.worth.special !== pick)) continue
     const spare = kongs(c.hand, c.ways)
     if (kong && !spare.length) continue
-    // The fourth animal always arrives later. Of the others, about half do.
+    // A pair may be there from the start, but an animal never arrives when its
+    // partner is there, because in real mahjong that makes the others pay. Of the rest, about half do.
     const free = winAt - 1 - (kong ? 1 : 0) - (type === 'no-tai' ? 1 : 0)
-    const late = four ? 1 : Math.min(free, animals.filter(() => random() < 0.5).length)
-    const start = animals.slice(0, animals.length - late)
+    const late = animals.filter((a) => !animals.includes(partner(a)) && random() < 0.5).slice(0, free)
+    const start = animals.filter((a) => !late.includes(a))
     const { near, easy } = others(c.hand, c.ways, random)
-    const middle: Turn[] = animals.slice(start.length).map((animal) => ({ animal }))
+    const middle: Turn[] = late.map((animal) => ({ animal }))
     if (kong) middle.push({ tile: one(spare, random), kong: true })
     if (type === 'no-tai') {
       const trap = c.ways.find((t) => t !== c.win)!
@@ -327,7 +334,7 @@ const changes = (t: HandType) => t === 'no-tai' || t === 'half-triplets' || (t !
 /** These can be dealt so that the count depends on the tile. */
 const CAN_CHANGE: HandType[] = ['two-dragons', 'half-dragon', 'triplets-dragon', 'full-flush', 'half-two-dragons', 'full-flush-big', 'half-triplets-dragon']
 /** These have few triplets to spare, or other traps already. */
-const NO_KONG: HandType[] = ['ping-hu', 'ping-hu-1', 'ping-hu-2', 'one-tile', 'one-tile-2', 'no-tai', 'full-flush', 'full-flush-1', 'full-flush-big', 'special']
+const NO_KONG: HandType[] = ['ping-hu', 'ping-hu-1', 'ping-hu-2', 'ping-hu-3', 'one-tile', 'one-tile-2', 'one-tile-3', 'no-tai', 'full-flush', 'full-flush-1', 'full-flush-big', 'special']
 
 /** The six hands of one game. */
 export function dealGame(random: Random = Math.random): Deal[] {
@@ -338,7 +345,7 @@ export function dealGame(random: Random = Math.random): Deal[] {
     if (random() < SPECIAL_CHANCE) types[HANDS - 1] = 'special'
   } while (types.filter((t) => changes(t) || CAN_CHANGE.includes(t)).length < CHANGING)
   const name = one(SPECIALS, random)
-  const needsTurn = (t: HandType, winAt: number) => winAt > 1 || (t !== 'no-tai' && !(t === 'special' && name === 'Four Animals'))
+  const needsTurn = (t: HandType, winAt: number) => winAt > 1 || t !== 'no-tai'
   let winAt = shuffle(one(WIN_AT, random), random)
   while (!types.every((t, i) => needsTurn(t, winAt[i]))) winAt = shuffle(winAt, random)
 

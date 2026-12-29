@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { button, worth } from './doubles'
-import { type Call, CHANGING, deal, dealGame, HANDS, isHu, judge, kongs, outcomes, result, SPECIALS, CHANCES, type Deal, type HandType } from './rules'
-import { type Animal, ANIMAL_PAIRS, countTiles, waits } from './tiles'
+import { type Call, CHANGING, deal, dealGame, HANDS, isHu, judge, kongs, outcomes, partner, result, SPECIALS, CHANCES, type Deal, type HandType } from './rules'
+import { type Animal, countTiles, waits } from './tiles'
 
 /** '123d 456b 789c EE RRR' and so on. R, G and W are the dragons, with W for white, and w for west. */
 function hand(text: string): number[] {
@@ -81,7 +81,10 @@ function check(d: Deal) {
   d.turns.forEach((x, i) => {
     const last = i === d.turns.length - 1
     expect(isHu(x)).toBe(last)
-    if ('animal' in x) return void here.push(x.animal)
+    if ('animal' in x) {
+      expect(here).not.toContain(partner(x.animal))
+      return void here.push(x.animal)
+    }
     // What each turn says about itself matches the hand and the animals at that moment.
     const w = worth(d.hand, x.tile, here, ways)
     expect(!!x.worth).toBe(!!w)
@@ -91,7 +94,6 @@ function check(d: Deal) {
     if (x.kong) expect(kongs(d.hand)).toContain(x.tile)
   })
   expect(new Set(here).size).toBe(here.length)
-  if (here.length < 4) for (const p of ANIMAL_PAIRS) expect(p.every((a) => here.includes(a))).toBe(false)
 }
 
 describe('deal', () => {
@@ -104,7 +106,7 @@ describe('deal', () => {
       const d = deal('special', 2 + (n % 4), { name })
       check(d)
       expect(d.worth.special).toBe(name)
-      if (name === 'Four Animals') expect(d.animals).toHaveLength(3)
+      if (name === 'Four Animals') expect(d.animals).toHaveLength(4)
     }
   })
 })

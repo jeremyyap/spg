@@ -49,7 +49,7 @@ Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles la
 - Press **Kong** for 1 point when a tile is the fourth of a kind. If that tile also wins, only Hu is right.
 - A wrong press earns nothing and sits you out for the rest of that hand. The TV shows who pressed only once the tile's time is up.
 - A hand needs at least 1 double. A tile that completes a hand worth nothing is a trap, and the hand carries on.
-- Animal tiles add 1 double each. They are there from the start or take the place of a tile. Cat and mouse never come together, and neither do rooster and centipede, except in the Four Animals hand.
+- Animal tiles add 1 double each, and a hand can have up to four. They are there from the start or take the place of a tile. A pair (cat and mouse, or rooster and centipede) can be there from the start, but an animal never arrives when its partner is already there.
 
 | Doubles | |
 | --- | --- |
