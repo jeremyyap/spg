@@ -48,7 +48,7 @@ Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles la
 - A Hu in time is worth 2 points, and the right doubles 1 more. Speed earns nothing.
 - Press **Kong** for 2 points when a tile is the fourth of a kind. If that tile also wins, only Hu is right. All four then leave the hand and stand next to it. A Kong can also come up in Big Four Winds, Big Three Dragons and Four Animals.
 - When a tile is neither, wait: not pressing is worth 2 points. A wrong press earns nothing for that tile, and you can carry on with the next. Animals earn nothing. The TV shows who was right only once the tile's time is up.
-- After the game, the TV shows all six hands next to the ranking, in their groups, with the winning tile marked and what the doubles came from.
+- After the game, the TV shows all six hands next to the ranking, in their groups, with the winning tile marked, what the doubles came from and every tile that was drawn.
 - A hand needs at least 1 double. A tile that completes a hand worth nothing is a trap, and the hand carries on.
 - Animal tiles add 1 double each, and a hand can have up to four. They are there from the start or take the place of a tile. A pair (cat and mouse, or rooster and centipede) can be there from the start, but an animal never arrives when its partner is already there.
 

@@ -213,18 +213,22 @@ export class Hu implements Minigame {
   }
 }
 
-/** Every hand of the game with its winning tile and what it was worth, next to the ranking. */
-const recap = (deals: Deal[]) => el('section', { class: 'recap' },
-  el('h2', {}, 'How each hand won'),
+/** Every hand of the game, next to the ranking: what it was worth, the tiles that came, and how it ended up. */
+export const recap = (deals: Deal[]) => el('section', { class: 'recap' },
+  el('header', {}, el('h2', {}, 'How each hand won'), el('span', {}, 'Tiles drawn')),
   el('ol', {}, ...deals.map((d) => {
     const { groups, win } = finished(d)
-    const animals = [...d.animals, ...d.turns.flatMap((t) => ('animal' in t ? [t.animal] : []))]
-    const trap = d.turns.find((t, i) => 'tile' in t && t.worth && i < d.turns.length - 1)
+    const drawn = d.turns.map((t, i) => {
+      if ('animal' in t) return tile(t.animal)
+      if (i === d.turns.length - 1) return tile(t.tile, 'won')
+      const note = t.kong ? 'Kong' : t.worth ? 'No tai' : ''
+      return note ? el('span', {}, tile(t.tile), note) : tile(t.tile)
+    })
     return el('li', {},
       el('div', { class: 'why' },
         ...(d.worth.special ? [el('b', {}, d.worth.special)] : d.worth.parts.map(([name, n]) => el('span', {}, name, el('b', {}, String(n))))),
-        ...(animals.length ? [el('div', { class: 'group' }, ...animals.map((a) => tile(a)))] : []),
-        ...(trap && 'tile' in trap ? [el('span', { class: 'trap' }, tile(trap.tile), 'completes it too, but for no doubles')] : [])),
+        ...(d.animals.length ? [el('div', { class: 'group' }, ...d.animals.map((a) => tile(a)))] : []),
+        el('div', { class: 'drawn' }, ...drawn)),
       el('div', { class: 'tiles' }, ...groups.map((g, i) => el('div', { class: 'group' }, ...g.map((t, n) => tile(t, i === win.group && n === win.at ? 'won' : ''))))),
       el('b', { class: 'total' }, answerText(d.worth)))
   })))
