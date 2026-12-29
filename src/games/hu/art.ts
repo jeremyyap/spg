@@ -118,7 +118,7 @@ const STICKS: (number | [number])[][][] = [
   [[0], [0]],
   [[0], [-54, 54]],
   [[-54, 54], [-54, 54]],
-  [[-76, 76], [[0]], [-76, 76]],
+  [[-76, 76], [-76, 76]],
   [[-76, 0, 76], [-76, 0, 76]],
   [[[0]], [-76, 0, 76], [-76, 0, 76]],
   [],
@@ -138,6 +138,8 @@ function bamboo(g: Ctx, n: number) {
     }
     return
   }
+  // The fifth stands between the other four.
+  if (n === 5) stick(g, 0, 0, 40, 135, RED_INK)
   const rows = STICKS[n - 1]
   const h = rows.length === 2 ? 135 : 88
   rows.forEach((row, r) => {
