@@ -5,6 +5,8 @@ import { GLYPHS } from './glyphs'
 /** Anything that can be on a tile. */
 export type Face = Tile | Animal
 export const FACE = { w: 240, h: 320 }
+/** How much of the face a design may fill, always around the middle. */
+const ROOM = { w: 204, h: 280 }
 
 const RED_INK = '#c8202b'
 const GREEN = '#14733f'
@@ -14,7 +16,6 @@ const INK = '#1c1a1f'
 type Ctx = CanvasRenderingContext2D
 const NUMERALS = '一二三四五六七八九'
 const WINDS = '東南西北'
-const LETTERS = 'ESWN'
 
 export function nameOf(f: Face): string {
   if (typeof f === 'string') return f
@@ -31,12 +32,38 @@ function glyph(g: Ctx, char: string, x: number, y: number, size: number, color: 
   g.restore()
 }
 
-function corner(g: Ctx, text: string, color: string) {
-  g.fillStyle = color
-  g.font = "900 58px 'Archivo Variable', sans-serif"
-  g.textBaseline = 'top'
-  g.textAlign = 'left'
-  g.fillText(text, 18, 14)
+/** What a drawing covers, found by looking at its pixels. */
+function inkOf(paint: (g: Ctx) => void) {
+  const c = document.createElement('canvas')
+  c.width = FACE.w
+  c.height = FACE.h
+  const g = c.getContext('2d', { willReadFrequently: true })!
+  paint(g)
+  const { data } = g.getImageData(0, 0, c.width, c.height)
+  let [left, top, right, bottom] = [c.width, c.height, 0, 0]
+  for (let i = 3, n = 0; i < data.length; i += 4, n++) {
+    if (data[i] < 128) continue
+    const x = n % c.width
+    const y = Math.floor(n / c.width)
+    left = Math.min(left, x)
+    right = Math.max(right, x + 1)
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y + 1)
+  }
+  return { x: (left + right) / 2, y: (top + bottom) / 2, w: right - left, h: bottom - top }
+}
+
+/** Draws something in the middle of the tile, as large as fits. It may end up taller by `stretch`, as characters on real tiles are. */
+function fill(g: Ctx, paint: (g: Ctx) => void, stretch = 1) {
+  const ink = inkOf(paint)
+  const sx = Math.min(ROOM.w / ink.w, ROOM.h / ink.h)
+  const sy = Math.min(sx * stretch, ROOM.h / ink.h)
+  g.save()
+  g.translate(FACE.w / 2, FACE.h / 2)
+  g.scale(sx, sy)
+  g.translate(-ink.x, -ink.y)
+  paint(g)
+  g.restore()
 }
 
 function disc(g: Ctx, x: number, y: number, r: number, color: string) {
@@ -52,70 +79,70 @@ function disc(g: Ctx, x: number, y: number, r: number, color: string) {
   ring(r * 0.17, '#fffdf4')
 }
 
-/** Where the dots go, in columns and rows from -1 to 1, with their colours. */
-const DOTS: [x: number, y: number, color: string][][] = [
-  [[0, 0, RED_INK]],
-  [[0, -0.62, GREEN], [0, 0.62, BLUE]],
-  [[-0.72, -0.8, BLUE], [0, 0, RED_INK], [0.72, 0.8, GREEN]],
-  [[-0.6, -0.62, BLUE], [0.6, -0.62, GREEN], [-0.6, 0.62, GREEN], [0.6, 0.62, BLUE]],
-  [[-0.7, -0.78, BLUE], [0.7, -0.78, GREEN], [0, 0, RED_INK], [-0.7, 0.78, GREEN], [0.7, 0.78, BLUE]],
-  [[-0.55, -0.85, GREEN], [0.55, -0.85, GREEN], [-0.55, 0.1, RED_INK], [0.55, 0.1, RED_INK], [-0.55, 0.85, RED_INK], [0.55, 0.85, RED_INK]],
-  [[-0.75, -0.95, GREEN], [0, -0.68, GREEN], [0.75, -0.41, GREEN], [-0.5, 0.28, RED_INK], [0.5, 0.28, RED_INK], [-0.5, 0.92, RED_INK], [0.5, 0.92, RED_INK]],
-  [-0.93, -0.31, 0.31, 0.93].flatMap((y) => [[-0.5, y, BLUE], [0.5, y, BLUE]] as [number, number, string][]),
-  [[-0.85, GREEN], [0, RED_INK], [0.85, BLUE]].flatMap(([y, c]) => [-0.72, 0, 0.72].map((x) => [x, y, c] as [number, number, string])),
+/** How large the dots are, and where they go from the middle, with their colours. */
+const DOTS: [r: number, at: [x: number, y: number, color: string][]][] = [
+  [98, [[0, 0, RED_INK]]],
+  [66, [[0, -73, GREEN], [0, 73, BLUE]]],
+  [49, [[-53, -91, BLUE], [0, 0, RED_INK], [53, 91, GREEN]]],
+  [49, [[-53, -84, BLUE], [53, -84, GREEN], [-53, 84, GREEN], [53, 84, BLUE]]],
+  [45, [[-57, -95, BLUE], [57, -95, GREEN], [0, 0, RED_INK], [-57, 95, GREEN], [57, 95, BLUE]]],
+  [42, [[-54, -98, GREEN], [54, -98, GREEN], [-54, 10, RED_INK], [54, 10, RED_INK], [-54, 98, RED_INK], [54, 98, RED_INK]]],
+  [34, [[-68, -106, GREEN], [0, -76, GREEN], [68, -46, GREEN], [-48, 34, RED_INK], [48, 34, RED_INK], [-48, 106, RED_INK], [48, 106, RED_INK]]],
+  [33.5, [-106, -35.5, 35.5, 106].flatMap((y) => [[-50, y, BLUE], [50, y, BLUE]] as [number, number, string][])],
+  [33, [[-98, GREEN], [0, RED_INK], [98, BLUE]].flatMap(([y, c]) => [-69, 0, 69].map((x) => [x, y, c] as [number, number, string]))],
 ]
-const DOT_SIZE = [70, 46, 36, 40, 34, 33, 27, 27, 30]
 
 function dots(g: Ctx, n: number) {
-  for (const [x, y, c] of DOTS[n - 1]) disc(g, 120 + x * 82, 192 + y * 92, DOT_SIZE[n - 1], c)
+  const [r, at] = DOTS[n - 1]
+  for (const [x, y, c] of at) disc(g, FACE.w / 2 + x, FACE.h / 2 + y, r, c)
 }
 
-function stick(g: Ctx, x: number, y: number, h: number, color: string, turn = 0) {
+function stick(g: Ctx, x: number, y: number, w: number, h: number, color: string, turn = 0) {
   g.save()
-  g.translate(x, y)
+  g.translate(FACE.w / 2 + x, FACE.h / 2 + y)
   g.rotate(turn)
-  g.fillStyle = color
-  for (const part of [-1, 1]) {
+  for (const top of [-h / 2, 2]) {
+    g.fillStyle = color
     g.beginPath()
-    g.roundRect(-13, part < 0 ? -h / 2 : 2, 26, h / 2 - 2, 9)
+    g.roundRect(-w / 2, top, w, h / 2 - 2, w * 0.34)
     g.fill()
+    g.fillStyle = '#fffdf4'
+    g.fillRect(-w * 0.1, top + w * 0.34, w * 0.2, h / 2 - 2 - w * 0.68)
   }
-  g.fillStyle = '#fffdf4'
-  g.fillRect(-2.5, -h / 2 + 9, 5, h / 2 - 18)
-  g.fillRect(-2.5, 11, 5, h / 2 - 20)
   g.restore()
 }
 
-/** Rows of sticks, each a list of columns from -1 to 1. A red one is written as [x]. */
+/** Rows of sticks, each a list of places from the middle. A red one is written as [x]. */
 const STICKS: (number | [number])[][][] = [
   [],
   [[0], [0]],
-  [[0], [-0.55, 0.55]],
-  [[-0.55, 0.55], [-0.55, 0.55]],
-  [[-0.72, 0.72], [[0]], [-0.72, 0.72]],
-  [[-0.75, 0, 0.75], [-0.75, 0, 0.75]],
-  [[[0]], [-0.75, 0, 0.75], [-0.75, 0, 0.75]],
+  [[0], [-54, 54]],
+  [[-54, 54], [-54, 54]],
+  [[-76, 76], [[0]], [-76, 76]],
+  [[-76, 0, 76], [-76, 0, 76]],
+  [[[0]], [-76, 0, 76], [-76, 0, 76]],
   [],
-  [[-0.75, [0], 0.75], [-0.75, [0], 0.75], [-0.75, [0], 0.75]],
+  [[-76, [0], 76], [-76, [0], 76], [-76, [0], 76]],
 ]
 
 function bamboo(g: Ctx, n: number) {
-  if (n === 1) return bird(g)
+  if (n === 1) return fill(g, bird)
   if (n === 8) {
     // An M over a W.
     for (const side of [-1, 1]) {
       for (const row of [-1, 1]) {
-        stick(g, 120 + side * 74, 194 + row * 52, 88, row < 0 ? GREEN : BLUE)
-        stick(g, 120 + side * 25, 194 + row * 52, 86, row < 0 ? GREEN : BLUE, side * row * -0.5)
+        const color = row < 0 ? GREEN : BLUE
+        stick(g, side * 88, row * 72, 28, 134, color)
+        stick(g, side * 34.5, row * 72, 27, 130, color, side * row * -0.37)
       }
     }
     return
   }
   const rows = STICKS[n - 1]
-  const h = rows.length === 2 ? 96 : 66
+  const h = rows.length === 2 ? 135 : 88
   rows.forEach((row, r) => {
-    const y = 194 + (r - (rows.length - 1) / 2) * (h + 8)
-    for (const s of row) stick(g, 120 + (Array.isArray(s) ? s[0] : s) * 84, y, h, Array.isArray(s) ? RED_INK : r % 2 ? BLUE : GREEN)
+    const y = (r - (rows.length - 1) / 2) * (h + 8)
+    for (const s of row) stick(g, Array.isArray(s) ? s[0] : s, y, rows.length === 2 ? 40 : 33, h, Array.isArray(s) ? RED_INK : r % 2 ? BLUE : GREEN)
   })
 }
 
@@ -197,44 +224,46 @@ const DRAW_ANIMAL: Record<Animal, (g: Ctx) => void> = {
 }
 
 function draw(g: Ctx, f: Face) {
-  if (typeof f === 'string') {
-    g.save()
-    g.translate(0, 6)
-    DRAW_ANIMAL[f](g)
-    g.restore()
-    g.fillStyle = INK
-    g.font = `900 ${f === 'centipede' ? 40 : 48}px 'Archivo Variable', sans-serif`
-    g.textAlign = 'center'
-    g.textBaseline = 'alphabetic'
-    g.fillText(f[0].toUpperCase() + f.slice(1), 120, 288)
-  } else if (isSuited(f)) {
+  if (typeof f === 'string') fill(g, DRAW_ANIMAL[f])
+  else if (isSuited(f)) {
     const n = numberOf(f)
     const suit = suitOf(f)
-    corner(g, String(n), [BLUE, GREEN, RED_INK][suit])
     if (suit === 0) dots(g, n)
     else if (suit === 1) bamboo(g, n)
-    else {
-      glyph(g, NUMERALS[n - 1], 132, 106, 112, INK)
-      glyph(g, '萬', 120, 232, 136, RED_INK)
-    }
-  } else if (isWind(f)) {
-    corner(g, LETTERS[f - EAST], INK)
-    glyph(g, WINDS[f - EAST], 120, 182, 188, INK)
-  } else if (f === RED) glyph(g, '中', 120, 166, 212, RED_INK)
-  else if (f === RED + 1) glyph(g, '發', 120, 166, 206, GREEN)
+    else characters(g, n)
+  } else if (isWind(f)) fill(g, (c) => glyph(c, WINDS[f - EAST], 120, 160, 200, INK), 1.2)
+  else if (f === RED) fill(g, (c) => glyph(c, '中', 120, 160, 200, RED_INK), 1.2)
+  else if (f === RED + 1) fill(g, (c) => glyph(c, '發', 120, 160, 200, GREEN), 1.2)
   else {
     g.strokeStyle = BLUE
-    g.lineWidth = 15
-    g.strokeRect(48, 56, 144, 208)
-    g.lineWidth = 5
-    g.strokeRect(68, 76, 104, 168)
+    g.lineWidth = 18
+    g.strokeRect(27, 29, 186, 262)
+    g.lineWidth = 6
+    g.strokeRect(51, 53, 138, 214)
   }
 }
 
-const made = new Map<Face, HTMLCanvasElement>()
-/** Tiles drawn before this have the wrong numbers in the corner, so they are drawn again. */
-export const fontReady = document.fonts.load("900 58px 'Archivo Variable'").then(() => made.clear())
+/** The number over 萬. A low number leaves room for both to be larger. */
+function characters(g: Ctx, n: number) {
+  const top = (c: Ctx) => glyph(c, NUMERALS[n - 1], 120, 160, 134, INK)
+  const below = (c: Ctx) => glyph(c, '萬', 120, 160, 152, RED_INK)
+  const [a, b] = [inkOf(top), inkOf(below)]
+  const gap = 9
+  const size = Math.min(1.25, ROOM.h / (a.h + gap + b.h))
+  g.save()
+  g.translate(FACE.w / 2, FACE.h / 2)
+  g.scale(size, size)
+  g.translate(0, -(a.h + gap + b.h) / 2)
+  for (const [paint, ink, y] of [[top, a, a.h / 2], [below, b, a.h + gap + b.h / 2]] as const) {
+    g.save()
+    g.translate(-ink.x, y - ink.y)
+    paint(g)
+    g.restore()
+  }
+  g.restore()
+}
 
+const made = new Map<Face, HTMLCanvasElement>()
 /** The front of a tile. Everything that shows a tile uses this one drawing. */
 export function face(f: Face): HTMLCanvasElement {
   let c = made.get(f)

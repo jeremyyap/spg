@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
-import { type Face, face, fontReady } from './art'
+import { type Face, face } from './art'
 import { isSuited, suitOf, type Tile } from './tiles'
 
 /** Sizes in hundredths of the screen's width, like the text on top. The middle of the screen is 0, 0. */
@@ -78,11 +78,6 @@ export class HuScene implements PartyScene {
     this.scene.add(table, this.sun, new THREE.HemisphereLight(0xffffff, 0xb8c8bc, 2.1), this.glow)
     this.camera.position.set(0, -14, FAR)
     this.camera.lookAt(0, 0, 0)
-    void fontReady.then(() => this.faces.forEach((m, f) => {
-      m.map!.dispose()
-      m.map = this.texture(f)
-      m.needsUpdate = true
-    }))
   }
 
   private texture(f: Face) {
