@@ -104,9 +104,9 @@ export function drawStroke(g: CanvasRenderingContext2D, stroke: Stroke) {
   g.stroke()
 }
 
-export function avatarCanvas() {
+export function avatarCanvas(size = PAPER) {
   const c = document.createElement('canvas')
-  c.width = c.height = PAPER
+  c.width = c.height = size
   return c
 }
 
@@ -116,12 +116,16 @@ export function drawPaper(g: CanvasRenderingContext2D, strokes: readonly Stroke[
   strokes.forEach((s) => drawStroke(g, s))
 }
 
-/** The whole avatar. Until there is a drawing, it's a plain face in the player's colour. */
-export function drawAvatar(canvas: HTMLCanvasElement, strokes: readonly Stroke[], color: string, ink: string) {
+export interface Look { avatar: readonly Stroke[]; color: string; ink: string; bot?: boolean }
+
+/** The whole avatar. Until there is a drawing, it's a plain face in the player's colour, or a robot's. */
+export function drawAvatar(canvas: HTMLCanvasElement, { avatar: strokes, color, ink, bot }: Look) {
   const g = canvas.getContext('2d')!
+  g.setTransform(canvas.width / PAPER, 0, 0, canvas.height / PAPER, 0, 0)
   drawPaper(g, strokes)
   if (strokes.length) return
   g.fillStyle = color
+  if (bot) return drawRobot(g, ink)
   g.beginPath()
   g.arc(256, 256, 186, 0, Math.PI * 2)
   g.fill()
@@ -136,4 +140,17 @@ export function drawAvatar(canvas: HTMLCanvasElement, strokes: readonly Stroke[]
   g.beginPath()
   g.arc(256, 272, 78, Math.PI * 0.16, Math.PI * 0.84)
   g.stroke()
+}
+
+function drawRobot(g: CanvasRenderingContext2D, ink: string) {
+  g.fillRect(244, 60, 24, 70)
+  g.beginPath()
+  g.arc(256, 62, 32, 0, Math.PI * 2)
+  g.fill()
+  g.fillRect(42, 230, 428, 90)
+  g.fillRect(86, 122, 340, 310)
+  g.fillStyle = ink
+  g.fillRect(156, 206, 56, 56)
+  g.fillRect(300, 206, 56, 56)
+  g.fillRect(166, 336, 180, 26)
 }

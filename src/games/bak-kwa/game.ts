@@ -3,6 +3,7 @@ import { PLAY_SECONDS } from '../../shared/format'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
+import { face } from '../../tv/players'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { arrows, cue, WORDS } from './cue'
@@ -64,7 +65,7 @@ abstract class Grilling {
       const arrow = el('div', { class: 'arrow' })
       const cueBox = el('div', { class: 'cue-box' })
       const pop = el('div', { class: 'pop' })
-      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, el('span', {}, s.name), score), arrow, cueBox, pop)
+      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, face(s), el('span', {}, s.name), score), arrow, cueBox, pop)
       this.labels.push({ root: label, score, arrow, cue: cueBox, pop })
       this.live.append(label)
     }

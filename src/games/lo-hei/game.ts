@@ -2,6 +2,7 @@ import { el } from '../../shared/dom'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
+import { face } from '../../tv/players'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
 import { isPicture, pickDesigns } from './designs'
@@ -57,7 +58,7 @@ export class LoHei implements Minigame {
     for (const s of seats) {
       const score = el('b', {}, '0')
       const now = el('div', { class: 'making' })
-      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, el('span', {}, s.name), score), now)
+      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, face(s), el('span', {}, s.name), score), now)
       this.labels.push({ root: label, score, now })
       this.hud.prepend(label)
     }

@@ -14,11 +14,13 @@
 .paint .codes { --code: calc(var(--u) * 3.1); }
 .paint .time-left { width: calc(var(--u) * 40); }
 .players.painters { --bar: 0px; --rise: calc(var(--u) * .1); bottom: calc(var(--u) * 2); }
-.players.painters li { gap: calc(var(--u) * .7); padding: calc(var(--u) * .9) calc(var(--u) * .8); }
-.painters .stop { --h: calc(var(--u) * 3.1); --rim: calc(var(--u) * .24); --size: 0px; }
+.players.painters { --face: calc(var(--u) * 3.1); }
+.players.painters li { gap: calc(var(--u) * .7) calc(var(--u) * .5); padding: calc(var(--u) * .9) calc(var(--u) * .6); }
+.painters .body { display: flex; align-items: center; gap: calc(var(--u) * .6); width: 100%; order: -1; }
+.painters .stop { flex: 1; width: auto; --h: calc(var(--u) * 3.1); --rim: calc(var(--u) * .24); --size: 0px; }
 .painters b { font-size: calc(var(--u) * 2.3); line-height: 1; font-weight: 900; }
 .painters .mark { width: calc(var(--u) * 5.2); }
-.players.painters .who { max-width: none; overflow: visible; font-size: calc(var(--u) * 1.45); line-height: 1.1; white-space: normal; text-wrap: balance; }
+.players.painters .who { flex: 0 1 auto; width: min-content; min-width: calc(100% - var(--face) - var(--u) * .5); overflow: visible; font-size: calc(var(--u) * 1.3); line-height: 1.1; white-space: normal; text-wrap: balance; }
 .nothing { color: var(--quiet); }
 
 /* Next to the ranking */

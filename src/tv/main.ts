@@ -11,6 +11,7 @@ import { randomId, type PhoneMsg, type TvMsg } from '../shared/protocol'
 import { ordinal, rank } from '../shared/ranking'
 import { TV_GAMES } from './games'
 import type { Minigame, Result, Review, Seat } from './minigame'
+import { face } from './players'
 import { Sound } from './sound'
 import { createRenderer, type PartyScene } from './stage'
 import { Tutorial } from './tutorial'
@@ -28,8 +29,8 @@ interface Guest extends Seat {
   slot: number
   online: boolean
   avatar: Stroke[]
-  /** The avatar, drawn. */
-  face: HTMLCanvasElement
+  /** The avatar in the lobby. */
+  canvas: HTMLCanvasElement
 }
 
 const ui = document.querySelector<HTMLElement>('#ui')!
@@ -117,7 +118,7 @@ function onPhone(id: string, m: PhoneMsg) {
     case 'avatar':
       if (!guest) return
       guest.avatar = change(guest.avatar, m)
-      return drawAvatar(guest.face, guest.avatar, guest.color, guest.ink)
+      return drawAvatar(guest.canvas, guest)
     case 'start':
       if (id === lead()) start(m.game)
       return
@@ -137,10 +138,9 @@ function onPhone(id: string, m: PhoneMsg) {
 function seatGuest(id: string) {
   const slot = SEAT_COLORS.findIndex((_, i) => !guests.some((g) => g.slot === i))
   if (slot < 0) return false
-  const { color, ink } = SEAT_COLORS[slot]
-  const face = avatarCanvas()
-  drawAvatar(face, [], color, ink)
-  guests.push({ id, slot, name: freeName(), color, ink, bot: false, online: true, avatar: [], face })
+  const guest: Guest = { id, slot, name: freeName(), ...SEAT_COLORS[slot], bot: false, online: true, avatar: [], canvas: avatarCanvas() }
+  drawAvatar(guest.canvas, guest)
+  guests.push(guest)
   sound.join()
   return true
 }
@@ -252,7 +252,7 @@ function showLobby() {
 function renderSeats() {
   document.querySelector('.seats')?.replaceChildren(...SEAT_COLORS.map((_, slot) => {
     const g = guests.find((x) => x.slot === slot)
-    return g ? el('li', { style: `--c:${g.color};--ink:${g.ink}` }, g.face, el('span', {}, g.name)) : el('li', { class: 'free' })
+    return g ? el('li', { style: `--c:${g.color};--ink:${g.ink}` }, g.canvas, el('span', {}, g.name)) : el('li', { class: 'free' })
   }))
   const bots = Math.max(0, MIN_SEATS - guests.length)
   const hint = document.querySelector('#seats-hint')
@@ -266,12 +266,12 @@ function start(next = chosen) {
   if (screen !== 'lobby' && screen !== 'results') return
   if (OFFERED.includes(next)) chosen = next
   guests = guests.filter((g) => g.online)
-  playing = guests.map(({ id, name, color, ink }) => ({ id, name, color, ink, bot: false }))
+  playing = guests.map(({ id, name, color, ink, avatar }) => ({ id, name, color, ink, avatar, bot: false }))
   const slots = guests.map((g) => g.slot)
   for (let slot = 0; playing.length < MIN_SEATS; slot++) {
     if (slots.includes(slot)) continue
     slots.push(slot)
-    playing.push({ id: `bot-${slot}`, name: `${freeName(playing.map((p) => p.name.replace(' (bot)', '')))} (bot)`, ...SEAT_COLORS[slot], bot: true })
+    playing.push({ id: `bot-${slot}`, name: freeName(playing.map((p) => p.name)), ...SEAT_COLORS[slot], bot: true, avatar: [] })
   }
   screen = 'playing'
   finals = new Map()
@@ -328,13 +328,14 @@ function showResults(results: Result[], look?: Review) {
   beside = look?.empty(winner)
   ui.replaceChildren(
     el('section', { class: 'notice results' },
-      el('h1', {}, `${winners.map((i) => playing[i].name).join(' and ')} ${winners.length > 1 ? 'win' : 'wins'}`),
+      el('div', { class: 'winner' }, ...(winners.length > 1 ? [] : [face(playing[winner])]),
+        el('h1', {}, winners.length > 2 ? `${winners.length} winners` : winners.length > 1 ? `${winners.map((i) => playing[i].name).join(' and ')} win` : `${playing[winner].name} wins`)),
       el('table', {},
         el('thead', {}, el('tr', {}, el('th', {}, 'Place'), el('th', {}, 'Guest'), el('th', { class: 'n' }, 'Score'), el('th', { class: 'n' }, 'Party points'))),
         el('tbody', {}, ...order.map((i) =>
           el('tr', { class: standings[i].rank === 1 ? 'first' : '' },
             el('td', {}, ordinal(standings[i].rank)),
-            el('td', {}, el('span', { class: 'dot', style: `background:${playing[i].color}` }), playing[i].name),
+            el('td', {}, el('div', { class: 'guest' }, face(playing[i]), playing[i].name)),
             el('td', { class: 'n' }, String(results[i].score)),
             el('td', { class: 'n' }, `+${standings[i].points}`))))),
       ...(new Set(results.map((r) => r.score)).size < results.length ? [el('p', { class: 'hint' }, TV_GAMES[chosen].tie)] : []),

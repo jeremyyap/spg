@@ -189,7 +189,7 @@ function showLobby() {
   now = game
   stopGames()
   const face = avatarCanvas()
-  drawAvatar(face, avatar, color, ink)
+  drawAvatar(face, { avatar, color, ink })
   const me = el('button', { class: 'me', 'aria-label': 'Draw your avatar' }, face)
   me.addEventListener('click', showEasel)
   const parts: Node[] = [

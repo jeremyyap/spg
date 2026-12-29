@@ -1,4 +1,5 @@
 import type { WebGLRenderer } from 'three'
+import type { Stroke } from '../shared/avatar'
 import type { PhoneMsg, TvMsg } from '../shared/protocol'
 import type { Sound } from './sound'
 import type { PartyScene } from './stage'
@@ -10,6 +11,8 @@ export interface Seat {
   color: string
   ink: string
   bot: boolean
+  /** What they drew. `face()` in players.ts makes a picture of it. */
+  avatar: readonly Stroke[]
 }
 
 export interface Result { score: number; tieBreak: number }
