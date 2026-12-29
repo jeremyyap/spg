@@ -16,6 +16,7 @@ const FAR = 130
 const SET_ASIDE = { scale: 0.72, gap: 3 }
 const DISCARDS = { x: 23, y: 7, scale: 0.72 }
 const PETS = { x: -39, y: 7.2, scale: 1.08 }
+const BELOW_ANSWER = 0.9
 const LANDING = { x: 0, y: 8.2, scale: 1.72 }
 const FACES: Face[] = [31, 32, 33, 27, 28, 29, 30, 0]
 
@@ -237,6 +238,8 @@ export class HuScene implements PartyScene {
       free.delete(p)
       p.to = { ...spot(row[i], HAND_Y, scale), z: wins ? 3.9 : 0 }
     })
+    // Out from under the answer.
+    for (const p of this.pieces) if (p.to.y === PETS.y || p.to.y === DISCARDS.y) p.to.y = BELOW_ANSWER
     this.glow.visible = true
     this.glow.userData.piece = win
   }

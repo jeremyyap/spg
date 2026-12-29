@@ -46,7 +46,7 @@ Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles la
 
 - There are 6 hands in a minute. Each has 4.5 seconds to read it, 1.6 seconds for each tile and 1.5 seconds for the answer. The TV counts down to the first tile.
 - A Hu in time is worth 2 points, and the right doubles 1 more. Speed earns nothing.
-- Press **Kong** for 2 points when a tile is the fourth of a kind. If that tile also wins, only Hu is right. All four then leave the hand and stand next to it. A Kong can also come up in Big Four Winds, Big Three Dragons and Four Animals.
+- Press **Kong** for 2 points when a tile is the fourth of a kind. If that tile also wins, only Hu is right. All four then leave the hand and stand next to it. A Kong can also come up in the winds, dragons and animals hands below.
 - When a tile is neither, wait: not pressing is worth 2 points. A wrong press earns nothing for that tile, and you can carry on with the next. Animals earn nothing. The TV shows who was right only once the tile's time is up.
 - After the game, the TV shows all six hands next to the ranking, in their groups, with the winning tile marked, what the doubles came from and every tile that was drawn.
 - A hand needs at least 1 double. A tile that completes a hand worth nothing is a trap, and the hand carries on.
@@ -60,6 +60,7 @@ Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles la
 | Full flush: one suit only | 4 |
 | Ping hu: all runs, waiting for two or more tiles, and no pair of dragons | 4, or 1 with an animal |
 | Nine Gates, Thirteen Wonders, Big Four Winds, Big Three Dragons, Four Animals | 5+ |
+| Small Four Winds, Small Three Dragons, only when animals and the rest make it 5 for certain | 5+ |
 
 Any kind of hand can come up in any round, but never twice in a game. Half the time, the last hand is one of the five special hands. The winning tile is the 1st to the 5th to land. The tutorial leaves out the special hands. Hands that players could argue about, such as four hidden triplets or a set of winds, never come up.
 

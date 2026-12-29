@@ -10,7 +10,7 @@ export interface Worth {
   doubles: number
   /** What they come from. */
   parts: [name: string, doubles: number][]
-  /** The name of a hand that is worth the limit by itself. */
+  /** The name of a hand that is worth the limit. */
   special?: string
   /** How the 14 tiles fall into groups, with the pair at the end. */
   groups: Tile[][]
@@ -57,7 +57,10 @@ function score(hand: readonly Tile[], all: Tile[], split: Split, animals: readon
   const dragons = count(isDragon)
   if (dragons) parts.push([dragons > 1 ? `${dragons} dragon sets` : 'Dragon set', dragons])
   if (animals.length) parts.push([animals.length > 1 ? `${animals.length} animals` : 'Animal', animals.length])
-  return { doubles: parts.reduce((sum, [, d]) => sum + d, 0), parts, groups: shown, split }
+  const doubles = parts.reduce((sum, [, d]) => sum + d, 0)
+  // People don't agree on what these are worth by themselves, so they only get their name when the rest is enough for the limit.
+  const small = dragons === 2 && isDragon(pair) ? 'Small Three Dragons' : count(isWind) === 3 && isWind(pair) ? 'Small Four Winds' : undefined
+  return { doubles, parts, ...(small && doubles >= LIMIT && { special: small }), groups: shown, split }
 }
 
 /** Whether a run that starts at `first` could also have been finished at its other end instead of with `tile`. */

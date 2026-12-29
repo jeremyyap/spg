@@ -53,6 +53,13 @@ describe('doubles', () => {
     ['19d 19b 19c ESwNRGG', 'W', [5, 'Thirteen Wonders']],
     ['EEESSSwwwNNN 5d', '5d', [5, 'Big Four Winds']],
     ['RRRGGGWWW 45d 88b', '6d', [5, 'Big Three Dragons']],
+    // Big or small, depending on the tile. Small ones only have a name when the rest makes 5.
+    ['RRRGGGWW 456d 88b', 'W', [5, 'Big Three Dragons'], ['cat']],
+    ['RRRGGGWW 456d 88b', '8b', [5, 'Small Three Dragons'], ['cat', 'mouse', 'rooster']],
+    ['RRRGGGWW 456d 88b', '8b', [3, '2 dragon sets + Animal'], ['cat']],
+    ['EEESSSwwwNN 88b', 'N', [5, 'Big Four Winds'], ['cat']],
+    ['EEESSSwwwNN 88b', '8b', [5, 'Small Four Winds'], ['cat']],
+    ['EEESSSwwwNN 67b', '8b', [5, 'Small Four Winds'], ['cat', 'mouse', 'rooster']],
     ['234678d 34599b 46c', '5c', [5, 'Four Animals'], ['mouse', 'cat', 'rooster', 'centipede']],
   ])('%s with %s', (h, tile, expected, animals = []) => {
     expect(value(h, tile, ...animals)).toEqual(expected)
@@ -125,6 +132,28 @@ describe('finished', () => {
         // At an end, with room on the other side: 1 2 waiting for 3 only, or 5 7 for 6, won't do.
         expect(win.at === 0 ? g[0] !== 7 : win.at === 2 && g[0] !== 1).toBe(true)
       }
+  })
+})
+
+describe('small and big hands', () => {
+  const deals = SPECIALS.filter((n) => /^(Small|Big)/.test(n)).flatMap((name) => Array.from({ length: 150 }, () => deal('special', 3, { name })))
+
+  it('are worth 5 or more whichever tile wins, however people count', () => {
+    for (const d of deals) {
+      const animals = [...d.animals, ...d.turns.flatMap((x) => ('animal' in x ? [x.animal] : []))]
+      for (const w of waits(d.hand)) {
+        const v = worth(d.hand, w, animals)!
+        expect(v.doubles).toBeGreaterThanOrEqual(5)
+        if (v.special!.startsWith('Small')) expect(v.parts.reduce((sum, [, n]) => sum + n, 0)).toBeGreaterThanOrEqual(5)
+      }
+    }
+  })
+
+  it('can go either way until the winning tile lands', () => {
+    for (const name of ['Big Three Dragons', 'Big Four Winds']) {
+      const either = deals.filter((d) => d.worth.special === name && new Set(waits(d.hand).map((w) => worth(d.hand, w, ['cat', 'mouse', 'rooster'])!.special)).size > 1)
+      expect(either.length).toBeGreaterThan(30)
+    }
   })
 })
 

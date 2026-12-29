@@ -54,7 +54,7 @@ export type HandType = keyof typeof CHANCES | 'special'
 /** How often the last hand is a special one. */
 export const SPECIAL_CHANCE = 0.5
 /** The special hands, all as likely as each other. */
-export const SPECIALS = ['Nine Gates', 'Thirteen Wonders', 'Big Four Winds', 'Big Three Dragons', 'Four Animals'] as const
+export const SPECIALS = ['Nine Gates', 'Thirteen Wonders', 'Big Four Winds', 'Big Three Dragons', 'Small Four Winds', 'Small Three Dragons', 'Four Animals'] as const
 
 /** At least this many hands of a game can't be counted for good before the tiles start. */
 export const CHANGING = 3
@@ -109,6 +109,8 @@ const dragon = (r: Random) => RED + int(3, r)
 const honour = (r: Random) => EAST + int(7, r)
 /** A group in one suit, more often a run than not. */
 const group = (suit: number, r: Random, runs = 0.7) => (r() < runs ? run(suit, r) : three(inSuit(suit, r)))
+const WINDS: Tile[] = [27, 28, 29, 30]
+const DRAGONS: Tile[] = [31, 32, 33]
 const times = <T>(n: number, make: () => T): T[] => Array.from({ length: n }, make)
 
 interface Draft { full: Tile[]; win: Tile }
@@ -202,13 +204,23 @@ function special(name: (typeof SPECIALS)[number], r: Random): Draft {
       return { full: [...WONDERS, double], win: r() < 0.5 ? double : one(WONDERS.filter((t) => t !== double), r) }
     }
     case 'Big Four Winds': {
-      // All four are there already, or a win could turn it into small four winds.
+      // Half of them have all four already. The others still need one, or end up as small four winds.
       const pair = r() < 0.5 ? dragon(r) : suited(r)
-      return { full: [...[27, 28, 29, 30].flatMap(three), ...two(pair)], win: pair }
+      return { full: [...WINDS.flatMap(three), ...two(pair)], win: r() < 0.5 ? pair : one(WINDS, r) }
     }
     case 'Big Three Dragons': {
       const rest = [...group(int(3, r), r), ...two(suited(r))]
-      return { full: [...[31, 32, 33].flatMap(three), ...rest], win: one(rest, r) }
+      return { full: [...DRAGONS.flatMap(three), ...rest], win: r() < 0.5 ? one(rest, r) : one(DRAGONS, r) }
+    }
+    case 'Small Four Winds': {
+      const [pair, ...sets] = shuffle(WINDS, r)
+      const full = [...sets.flatMap(three), ...two(pair), ...group(s, r)]
+      return { full, win: one(full, r) }
+    }
+    case 'Small Three Dragons': {
+      const [pair, ...sets] = shuffle(DRAGONS, r)
+      const full = [...sets.flatMap(three), ...two(pair), ...times(2, () => group(r() < 0.5 ? s : int(3, r), r)).flat()]
+      return { full, win: one(full, r) }
     }
     case 'Four Animals':
       return draft(one(['dragon', 'two-dragons', 'half-flush', 'triplets', 'plain-1', 'one-tile'] as const, r), r)
@@ -233,7 +245,7 @@ function arguable(hand: Tile[], tile: Tile, w: Worth): boolean {
   const threes = groups.filter((g) => !g.run)
   // A set of winds only counts for some seats, and this game has no seats.
   if (threes.some((g) => isWind(g.tile))) return true
-  // Small three dragons.
+  // Small three dragons, without enough animals to settle it.
   if (isDragon(pair) && threes.filter((g) => isDragon(g.tile)).length === 2) return true
   // Four hidden triplets waiting for their pair are worth the limit to some.
   if (threes.length === 4 && pair === tile) return true
@@ -256,8 +268,9 @@ function candidate({ full, win }: Draft, animals: Animal[]): Candidate | undefin
 
 /** `changing` asks for a hand where not every winning tile is worth the same. */
 function fits(type: HandType, c: Candidate, animals: Animal[], changing: boolean): boolean {
-  if (type === 'special') return true
   const all = c.ways.map((t) => worth(c.hand, t, animals, c.ways)!)
+  // Whichever tile wins, there must be no doubt that it is 5 or more.
+  if (type === 'special') return all.every((w) => button(w) === LIMIT)
   if (all.some((w, i) => arguable(c.hand, c.ways[i], w)) || button(c.worth) !== ANSWER[type] || c.worth.special) return false
   if (type === 'no-tai') return c.ways.length === 2 && all.some((w) => !w.doubles)
   // Only that type is there to catch people out with a hand that's worth nothing.
@@ -294,10 +307,9 @@ function others(hand: Tile[], ways: Tile[], r: Random): { near: Tile[]; easy: Ti
 /** Deals one hand whose winning tile comes as number `winAt`. */
 export function deal(type: HandType, winAt: number, { changing = false, kong = false, name = undefined as (typeof SPECIALS)[number] | undefined }, random: Random = Math.random): Deal {
   const pick = name ?? one(SPECIALS, random)
-  const four = type === 'special' && pick === 'Four Animals'
-  const count = type === 'special' ? 0 : CHANCES[type][1]
-  const animals = shuffle(ANIMALS, random).slice(0, four ? 4 : count)
+  const count = () => (type !== 'special' ? CHANCES[type][1] : pick === 'Four Animals' ? 4 : WITH_ANIMALS.includes(pick) ? int(4, random) : 0)
   for (let tries = 0; tries < 200_000; tries++) {
+    const animals = shuffle(ANIMALS, random).slice(0, count())
     const c = candidate(type === 'special' ? special(pick, random) : draft(type, random), animals)
     if (!c || !fits(type, c, animals, changing) || (type === 'special' && c.worth.special !== pick)) continue
     // The four are taken out of the hand, so the best way to count it has to leave them together.
@@ -351,8 +363,10 @@ const changes = (t: HandType) => t === 'no-tai' || t === 'half-triplets' || (t !
 const CAN_CHANGE: HandType[] = ['two-dragons', 'half-dragon', 'triplets-dragon', 'full-flush', 'half-two-dragons', 'full-flush-big', 'half-triplets-dragon']
 /** These have few triplets to spare, or other traps already. */
 const NO_KONG: HandType[] = ['ping-hu', 'ping-hu-1', 'ping-hu-2', 'ping-hu-3', 'one-tile', 'one-tile-2', 'one-tile-3', 'no-tai', 'full-flush', 'full-flush-1', 'full-flush-big']
+/** These can be small as well as big, and small ones need animals to be worth 5 for sure. */
+const WITH_ANIMALS: (typeof SPECIALS)[number][] = ['Big Four Winds', 'Big Three Dragons', 'Small Four Winds', 'Small Three Dragons']
 /** The others never have three of a kind that can take a fourth. */
-export const SPECIALS_WITH_KONG: (typeof SPECIALS)[number][] = ['Big Four Winds', 'Big Three Dragons', 'Four Animals']
+export const SPECIALS_WITH_KONG: (typeof SPECIALS)[number][] = [...WITH_ANIMALS, 'Four Animals']
 
 /** The six hands of one game. */
 export function dealGame(random: Random = Math.random): Deal[] {
