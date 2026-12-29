@@ -208,15 +208,14 @@ export const recap = (deals: Deal[]) => el('section', { class: 'recap' },
     const drawn = d.turns.map((t, i) => {
       if ('animal' in t) return tile(t.animal)
       if (i === d.turns.length - 1) return tile(t.tile, 'won')
-      const note = t.kong ? 'Kong' : t.worth ? 'No tai' : ''
-      return note ? el('span', {}, tile(t.tile), note) : tile(t.tile)
+      return tile(t.tile, t.kong ? 'kong' : t.worth ? 'trap' : '')
     })
     return el('li', {},
       el('div', { class: 'why' },
         ...(d.worth.special ? [el('b', {}, d.worth.special)] : d.worth.parts.map(([name, n]) => el('span', {}, name, el('b', {}, String(n))))),
         ...(d.animals.length ? [el('div', { class: 'group' }, ...d.animals.map((a) => tile(a)))] : []),
         el('div', { class: 'drawn' }, ...drawn)),
-      el('div', { class: 'tiles' }, ...groups.map((g, i) => el('div', { class: 'group' }, ...g.map((t, n) => tile(t, i === win.group && n === win.at ? 'won' : ''))))),
+      el('div', { class: 'tiles' }, ...groups.map((g, i) => el('div', { class: g.length === 4 ? 'group kong' : 'group' }, ...g.map((t, n) => tile(t, i === win.group && n === win.at ? 'won' : ''))))),
       el('b', { class: 'total' }, answerText(d.worth)))
   })))
 
