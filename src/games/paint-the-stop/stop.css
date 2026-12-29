@@ -1,0 +1,80 @@
+/* A stop's sign. The name shrinks to fit: `--n` is how many letters it has, and `--size` is as big as it gets. */
+.stop { container-type: inline-size; width: 100%; height: var(--h); display: grid; place-items: center; overflow: hidden; border: var(--rim) solid #1c1a1f; border-radius: calc(var(--h) / 2); background: #fff; }
+.stop span { font-size: min(var(--size), calc(88cqw / (var(--n) * .6))); line-height: 1; font-weight: 800; letter-spacing: -.01em; white-space: nowrap; color: #1c1a1f; }
+.stop.painted span { color: #fff; -webkit-text-stroke: .16em #1c1a1f; paint-order: stroke fill; }
+.codes { display: flex; gap: .25em; font-size: var(--code); }
+.codes i { padding: .22em .55em; border-radius: 1em; font-style: normal; font-weight: 800; line-height: 1; white-space: nowrap; }
+
+/* On the TV */
+.paint { position: absolute; left: 0; right: 0; top: calc(var(--u) * 8.4); display: flex; flex-direction: column; align-items: center; gap: calc(var(--u) * 1.8); }
+.paint .count { padding: .33em .75em; background: var(--paper); font-size: calc(var(--u) * 1.9); line-height: 1; font-weight: 800; }
+.paint .stop { width: calc(var(--u) * 64); --h: calc(var(--u) * 18.5); --rim: calc(var(--u) * 1.1); --size: calc(var(--u) * 10); }
+.paint .codes { --code: calc(var(--u) * 3.1); }
+.paint .left { width: calc(var(--u) * 40); height: calc(var(--u) * 1.4); border-radius: calc(var(--u) * .7); background: var(--paper); overflow: hidden; }
+.paint .left i { display: block; height: 100%; background: var(--ink); transform-origin: left; }
+.painters { position: absolute; left: calc(var(--u) * 2.4); right: calc(var(--u) * 2.4); bottom: calc(var(--u) * 2); margin: 0; padding: 0; list-style: none; display: flex; justify-content: center; align-items: stretch; gap: calc(var(--u) * .9); }
+.painters li { flex: 1 1 0; min-width: 0; max-width: calc(var(--u) * 16); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(var(--u) * .7); padding: calc(var(--u) * .9) calc(var(--u) * .8); background: var(--paper); text-align: center; }
+.painters .stop { --h: calc(var(--u) * 3.1); --rim: calc(var(--u) * .24); --size: 0px; }
+.painters b { font-size: calc(var(--u) * 2.3); line-height: 1; font-weight: 900; }
+.painters span { font-size: calc(var(--u) * 1.45); line-height: 1.1; font-weight: 700; text-wrap: balance; }
+.nothing { color: var(--quiet); }
+
+/* Next to the ranking */
+.beside { position: absolute; left: calc(var(--u) * 40.4); right: calc(var(--u) * 3.2); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); }
+.beside header { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--u) * .95) calc(var(--u) * 1.6); background: var(--paper); font-size: calc(var(--u) * 2.5); line-height: 1; font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; }
+.beside ol { list-style: none; margin: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); background: var(--paper); display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); gap: calc(var(--u) * 1.4) calc(var(--u) * 1.6); }
+.beside .stop { --h: calc(var(--u) * 5); --rim: calc(var(--u) * .32); --size: calc(var(--u) * 2.1); }
+.beside li div:last-child { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--u) * .5); padding: 0 calc(var(--u) * .9); }
+.beside .codes { --code: calc(var(--u) * 1.2); }
+.beside b { font-size: calc(var(--u) * 1.6); line-height: 1; font-weight: 900; }
+.beside.empty .stop { --h: calc(var(--u) * 16); --rim: calc(var(--u) * 1); --size: calc(var(--u) * 7.5); }
+.beside.empty p { align-self: center; padding: .4em .8em; background: var(--paper); font-size: calc(var(--u) * 1.8); font-weight: 700; }
+
+/* In the tutorial */
+.steps .example { width: 100%; display: grid; justify-items: center; gap: calc(var(--u) * 1.4); }
+.example .stop { width: calc(var(--u) * 26); --h: calc(var(--u) * 8.5); --rim: calc(var(--u) * .55); --size: calc(var(--u) * 4.6); }
+.example .codes { --code: calc(var(--u) * 2.2); }
+.example.sums { grid-template-columns: auto auto; justify-content: center; align-items: center; gap: calc(var(--u) * 1.2) calc(var(--u) * 1.6); }
+.sums .stop { width: calc(var(--u) * 19); --h: calc(var(--u) * 5.2); --rim: calc(var(--u) * .4); --size: calc(var(--u) * 2.8); }
+.sums b { font-size: calc(var(--u) * 3.4); font-weight: 900; }
+.example .lines { display: grid; grid-template-columns: repeat(2, 1fr); gap: calc(var(--u) * .5); width: calc(var(--u) * 17); padding: calc(var(--u) * 1); background: var(--ink); }
+.example .lines i { padding: .45em 0; font-size: calc(var(--u) * 2.6); font-style: normal; font-weight: 900; font-stretch: 110%; text-align: center; line-height: 1; }
+
+/* On the phone */
+[data-screen='lines'] { background: var(--ink); color: #fff; }
+[data-screen='lines'] #ui { gap: 1rem; }
+.top { width: 100%; max-width: 34rem; display: grid; gap: .6rem; }
+.top p { display: flex; justify-content: space-between; align-items: baseline; font-size: 1.1rem; font-weight: 700; }
+.top p b { font-size: 1.4rem; font-weight: 900; }
+.top div { height: .6rem; border-radius: .3rem; background: #4a474f; overflow: hidden; }
+.top div i { display: block; height: 100%; background: var(--paper); transform-origin: left; }
+.lines-pad { flex: 1; width: 100%; max-width: 34rem; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .6rem; }
+.lines-pad button { position: relative; min-height: 3rem; padding: 0; background: var(--line); color: var(--on-line); font-size: 2.7rem; line-height: 1; font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; touch-action: none; }
+.lines-pad button.tapped { background: #4a474f; color: #fff; }
+.lines-pad button.tapped::after { content: '✓'; display: block; margin-top: .3rem; font-size: 1.5rem; }
+.lines-pad.shut { opacity: .35; }
+.try-paint { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: .8rem; }
+.try-paint .stop { max-width: 17rem; flex: none; --h: 4.6rem; --rim: .3rem; --size: 2.2rem; }
+
+[data-screen='stops'] #ui { gap: 0; padding: 0; justify-content: flex-start; }
+.placed { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: max(1.4rem, env(safe-area-inset-top)) 1.1rem 1rem; }
+.placed .big { font-size: 4.2rem; }
+.placed p:last-child { text-align: right; font-weight: 700; line-height: 1.35; }
+.placed b { font-size: 1.35rem; font-weight: 900; }
+.mine { flex: 1; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; list-style: none; padding: .9rem 1.1rem; background: var(--paper); color: var(--ink); }
+.mine li { display: flex; align-items: center; gap: .5rem; margin-bottom: .55rem; }
+.mine .stop { flex: 0 0 50%; --h: 2.4rem; --rim: .16rem; --size: 1.05rem; }
+.mine .codes { --code: .72rem; }
+.mine li > b { margin-left: auto; font-weight: 900; }
+.after { width: 100%; display: grid; justify-items: center; gap: .6rem; padding: .9rem 1.1rem max(1.1rem, env(safe-area-inset-bottom)); }
+.after button.main { max-width: 34rem; min-height: 3.4rem; font-size: 1.3rem; }
+.after button.show-tv { background: var(--ink); color: #fff; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .lines-pad { max-width: none; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .top { max-width: none; }
+  .try-paint { flex-direction: row; }
+  .placed { padding-block: .5rem; }
+  .placed .big { font-size: 2.4rem; }
+  .after { grid-auto-flow: column; padding-block: .5rem; }
+}

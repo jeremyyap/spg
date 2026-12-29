@@ -4,11 +4,12 @@ import { keepAwake } from '../shared/awake'
 import { el } from '../shared/dom'
 import { GAMES, otherGame, type GameId } from '../shared/games'
 import { RoomSocket } from '../shared/net'
-import { isRoomCode, randomId, type BakKwaTvMsg, type LoHeiTvMsg, type TvMsg } from '../shared/protocol'
+import { isRoomCode, randomId, type TvMsg } from '../shared/protocol'
 import { ordinal } from '../shared/ranking'
 import { Synth } from '../shared/synth'
 import { BakKwaPhone } from '../games/bak-kwa/phone'
 import { LoHeiPhone } from '../games/lo-hei/phone'
+import { PaintPhone } from '../games/paint-the-stop/phone'
 import { prepList } from '../games/lo-hei/rules'
 import { Sensors, watchFingers } from './sensors'
 import { PhoneTutorial } from './tutorial'
@@ -36,6 +37,7 @@ const bakKwa = new BakKwaPhone({
   canFlip: () => canMove && sensors.canTurn,
   sound,
 })
+const paint = new PaintPhone({ show, send: (m) => socket.send(m), sound })
 // A game that isn't on ignores these.
 sensors.onMotion = (m) => {
   loHei.motion(m)
@@ -50,6 +52,7 @@ watchFingers((t) => {
 function stopGames() {
   loHei.stop()
   bakKwa.stop()
+  paint.stop()
 }
 
 function show(name: string, ...children: (Node | string)[]) {
@@ -142,11 +145,7 @@ function onTv(m: TvMsg) {
       return show('lost', big('You’re in the next one'), small('A game is on. Your seat is saved.'))
     case 'final':
       stopGames()
-      return show('final', big(ordinal(m.rank)), small(`${m.score} in ${GAMES[m.game].name}, +${m.points} party ${m.points === 1 ? 'point' : 'points'}`),
-        ...(m.lead ? [
-          button('Play again', () => socket.send({ t: 'start' })),
-          button(`Play ${GAMES[otherGame(m.game)].name}`, () => socket.send({ t: 'start', game: otherGame(m.game) }), 'plain'),
-        ] : []))
+      return showFinal(m)
     case 'seat':
       return wear(m)
     case 'tutorial':
@@ -154,11 +153,20 @@ function onTv(m: TvMsg) {
     case 'starting':
       return showStarting(m.ms)
   }
-  if (isBakKwa(m)) bakKwa.on(m)
+  if (m.t === 'pt-stop') paint.on(m)
+  else if (m.t === 'bk-hold' || m.t === 'bk-side' || m.t === 'bk-swap' || m.t === 'bk-rest') bakKwa.on(m)
   else loHei.on(m)
 }
 
-const isBakKwa = (m: BakKwaTvMsg | LoHeiTvMsg): m is BakKwaTvMsg => m.t.startsWith('bk-')
+function showFinal(m: Extract<TvMsg, { t: 'final' }>) {
+  const next = m.lead ? [
+    button('Play again', () => socket.send({ t: 'start' })),
+    button(`Play ${GAMES[otherGame(m.game)].name}`, () => socket.send({ t: 'start', game: otherGame(m.game) }), 'plain'),
+  ] : []
+  if (m.stops) return paint.results(m, ...next)
+  show('final', big(ordinal(m.rank)), small(`${m.score} in ${GAMES[m.game].name}, +${m.points} party ${m.points === 1 ? 'point' : 'points'}`), ...next)
+}
+
 const practice = prepList()
 const inLobby = () => document.body.dataset.screen === 'lobby'
 let redrawLobby: (() => void) | undefined
@@ -169,12 +177,15 @@ function showLobby(name: string, lead: boolean, game: GameId) {
     el('div', { class: 'who' }, el('b', {}, name), button('Change name', () => socket.send({ t: 'rename' }), 'plain')),
   ]
   if (game === 'lo-hei') parts.push(el('div', { class: 'try' }, small('Practise here'), loHei.practise(practice)))
-  else {
+  else if (game === 'paint-the-stop') {
+    loHei.stop()
+    parts.push(el('div', { class: 'try' }, big(GAMES[game].name), small('Paint MRT stations in the colours of their lines. No shaking needed.')))
+  } else {
     loHei.stop()
     parts.push(el('div', { class: 'try' }, big(GAMES[game].name), small(sensors.canTurn && canMove ? 'Your phone is the meat. You’ll flip it with both hands.' : 'Swipe to flip the meat.')))
   }
   if (!awake) parts.push(el('p', { class: 'small warn' }, 'This phone may go to sleep. Turn off low power mode, or set auto-lock to a few minutes.'))
-  if (canMove)
+  if (canMove && game !== 'paint-the-stop')
     parts.push(button('Motion not working? Use touch', () => {
       canMove = false
       sensors.stop()
@@ -200,7 +211,7 @@ function showTutorial(ready: boolean, game: GameId) {
   stopGames()
   now = game
   tutorial = new PhoneTutorial(
-    game === 'lo-hei' ? loHei.practise(practice) : bakKwa.practise(), ready, () => socket.send({ t: 'ready' }), game === 'bak-kwa')
+    game === 'lo-hei' ? loHei.practise(practice) : game === 'bak-kwa' ? bakKwa.practise() : paint.practise(), ready, () => socket.send({ t: 'ready' }), game === 'bak-kwa')
   show('tutorial', ...tutorial.nodes)
 }
 

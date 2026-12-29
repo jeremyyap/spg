@@ -1,5 +1,6 @@
 import type { Move } from '../games/bak-kwa/rules'
 import type { IngredientId } from '../games/lo-hei/ingredients'
+import type { Line } from '../games/paint-the-stop/lines'
 import type { GameId } from './games'
 
 /** What a phone sends to the TV. The relay adds 'bye' when a phone drops off. */
@@ -14,6 +15,7 @@ export type PhoneMsg =
   | { t: 'ready' }
   | LoHeiPhoneMsg
   | BakKwaPhoneMsg
+  | PaintPhoneMsg
 
 export type LoHeiPhoneMsg =
   /** How many ingredients this phone has prepared so far. */
@@ -33,6 +35,15 @@ export type BakKwaPhoneMsg =
    */
   | { t: 'bk-move'; step: number; move: Move; ms: number; clear: number; ago: number }
 
+export type PaintPhoneMsg =
+  /** A line was tapped at stop number `stop`, `ms` after it came up. */
+  | { t: 'pt-tap'; stop: number; line: Line; ms: number }
+  /** After the game: put this player's stops on the TV, or take them off. */
+  | { t: 'pt-show'; on: boolean }
+
+/** A stop, its codes and the lines painted on it, each separated by spaces. It is short because the relay turns down long messages. */
+export type PaintedStop = [name: string, codes: string, painted: string]
+
 /** What the TV sends to a phone. The relay itself sends 'tv-here' and 'tv-gone'. */
 export type TvMsg =
   | { t: 'tv-here' }
@@ -46,9 +57,10 @@ export type TvMsg =
   | { t: 'starting'; ms: number }
   /** Which seat this phone has, for one that joins again halfway. */
   | { t: 'seat'; color: string; ink: string }
-  | { t: 'final'; rank: number; score: number; points: number; lead: boolean; game: GameId }
+  | { t: 'final'; rank: number; score: number; points: number; lead: boolean; game: GameId; stops?: PaintedStop[]; shown?: boolean }
   | LoHeiTvMsg
   | BakKwaTvMsg
+  | PaintTvMsg
 
 export type LoHeiTvMsg =
   | { t: 'prep'; list: IngredientId[]; done: number; ms: number }
@@ -70,6 +82,9 @@ export type BakKwaTvMsg =
   /** This phone's moves keep coming out the wrong way round. */
   | { t: 'bk-swap' }
   | { t: 'bk-rest' }
+
+/** A new stop came up `elapsed` ms ago. A phone that comes back halfway hears what it has already painted. */
+export type PaintTvMsg = { t: 'pt-stop'; stop: number; of: number; elapsed: number; ms: number; painted: Line[] }
 
 export const isRoomCode = (s: string) => /^[A-Z]{4}$/.test(s)
 
