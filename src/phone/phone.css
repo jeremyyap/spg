@@ -90,7 +90,7 @@ button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font
   .tray button { flex-direction: row; }
 }
 
-/* Bak Kwa Grill is held sideways, even when the page stays upright. */
+/* Bak Flip is held sideways, even when the page stays upright. */
 .flat { display: grid; justify-items: center; gap: 1rem; }
 @media (orientation: portrait) {
   .turned { position: fixed; left: 50%; top: 50%; width: 100vh; width: 100dvh; padding: 0 4rem; translate: -50% -50%; rotate: 90deg; pointer-events: none; }

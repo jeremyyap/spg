@@ -92,7 +92,7 @@
 .games button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .games button:focus-visible { outline: calc(var(--u) * .3) solid var(--red); }
 
-/* Bak Kwa Grill */
+/* Bak Flip */
 .grills { position: fixed; inset: 0; pointer-events: none; }
 .cue-box { transform-origin: bottom; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * .5); display: flex; justify-content: center; }
 /* Moved to the middle of the meat, which is 100 wide in here. */

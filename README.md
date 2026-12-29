@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei**, **Bak Kwa Grill** and **Waiting for Hu**, with **Paint the Stop** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo Hei**, **Bak Flip** and **Waiting for Hu**, with **Paint the Stop** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo Hei
 
@@ -28,7 +28,7 @@ The most points wins, and a tie goes to the faster plater.
 
 Five-spice, pepper, pickled ginger and sesame come ready to use, so they only appear when plating. It seats up to 8. Someone playing alone gets a bot. To see a full table on your own, open the TV page with `/?seats=8` and bots take the empty places.
 
-## Bak Kwa Grill
+## Bak Flip
 
 Your phone is the slice of bak kwa. Hold it flat and sideways so that its words face you, with a hand on each end, and flip it the way the TV says: forward (away from you), back (towards you), left or right. For left and right, let go with one hand and grab the other end. When a slice is done, the TV says to lift it off the grill. Practice slices keep coming until everyone is ready.
 
@@ -115,14 +115,14 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/tv/clock.ts` | The bar along the top with the title and the seconds left, a time bar for one turn, and "Hand 1 of 6". |
 | `src/phone/round.ts` | Big buttons on the phone that open and close with each turn. |
 | `src/tv/players.ts` | The row of player cards along the bottom of the TV: names, scores, and labels that jump up. Any minigame can use it. |
-| `src/games/bak-kwa/` | Bak Kwa Grill. |
+| `src/games/bak-kwa/` | Bak Flip. |
 | `src/games/hu/` | Waiting for Hu |
 | `src/games/paint-the-stop/` | Paint the Stop. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
 To tune Lo Hei, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
 
-To tune Bak Kwa Grill, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
+To tune Bak Flip, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
 
 To tune Waiting for Hu, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
 

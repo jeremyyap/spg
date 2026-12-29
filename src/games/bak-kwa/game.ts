@@ -268,7 +268,7 @@ abstract class Grilling {
  * waits until the move is right.
  */
 export class BakKwaPractice extends Grilling implements TutorialInfo {
-  readonly title = 'Bak Kwa Grill'
+  readonly title = 'Bak Flip'
   readonly goal = 'Your phone is the meat. Hold it flat, words facing you, and flip when the edges glow.'
   protected readonly patience = 2
   protected readonly slices: Slice[] = [PRACTICE, ...sliceList()]

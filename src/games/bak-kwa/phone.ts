@@ -19,7 +19,7 @@ function screenRight(): { right: Vec; long: Vec; text: Vec } {
   return { right, long: [0, 1, 0], text: wide ? right : [0, -1, 0] }
 }
 
-/** Bak Kwa Grill on the phone. It only says which moves were made, and when. */
+/** Bak Flip on the phone. It only says which moves were made, and when. */
 export class BakKwaPhone implements PhoneGame {
   readonly usesMotion = true
   readonly readyInside = true
