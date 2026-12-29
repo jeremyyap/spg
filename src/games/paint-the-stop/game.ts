@@ -5,8 +5,8 @@ import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { isLine, LINES, type Line } from './lines'
-import { botTaps, drawStops, EXAMPLE, GROUP_OF, PAINT_MS, points, result, REVEAL_MS, STOPS, type Tap } from './rules'
-import { codes, paintSign, sign, worth } from './sign'
+import { botTaps, drawStops, exact, EXAMPLE, GROUP_OF, PAINT_MS, points, result, REVEAL_MS, STOPS, type Tap } from './rules'
+import { codes, mark, paintSign, sign, worth } from './sign'
 import { linesOf, type Station } from './stations'
 
 /** Stops from earlier games on this page, so that playing again brings new ones. */
@@ -117,7 +117,8 @@ export class PaintTheStop implements Minigame {
 
   private fillCard(i: number) {
     const lines = painted(this.taps[i][this.stop])
-    this.cards[i].replaceChildren(sign('', lines), worth(points(this.stops[this.stop], lines)), el('span', {}, this.seats[i].name))
+    const s = this.stops[this.stop]
+    this.cards[i].replaceChildren(mark(exact(s, lines)), sign('', lines), worth(points(s, lines)), el('span', {}, this.seats[i].name))
   }
 
   private finish() {
@@ -145,7 +146,8 @@ const panel = (name: string, score: number, stops: Station[], taps: Tap[][]) =>
     el('header', {}, el('span', {}, `${name}’s stations`), el('span', {}, `${score} ${score === 1 ? 'point' : 'points'}`)),
     el('ol', {}, ...stops.map((s, n) => {
       const lines = painted(taps[n])
-      return el('li', {}, sign(s.name, lines), el('div', {}, codes(s.codes), worth(points(s, lines))))
+      const right = exact(s, lines)
+      return el('li', right ? {} : { class: 'missed' }, sign(s.name, lines), ...(right ? [] : [mark(false)]), el('div', {}, codes(s.codes), worth(points(s, lines))))
     })))
 
 export function paintTutorial(): TutorialInfo {

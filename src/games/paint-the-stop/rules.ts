@@ -44,7 +44,13 @@ export function points(station: Station, painted: readonly Line[]): number {
   const lines = linesOf(station)
   const right = painted.filter((l) => lines.includes(l)).length
   const wrong = painted.length - right
-  return Math.max(0, right - wrong) + (right === lines.length && !wrong ? 1 : 0)
+  return Math.max(0, right - wrong) + (exact(station, painted) ? 1 : 0)
+}
+
+/** Every line and nothing else. */
+export function exact(station: Station, painted: readonly Line[]): boolean {
+  const lines = linesOf(station)
+  return painted.length === lines.length && painted.every((l) => lines.includes(l))
 }
 
 /** What one player did at one stop, in the order they did it. */

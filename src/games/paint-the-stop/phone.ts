@@ -3,8 +3,8 @@ import type { PaintPhoneMsg, PaintTvMsg, TvMsg } from '../../shared/protocol'
 import { ordinal } from '../../shared/ranking'
 import type { Synth } from '../../shared/synth'
 import { isLine, LINE_COLORS, LINES, type Line } from './lines'
-import { EXAMPLE, points, TOO_SOON_MS } from './rules'
-import { codes, paintSign, sign, worth } from './sign'
+import { exact, EXAMPLE, points, TOO_SOON_MS } from './rules'
+import { codes, mark, paintSign, sign, worth } from './sign'
 
 export interface PhoneScreen {
   show(name: string, ...children: (Node | string)[]): void
@@ -113,7 +113,8 @@ export class PaintPhone {
     const rows = (m.stops ?? []).map(([name, list, tapped]) => {
       const lines = tapped.split(' ').filter(isLine)
       const station = { name, codes: list.split(' ') }
-      return el('li', {}, sign(name, lines), codes(station.codes), worth(points(station, lines)))
+      const right = exact(station, lines)
+      return el('li', right ? {} : { class: 'missed' }, sign(name, lines), codes(station.codes), ...(right ? [] : [mark(false)]), worth(points(station, lines)))
     })
     const list = el('ol', { class: 'mine' }, ...rows)
     const button = el('button', { class: 'main show-tv' }, m.shown ? 'Hide from TV' : 'Show on TV')
