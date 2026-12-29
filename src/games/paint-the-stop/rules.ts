@@ -3,10 +3,13 @@ import { LINES, type Line } from './lines'
 import { GROUPS, linesOf, type Station } from './stations'
 
 /** How long there is to paint a stop, and how long the answer stays up. Every stop gets the same, because a longer one would give away an interchange. */
-export const PAINT_MS = 3000
-export const REVEAL_MS = 1000
-export const PER_GROUP = 5
-export const STOPS = PER_GROUP * GROUPS.length
+export const PAINT_MS = 2200
+export const REVEAL_MS = 800
+/** How many stops come from each group. */
+export const FROM_GROUP = [7, 7, 6]
+export const STOPS = FROM_GROUP.reduce((a, b) => a + b)
+/** The group that each stop of a game comes from. */
+export const GROUP_OF = FROM_GROUP.flatMap((count, group) => Array<number>(count).fill(group))
 /** Taps this soon after a new stop were meant for the last one. */
 export const TOO_SOON_MS = 200
 /** The stop in the tutorial, which gives its answer away. */
@@ -20,19 +23,19 @@ function pick<T>(list: readonly T[], count: number, random: () => number): T[] {
 }
 
 /**
- * The stops of one game: five from each group, purely at random, so some games have
+ * The stops of one game: some from each group, purely at random, so some games have
  * no interchanges. It leaves out the names in `used`
  * and adds the new ones to it. A group that has run out starts again.
  */
 export function drawStops(used: Set<string>, random = Math.random): Station[] {
-  const pools = GROUPS.map((group) => {
+  const pools = GROUPS.map((group, g) => {
     const known = group.filter((s) => s.name !== EXAMPLE.name)
     const fresh = known.filter((s) => !used.has(s.name))
-    if (fresh.length >= PER_GROUP) return fresh
+    if (fresh.length >= FROM_GROUP[g]) return fresh
     known.forEach((s) => used.delete(s.name))
     return known
   })
-  const stops = pools.flatMap((pool) => pick(pool, PER_GROUP, random))
+  const stops = pools.flatMap((pool, g) => pick(pool, FROM_GROUP[g], random))
   stops.forEach((s) => used.add(s.name))
   return stops
 }
@@ -66,6 +69,6 @@ export function botTaps(station: Station, group: number, random = Math.random): 
   const painted = random() < BOT_KNOWS[group]
     ? lines.filter((_, i) => !i || random() < BOT_REMEMBERS)
     : [LINES[Math.floor(random() * LINES.length)]]
-  let ms = 900
-  return painted.map((line) => ({ line, ms: (ms += random() * 600) }))
+  let ms = 600
+  return painted.map((line) => ({ line, ms: (ms += random() * 450) }))
 }

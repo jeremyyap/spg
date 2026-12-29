@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { LINES, type Line } from './lines'
-import { botTaps, drawStops, EXAMPLE, PAINT_MS, PER_GROUP, points, result, STOPS } from './rules'
+import { botTaps, drawStops, EXAMPLE, GROUP_OF, PAINT_MS, points, result, STOPS } from './rules'
 import { GROUPS, lineOf, linesOf, STATIONS } from './stations'
 
 const station = (name: string) => STATIONS.find((s) => s.name === name)!
@@ -27,7 +27,7 @@ describe('drawStops', () => {
     for (let n = 0; n < 300; n++) {
       const stops = drawStops(new Set())
       expect(stops).toHaveLength(STOPS)
-      stops.forEach((s, i) => expect(GROUPS[Math.floor(i / PER_GROUP)]).toContain(s))
+      stops.forEach((s, i) => expect(GROUPS[GROUP_OF[i]]).toContain(s))
       expect(new Set(stops).size).toBe(STOPS)
       expect(stops.map((s) => s.name)).not.toContain(EXAMPLE.name)
     }
@@ -35,7 +35,7 @@ describe('drawStops', () => {
 
   it('doesn’t repeat a stop until a group runs out, and then carries on', () => {
     const used = new Set<string>()
-    const first = Array.from({ length: 7 }, () => drawStops(used)).flat()
+    const first = Array.from({ length: 5 }, () => drawStops(used)).flat()
     expect(new Set(first).size).toBe(first.length)
     for (let n = 0; n < 50; n++) expect(new Set(drawStops(used)).size).toBe(STOPS)
   })

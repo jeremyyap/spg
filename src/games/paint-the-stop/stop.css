@@ -22,10 +22,12 @@
 /* Next to the ranking */
 .beside { position: absolute; left: calc(var(--u) * 40.4); right: calc(var(--u) * 3.2); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); }
 .beside header { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--u) * .95) calc(var(--u) * 1.6); background: var(--paper); font-size: calc(var(--u) * 2.5); line-height: 1; font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; }
-.beside ol { list-style: none; margin: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); background: var(--paper); display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); gap: calc(var(--u) * 1.4) calc(var(--u) * 1.6); }
-.beside .stop { --h: calc(var(--u) * 5); --rim: calc(var(--u) * .32); --size: calc(var(--u) * 2.1); }
-.beside li div:last-child { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--u) * .5); padding: 0 calc(var(--u) * .9); }
-.beside .codes { --code: calc(var(--u) * 1.2); }
+.beside ol { list-style: none; margin: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); background: var(--paper); display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); gap: calc(var(--u) * 1.4) calc(var(--u) * 1.1); }
+.beside .stop { --h: calc(var(--u) * 5); --rim: calc(var(--u) * .32); --size: calc(var(--u) * 1.8); }
+.beside li div:last-child { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--u) * .5); padding: 0 calc(var(--u) * .4); }
+/* Small enough for a stop with three. */
+.beside .codes { --code: calc(var(--u) * 1.05); gap: .15em; }
+.beside .codes i { padding-inline: .45em; }
 .beside b { font-size: calc(var(--u) * 1.6); line-height: 1; font-weight: 900; }
 .beside.empty .stop { --h: calc(var(--u) * 16); --rim: calc(var(--u) * 1); --size: calc(var(--u) * 7.5); }
 .beside.empty p { align-self: center; padding: .4em .8em; background: var(--paper); font-size: calc(var(--u) * 1.8); font-weight: 700; }

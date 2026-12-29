@@ -5,7 +5,7 @@ import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { isLine, LINE_COLORS, LINES, type Line } from './lines'
-import { botTaps, drawStops, EXAMPLE, PAINT_MS, PER_GROUP, points, result, REVEAL_MS, STOPS, type Tap } from './rules'
+import { botTaps, drawStops, EXAMPLE, GROUP_OF, PAINT_MS, points, result, REVEAL_MS, STOPS, type Tap } from './rules'
 import { codes, paintSign, sign, worth } from './sign'
 import { linesOf, type Station } from './stations'
 
@@ -14,7 +14,7 @@ const used = new Set<string>()
 
 const painted = (taps: Tap[]): Line[] => taps.map((t) => t.line)
 
-/** Fifteen stops, four seconds each. Everyone paints the same one at the same time. */
+/** Twenty stops, three seconds each. Everyone paints the same one at the same time. */
 export class PaintTheStop implements Minigame {
   private readonly stops = drawStops(used)
   /** For each seat, what it did at each stop. */
@@ -97,7 +97,7 @@ export class PaintTheStop implements Minigame {
     this.cards.forEach((c, i) => c.replaceChildren(el('span', {}, this.seats[i].name)))
     this.sound.prompt()
     this.seats.forEach((s, i) => {
-      if (s.bot) this.taps[i][stop] = botTaps(this.stops[stop], Math.floor(stop / PER_GROUP))
+      if (s.bot) this.taps[i][stop] = botTaps(this.stops[stop], GROUP_OF[stop])
       else this.tell(i)
     })
   }
