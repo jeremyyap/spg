@@ -128,12 +128,13 @@ describe('moves together', () => {
     }
   }
 
-  it('comes to five surprises, all different, and then yam seng', () => {
+  it('comes to three surprises, the table turning at 20 and 40 seconds, and then yam seng', () => {
     const { game, news } = setUp()
     for (let t = 0; t < 60_000; t += 50) game.update(t)
-    const moves = news.flatMap((n) => (n.t === 'move' ? [n.move.move] : []))
-    expect(moves.length).toBe(6)
-    expect(new Set(moves).size).toBe(6)
+    const all = news.flatMap((n) => (n.t === 'move' ? [n.move] : []))
+    const moves = all.map((m) => m.move)
+    expect([...moves].sort()).toEqual(['boil', 'soup', 'stir', 'turn', 'turn', 'yamseng'])
+    expect(all.filter((m) => m.move === 'turn').map((m) => m.startedAt)).toEqual([20_000, 40_000])
     expect(moves.at(-1)).toBe('yamseng')
     expect(news.filter((n) => n.t === 'moved').length).toBe(12)
   })
@@ -147,11 +148,24 @@ describe('moves together', () => {
     expect(game.scores).toEqual([4, 0])
   })
 
-  it('passes the plates when the table turns', () => {
-    const { game, t, n } = until('turn')
-    const before = game.players.map((p) => p.plate)
-    for (let i = 0; i < 8; i++) game.did(i, n, t + 500)
-    expect(game.players.map((p) => p.plate)).toEqual([3, 0, 1, 2, 7, 4, 5, 6].map((i) => before[i]))
+  it('gives everyone new ingredients when the table turns, and uses all that were left out', () => {
+    for (const teams of [four, [0, 0, 0, 1, 1, 1], [0, 0, 1, 1]])
+      for (let k = 0; k < 20; k++) {
+        const { game } = setUp([...teams])
+        for (let t = 0; t < 20_000; t += 50) game.update(t)
+        const before = game.players.map((p) => p.plate)
+        const { piece } = cookFor(game, 0, 19_900)
+        game.update(20_000)
+        game.players.forEach((p, i) => expect(p.plate.filter((f) => before[i].includes(f))).toEqual([]))
+        const plates = [0, 1].map((t) => game.players.filter((p) => p.team === t).flatMap((p) => p.plate).sort())
+        expect(plates[0]).toEqual(plates[1])
+        for (const f of FOOD_IDS) if (!before.flat().includes(f)) expect(plates[0]).toContain(f)
+        // Food in the pot is still wanted, until it is lost and nobody can cook it.
+        expect(game.players[0].want).toBe(piece.food)
+        game.update(piece.goneAt)
+        const { want } = game.players[0]
+        expect([1, 2, 3, 4, 5, 6, 7].some((j) => game.players[j]?.team === 0 && game.players[j].plate.includes(want))).toBe(true)
+      }
   })
 
   it('costs a team its food when the pot boils over', () => {
@@ -167,6 +181,7 @@ describe('moves together', () => {
 
 describe('a whole game', () => {
   it('never has two teams after the same food, and always has a teammate who can cook it', () => {
+    const wrong: string[] = []
     for (const teams of [four, [0, 0, 0, 1, 1, 1], [0, 0, 1, 1]])
       for (let k = 0; k < 25; k++) {
         const { game } = setUp([...teams])
@@ -175,13 +190,15 @@ describe('a whole game', () => {
           game.update(t)
           bots.forEach((b) => b.update(game, t))
           for (const p of game.players) {
-            expect(game.players.some((q) => q.team !== p.team && q.want === p.want)).toBe(false)
-            expect(game.players.some((q) => q.team === p.team && q.plate.includes(p.want))).toBe(true)
+            // One `expect` for each of these would take longer than the games.
+            if (game.players.some((q) => q.team !== p.team && q.want === p.want)) wrong.push(`${t}: both teams want ${p.want}`)
+            if (!game.find(p.want) && !game.players.some((q) => q.team === p.team && q !== p && q.plate.includes(p.want))) wrong.push(`${t}: nobody has ${p.want}`)
           }
           const pot = game.pot.flatMap((p) => (p ? [p.food] : []))
-          expect(new Set(pot).size).toBe(pot.length)
+          if (new Set(pot).size !== pot.length) wrong.push(`${t}: two of one food`)
         }
       }
+    expect(wrong).toEqual([])
   })
 
   it('has bots that play like beginners', () => {

@@ -150,6 +150,8 @@ export class SoupOpera implements Minigame {
         return this.sound.tone(660 + n.i * 40, 880 + n.i * 40, 0.09, 0.12, 'triangle')
       case 'moved': {
         const size = this.table.size
+        // The pot can't boil over quietly, even for a team that was too slow.
+        if (n.move === 'boil' || (n.ok && (n.move === 'stir' || n.move === 'soup'))) this.scene.stir()
         this.seats.forEach((_, i) => {
           if (this.teams[i] !== n.team) return
           if (n.ok) this.pop(i, '+1', 'good')
@@ -159,7 +161,6 @@ export class SoupOpera implements Minigame {
         this.score()
         if (n.ok) {
           this.sound.sparkle()
-          if (n.move === 'stir') this.scene.stir()
           if (n.move === 'soup') this.scene.topUp()
         } else if (n.move === 'boil') this.sound.poof()
         else this.sound.tone(200, 130, 0.25, 0.12 + size * 0.01, 'square')

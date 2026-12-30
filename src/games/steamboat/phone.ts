@@ -96,11 +96,7 @@ class MoveScreen {
     if (this.over) return
     this.reader.tick?.(t)
     this.bar.style.transform = `scaleX(${this.reader.progress})`
-    if (this.reader.spoilt) {
-      this.over = true
-      this.text.textContent = 'You moved!'
-      this.host.sound.tone(200, 120, 0.3, 0.4, 'square')
-    } else if (isDone(this.reader)) {
+    if (isDone(this.reader)) {
       this.over = true
       this.root.classList.add('done')
       this.text.textContent = 'Done!'
@@ -108,12 +104,10 @@ class MoveScreen {
       this.onDone()
     }
   }
-
-  get spoilt() { return Boolean(this.reader.spoilt) }
 }
 
 /** What the practice goes through, over and over. */
-const LESSONS: ('food' | Move)[] = ['food', 'food', 'turn', 'soup', 'stir', 'boil', 'photo', 'yamseng']
+const LESSONS: ('food' | Move)[] = ['food', 'food', 'turn', 'soup', 'stir', 'boil', 'yamseng']
 const PRACTICE_PLATE: FoodId[] = ['prawn', 'corn', 'tofu']
 const PRACTICE_MATE: FoodId[] = ['mushroom', 'egg', 'dumpling']
 const PRACTICE_COOK_MS = 2200
@@ -201,7 +195,9 @@ export class SteamPhone implements PhoneGame {
     window.clearTimeout(this.moveTimer)
     const back = () => {
       this.on_ = undefined
-      if (this.mode === 'play') this.showGrid()
+      if (this.mode !== 'play') return
+      this.showGrid()
+      if (move === 'turn') this.grid.tell('New ingredients!', true, 0)
     }
     this.on_ = new MoveScreen(move, this.host, () => {
       this.host.send({ t: 'steam-did', n })
@@ -240,14 +236,6 @@ export class SteamPhone implements PhoneGame {
     if (lesson === 'food') return this.practiseFood()
     this.on_ = new MoveScreen(lesson, this.host, () => this.lessonDone())
     this.practice.replaceChildren(this.teamLine, el('p', { class: 'small' }, 'Sometimes the whole team moves together'), this.on_.root)
-    // Moving in the photo means having another go.
-    const screen = this.on_
-    const again = () => {
-      if (this.on_ !== screen) return
-      if (screen.spoilt) this.nextLesson()
-      else this.practiceTimer = window.setTimeout(again, 900)
-    }
-    if (lesson === 'photo') this.practiceTimer = window.setTimeout(again, 900)
   }
 
   private lessonDone() {

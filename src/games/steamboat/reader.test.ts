@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Motion, Vec } from '../lo-hei/gestures'
-import { FREEZE_MS, readerFor } from './reader'
+import { readerFor } from './reader'
 
 const DOWN: Vec = [0, -9.8, 0]
 const still = (t: number, move: Vec = [0, 0, 0], gravity = DOWN): Motion => ({ t, move, gravity })
@@ -31,17 +31,6 @@ describe('team moves', () => {
     expect(lift([0, 9.8, 0], 10, 1)).toBe(1)
     expect(lift(DOWN, 2, 1)).toBeLessThan(1)
     expect(lift(DOWN, 14, 0)).toBeLessThan(1)
-  })
-
-  it('takes the photo only if nobody moves once it has settled', () => {
-    for (const [at, done] of [[300, true], [1500, false]] as const) {
-      const g = readerFor('photo', true)
-      for (let t = 0; t <= FREEZE_MS + 50; t += 16) {
-        g.motion?.(still(t, Math.abs(t - at) < 20 ? [6, 0, 0] : [0.3, 0.2, 0]))
-        g.tick?.(t)
-      }
-      expect(g.progress === 1).toBe(done)
-    }
   })
 
   it('boils down with eight taps', () => {

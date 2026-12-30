@@ -4,8 +4,8 @@ export const MOVES = {
   soup: { title: 'Top up the soup!', how: 'Tip your phone to pour' },
   stir: { title: 'Stir!', how: 'Draw circles' },
   boil: { title: 'Boiling over!', how: 'Tap fast' },
-  photo: { title: 'Ah Ma’s taking a photo!', how: 'Freeze' },
   yamseng: { title: 'Yam seng!', how: 'Raise your phone' },
 } as const
 export type Move = keyof typeof MOVES
-export const SURPRISES = ['turn', 'soup', 'stir', 'boil', 'photo'] as const satisfies readonly Move[]
+/** These come in any order, at times that nobody knows. */
+export const SURPRISES = ['soup', 'stir', 'boil'] as const satisfies readonly Move[]

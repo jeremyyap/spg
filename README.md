@@ -101,10 +101,10 @@ Two teams share one steamboat pot. Your phone shows a food that you want, and on
 
 - The phone is a grid: what is in the pot on top, and your own raw food in the bottom row. Tap raw food to cook it, and tap food in the pot to scoop it out. Only the TV shows what is cooked.
 - Food sinks, and floats up after 1.5, 2, 2.5 or 3 seconds, thin things first. Scoop it fresh for 2 points. After twice its cooking time in the pot it is soggy and worth 1, and after three times it falls apart, so quick foods spoil quickly too.
-- There are 16 foods, four for each cooking time. Every game picks 8, 9 or 12 of them, depending on the size of the teams, with a fair share of quick and slow ones.
+- There are 16 foods, four for each cooking time. There are 8, 9 or 12 of them on the table at a time, depending on the size of the teams, with a fair share of quick and slow ones.
 - The pot has at most one of each food. The two teams never want the same food at the same time.
 - Food that has just floated up has a ring of bubbles for a second, and only someone who wants it can take it. After that, anyone can throw it out, which costs them 1.5 seconds of chewing. Tapping food too early locks your taps for a second.
-- Five times, everyone gets a surprise move to do with their team: turn the table (swipe), top up the soup (tip the phone), stir (draw circles), boiling over (tap fast) and Ah Ma's photo (freeze). Yam seng (raise the phone) ends the game. If the whole team does it in about 3 seconds, it earns a point for each teammate. Turning the table passes everyone's raw food along, and a team that lets the pot boil over loses the food it put in.
+- The whole team moves together six times. The table turns at 20 and 40 seconds (swipe), topping up the soup (tip the phone), stirring (draw circles) and boiling over (tap fast) are surprises, and yam seng (raise the phone) ends the game. If the whole team does it in about 3 seconds, it earns a point for each teammate. Turning the table gives everyone new raw food, starting with what wasn't on the table yet, even if they miss the move. A team that lets the pot boil over loses the food it put in.
 - If nobody cooks what you want for 6 seconds, the TV shows it. Bots can't shout, so what they want always shows.
 
 | People | Teams | Raw food each | Spaces in the pot |

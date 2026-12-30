@@ -3,12 +3,6 @@ import type { Move } from './moves'
 
 const SWIPE = 0.25
 const TAPS = 8
-/** Everyone needs a moment to put their finger down before the photo. */
-export const SETTLE_MS = 900
-/** Freezing takes until here, just before time runs out. */
-export const FREEZE_MS = 2700
-/** More movement than this spoils the photo, in m/s². A hand always shakes a little. */
-const WOBBLE = 3.2
 /** How fast the phone has to go up or down to be raised, in m/s. */
 const RAISE = 1.1
 
@@ -34,26 +28,6 @@ class Taps implements Gesture {
   }
 }
 
-/** Not moving and not touching. Moving starts nothing over: the photo is spoilt. */
-class Freeze implements Gesture {
-  progress = 0
-  spoilt = false
-  private start?: number
-  motion({ t, move }: Motion) {
-    if (this.settled(t) && Math.hypot(...move) > WOBBLE) this.spoilt = true
-  }
-  touch(e: Touch) {
-    if (e.kind !== 'up' && this.settled(e.t)) this.spoilt = true
-  }
-  private settled(t: number) {
-    return this.start !== undefined && t - this.start > SETTLE_MS
-  }
-  tick(t: number) {
-    this.start ??= t
-    if (!this.spoilt) this.progress = Math.min(1, (t - this.start) / FREEZE_MS)
-  }
-}
-
 /** A push up or down. Which of the two can't be told on every phone, but nobody toasts downwards. */
 class Raise implements Gesture {
   progress = 0
@@ -71,13 +45,12 @@ class Raise implements Gesture {
   }
 }
 
-export function readerFor(move: Move, canMove: boolean): Gesture & { spoilt?: boolean } {
+export function readerFor(move: Move, canMove: boolean): Gesture {
   switch (move) {
     case 'turn': return new Swipe(false)
     case 'soup': return gestureFor('pour', canMove)
     case 'stir': return gestureFor('peel', canMove)
     case 'boil': return new Taps()
-    case 'photo': return new Freeze()
     case 'yamseng': return canMove ? new Raise() : new Swipe(true)
   }
 }

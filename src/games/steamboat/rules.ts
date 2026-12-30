@@ -16,9 +16,10 @@ export const HELP_MS = 6000
 export const MOVE_MS = 3200
 /** A phone's answer may arrive a little late. */
 export const MOVE_LATE_MS = 250
-/** The earliest and latest start for each surprise. The last two come back to back. */
-const SURPRISE_AT = [[8000, 13_000], [18_500, 24_000], [29_500, 35_000], [43_000, 46_000]] as const
-const BACK_TO_BACK_MS = 4000
+/** The table turns at these times, and brings everyone new ingredients. */
+export const TURN_AT = [20_000, 40_000]
+/** The earliest and latest start for each surprise, clear of the turns. The last may come right after one. */
+const SURPRISE_AT = [[8000, 14_000], [26_000, 34_000], [44_000, 50_000]] as const
 const YAMSENG_AT = PLAY_SECONDS * 1000 - 4000
 
 export const TEAMS = [{ name: 'Team Chilli', color: '#d7232b' }, { name: 'Team Lime', color: '#4c8a22' }] as const
@@ -41,10 +42,10 @@ function shuffle<T>(list: T[], random: () => number): T[] {
   return list
 }
 
-/** What is on the table this time, with a fair share of quick and slow foods. */
-function pickFoods(count: number, random: () => number): FoodId[] {
+/** What is on the table, with a fair share of quick and slow foods. Whatever isn't in `old` comes first. */
+function pickFoods(count: number, random: () => number, old: readonly FoodId[] = []): FoodId[] {
   const times = shuffle([...new Set(FOOD_IDS.map((f) => FOODS[f].cook))], random)
-  const groups = times.map((ms) => shuffle(FOOD_IDS.filter((f) => FOODS[f].cook === ms), random))
+  const groups = times.map((ms) => shuffle(FOOD_IDS.filter((f) => FOODS[f].cook === ms), random).sort((a, b) => Number(old.includes(b)) - Number(old.includes(a))))
   return Array.from({ length: count }, (_, k) => groups[k % groups.length].pop()!)
 }
 
@@ -114,7 +115,7 @@ export class Steamboat {
   /** How many were scooped fresh, for a tie. */
   readonly fresh = [0, 0]
   move?: TeamMove
-  private readonly foods: FoodId[]
+  private foods: FoodId[]
   private readonly plan: { at: number; move: Move }[]
   private pieces = 0
   private moves = 0
@@ -134,7 +135,8 @@ export class Steamboat {
 
     const kinds = shuffle([...SURPRISES], random)
     this.plan = SURPRISE_AT.map(([from, to], k) => ({ at: from + random() * (to - from), move: kinds[k] }))
-    this.plan.push({ at: this.plan[3].at + BACK_TO_BACK_MS, move: kinds[4] }, { at: YAMSENG_AT, move: 'yamseng' })
+    this.plan.push(...TURN_AT.map((at) => ({ at, move: 'turn' as const })), { at: YAMSENG_AT, move: 'yamseng' })
+    this.plan.sort((a, b) => a.at - b.at)
   }
 
   /** Something that a teammate has and that nobody on the other team wants. `among` is who already wants something. */
@@ -196,6 +198,7 @@ export class Steamboat {
     this.take(piece)
     if (!wanted) {
       p.busyUntil = now + CHEW_MS
+      this.settleWants(now)
       return this.tell({ t: 'toss', i, piece })
     }
     const points = now < piece.soggyAt ? 2 : 1
@@ -203,6 +206,7 @@ export class Steamboat {
     if (points === 2) this.fresh[p.team]++
     p.want = this.craving(i)
     p.since = now
+    this.settleWants(now)
     this.tell({ t: 'eat', i, piece, points })
   }
 
@@ -219,7 +223,6 @@ export class Steamboat {
   private finishMove(m: TeamMove, team: number, ok: boolean, now: number) {
     m.result[team] = ok
     if (ok) this.scores[team] += this.size
-    if (m.move === 'turn') this.passPlates(team)
     this.tell({ t: 'moved', team, move: m.move, ok })
     if (m.move !== 'boil' || ok) return
     for (const piece of this.pot) {
@@ -227,15 +230,38 @@ export class Steamboat {
       this.take(piece)
       this.tell({ t: 'gone', piece, boiled: true })
     }
+    this.settleWants(now)
     // What they were waiting for may be gone, so they get their time to shout again.
     for (const p of this.players) if (p.team === team) p.since = Math.max(p.since, now - HELP_MS / 2)
   }
 
-  /** Everyone gets the plate of the teammate before them. */
-  private passPlates(team: number) {
-    const mates = this.players.filter((p) => p.team === team)
-    const plates = mates.map((p) => p.plate)
-    mates.forEach((p, k) => (p.plate = plates[(k + plates.length - 1) % plates.length]))
+  /**
+   * New ingredients for everyone, starting with those that weren't on the table. It happens to
+   * both teams as the move begins, while it fills their phones, so they always hold the same foods.
+   */
+  private turnTable(now: number) {
+    const each = plateSize(this.size)
+    this.foods = pickFoods(this.foods.length, this.random, this.foods)
+    for (const team of [0, 1]) {
+      const mates = this.players.filter((p) => p.team === team)
+      const before = mates.map((p) => p.plate)
+      // Nobody keeps anything. A shuffle that manages that turns up quickly.
+      for (let tries = 0; tries < 500; tries++) {
+        const dealt = shuffle([...this.foods], this.random)
+        mates.forEach((p, k) => (p.plate = dealt.slice(k * each, (k + 1) * each)))
+        if (mates.every((p, k) => !p.plate.some((f) => before[k].includes(f)))) break
+      }
+    }
+    this.settleWants(now)
+  }
+
+  /** Someone who can no longer get what they want, from the pot or from a teammate, wants something else. */
+  private settleWants(now: number) {
+    this.players.forEach((p, i) => {
+      if (this.find(p.want) || this.players.some((q) => q !== p && q.team === p.team && q.plate.includes(p.want))) return
+      p.want = this.craving(i)
+      p.since = now
+    })
   }
 
   update(now: number) {
@@ -243,6 +269,7 @@ export class Steamboat {
       if (!piece || now < piece.goneAt) continue
       this.take(piece)
       this.tell({ t: 'gone', piece, boiled: false })
+      this.settleWants(now)
     }
 
     const m = this.move
@@ -253,6 +280,7 @@ export class Steamboat {
     if (!this.move && this.plan.length && now >= this.plan[0].at) {
       const { move } = this.plan.shift()!
       this.move = { n: ++this.moves, move, startedAt: now, endsAt: now + MOVE_MS, did: new Set(), result: [undefined, undefined] }
+      if (move === 'turn') this.turnTable(now)
       this.tell({ t: 'move', move: this.move })
     }
   }

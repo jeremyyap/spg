@@ -42,11 +42,10 @@ const SIGNS: Record<Move, { move: string; touch?: string }> = {
   soup: { move: phone(98, 70, -50) + arrow('M66 18A66 66 0 0 0 28 66', head(28, 66, 98)) + '<path d="M50 112v34" stroke="#e39a2c" stroke-width="12" fill="none"/>', touch: dot(80, 80, 20) + `<circle cx="80" cy="80" r="42" fill="none" stroke="${RED}" stroke-width="9"/>` },
   stir: { move: arrow('M52 30A58 58 0 1 0 106 28', head(106, 28, 200)) + dot(80, 22) },
   boil: { move: dot(80, 96, 22) + `<g fill="none" stroke="${RED}" stroke-width="9"><path d="M80 52V26M44 66L26 46M116 66l18-20"/></g>` },
-  photo: { move: `<path d="M22 50h26l10-18h44l10 18h26v78H22z" fill="#1c1a1f"/><circle cx="80" cy="86" r="28" fill="#fff"/><circle cx="80" cy="86" r="17" fill="#2c5fd1"/>` },
   yamseng: { move: phone(66, 92) + arrow('M124 132V28', head(124, 28, -90)), touch: arrow('M80 130V34', head(80, 34, -90)) + dot(80, 126) },
 }
 /** A sign for a move, for a phone that feels motion or one that doesn't. */
 export const sign = (move: Move, canMove = true) => svg((!canMove && SIGNS[move].touch) || SIGNS[move].move, '0 0 160 160')
 /** What to do, in words. */
 export const how = (move: Move, canMove: boolean, said: string) =>
-  canMove ? said : { soup: 'Press and hold', yamseng: 'Swipe up', photo: 'Hands off the screen' }[move as string] ?? said
+  canMove ? said : { soup: 'Press and hold', yamseng: 'Swipe up' }[move as string] ?? said
