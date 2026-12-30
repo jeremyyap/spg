@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { seeded } from '../../shared/maths'
 import { about, STILL, unit, type Quat } from '../../shared/quat'
-import { aimOff, CONE, DWELL_MS, FIRST_STICKER, FIRST_VEG, itemList, placeCodes, planBot, Scan, SIDES } from './rules'
+import { PRODUCTS } from './products'
+import { aimOff, CONE, DWELL_MS, FIRST_EXTRA, FIRST_STICKER, FIRST_VEG, itemList, placeCodes, planBot, Scan, SIDES } from './rules'
 
 const poses = (random: () => number): Quat[] => [
   STILL, about([1, 0, 0], 90), about([1, 1, 0], 54.7), about([0, 1, 0], 45),
@@ -14,7 +15,12 @@ describe('the items', () => {
       const list = itemList(seeded(seed))
       expect(list.findIndex((i) => i.kind === 'veg')).toBe(FIRST_VEG - 1)
       expect(list.findIndex((i) => i.kind === 'scan' && i.sticker)).toBeGreaterThanOrEqual(FIRST_STICKER - 1)
-      expect(list.slice(10, 16).filter((i) => i.kind === 'scan' && i.sticker)).toHaveLength(2)
+      const extras = list.map((i) => (i.kind === 'scan' ? PRODUCTS[i.product].extra : undefined))
+      expect(extras.findIndex(Boolean)).toBe(FIRST_EXTRA - 1)
+      // One of each kind by the time everything is mixed, and the same again in every eight.
+      expect(extras.slice(0, 14).filter(Boolean)).toEqual(['shake', 'smooth', 'raise'])
+      expect(extras.slice(14, 22).filter(Boolean).sort()).toEqual(['raise', 'shake', 'smooth'])
+      expect(list.slice(14, 22).filter((i) => i.kind === 'scan' && i.sticker)).toHaveLength(2)
       list.forEach((item, i) => {
         if (item.kind !== 'veg') return
         expect(list[i + 1]?.kind).not.toBe('veg')
@@ -40,6 +46,18 @@ describe('the barcodes', () => {
           expect(codes.sticker).not.toBe(codes.code)
           if (sticker) expect(aimOff(q, codes.sticker!)).toBeGreaterThan(CONE + 10)
         }
+  })
+
+  it('are on the back of a packet, and never on the ends of a bottle', () => {
+    const random = seeded(5)
+    const find = (shape: string) => PRODUCTS.findIndex((p) => p.shape === shape)
+    for (const q of poses(random))
+      for (const far of [true, false]) {
+        expect(placeCodes({ kind: 'scan', product: find('packet'), far, sticker: false }, q, random)).toEqual({ code: 1 })
+        const { code } = placeCodes({ kind: 'scan', product: find('bottle'), far, sticker: false }, q, random)
+        expect(code).toBeLessThan(4)
+        expect(aimOff(q, code)).toBeGreaterThan(CONE + 10)
+      }
   })
 
   it('scan once they have pointed away from the player for long enough', () => {

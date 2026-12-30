@@ -36,6 +36,12 @@ describe('motion', () => {
     expect(shake(gestureFor('shake-up-down', true), at(50))).not.toBeNull()
     expect(shake(gestureFor('shake-sideways', true), at(50))).toBeNull()
   })
+  it('shakes in any direction when the direction does not matter', () => {
+    for (const way of [SIDE, UP]) {
+      expect(shake(gestureFor('shake', true, 6), way)).toBeLessThan(1.4)
+      expect(shake(gestureFor('shake', true, 6), way, 3)).toBeNull()
+    }
+  })
   it('ignores the clearly wrong direction, and a hand that is only trembling', () => {
     expect(shake(gestureFor('shake-sideways', true), UP)).toBeNull()
     expect(shake(gestureFor('shake-up-down', true), SIDE)).toBeNull()
@@ -191,6 +197,12 @@ describe('touch', () => {
     finger(grate, 1, rub('x'))
     finger(pound, 1, rub('y'))
     expect([isDone(grate), isDone(pound)]).toEqual([true, true])
+
+    for (const axis of ['x', 'y'] as const) {
+      const any = gestureFor('shake', false, 6)
+      finger(any, 1, rub(axis))
+      expect(isDone(any)).toBe(true)
+    }
 
     const pour = gestureFor('tip', false)
     pour.touch!({ t: 0, id: 1, kind: 'down', x: 0.5, y: 0.5 })

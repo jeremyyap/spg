@@ -16,6 +16,9 @@ const SCANNER_Z = -1.75
 /** Where the shopping bag stands on the counter. */
 const BAG = new THREE.Vector3(1.68, -1.55, -0.25)
 const BAG_SIZE = { w: 1.05, h: 1, d: 0.62 }
+/** The winner's shopping: how big it is, and how far apart. */
+const PILE = { scale: 0.62, across: 0.95, back: 0.95 }
+const chip = new THREE.TetrahedronGeometry(0.08)
 const BAG_CLOTH = '#14784a'
 
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.62, ...o })
@@ -67,9 +70,83 @@ function canModel(p: Product) {
   return g
 }
 
+function bottleModel(p: Product) {
+  const [w, h] = p.size
+  const r = w / 2
+  const g = new THREE.Group()
+  const outline = [[0, 0], [r * 0.92, 0], [r, 0.05], [r, h * 0.6], [r * 0.9, h * 0.68], [r * 0.42, h * 0.8], [r * 0.38, h * 0.95], [0, h * 0.95]]
+  const glass = new THREE.Mesh(new THREE.LatheGeometry(outline.map(([x, y]) => new THREE.Vector2(x, y - h / 2)), 40), std({ color: '#4a2412', roughness: 0.18 }))
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.44, r * 0.48, h * 0.06, 20), std({ color: '#d9a92b', roughness: 0.3, metalness: 0.5 }))
+  cap.position.y = h * 0.47
+  const tall = h * 0.46
+  const label = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.006, r + 0.006, tall, 40, 1, true).rotateY(-Math.PI / 2),
+    std({ map: picture(1024, (1024 * tall) / (Math.PI * w), (c, a, b) => paintWrap(c, a, b, p)) }))
+  label.position.y = -h * 0.19
+  g.add(glass, cap, label)
+  return g
+}
+
+/** A point on a packet that is full of air. `x` and `y` go from -1 to 1, and `crushed` is how crumpled it is. */
+function onPacket([w, h, d]: Product['size'], x: number, y: number, side: number, crushed: number): [number, number, number] {
+  const full = (1 - x ** 4) * (1 - y ** 4)
+  const fold = Math.sin(x * 5.3 + y * 7.1) + Math.sin(x * 11.7 - y * 4.3 + side) + Math.sin(y * 13.1 + x * 3.7)
+  const k = 1 - 0.2 * crushed
+  return [
+    (x * w * k) / 2 + crushed * 0.05 * Math.sin(y * 9 + side) * (1 - x * x),
+    (y * h * k) / 2 + crushed * 0.05 * Math.sin(x * 8),
+    side * (0.012 + (d / 2) * full * (1 - 0.45 * crushed)) + crushed * 0.075 * fold * (1 - 0.5 * Math.abs(x)),
+  ]
+}
+
+/** Part of one side of a packet, which can crumple. `u` and `v` are how far it reaches, from the middle. */
+function packetSide(p: Product, side: number, u = 1, v = 1, out = 0) {
+  const g = new THREE.PlaneGeometry(2, 2, 26, 26)
+  const at = g.getAttribute('position')
+  const crushed = at.clone()
+  for (let i = 0; i < at.count; i++) {
+    // The back is seen from behind.
+    const [x, y] = [at.getX(i) * u * side, at.getY(i) * v]
+    for (const [to, c] of [[at, 0], [crushed, 1]] as const) {
+      const [a, b, e] = onPacket(p.size, x, y, side, c)
+      to.setXYZ(i, a, b, e + side * out)
+    }
+  }
+  g.computeVertexNormals()
+  const other = g.clone().setAttribute('position', crushed)
+  other.computeVertexNormals()
+  // How much of the crumpled one there is, is up to the mesh.
+  g.morphAttributes.position = [crushed]
+  g.morphAttributes.normal = [other.getAttribute('normal')]
+  return g
+}
+
+function packetModel(p: Product) {
+  const [w, h] = p.size
+  const foil = std({ map: picture(w * 260, h * 260, (c, a, b) => paintFront(c, a, b, p)), roughness: 0.32, side: THREE.DoubleSide })
+  const g = new THREE.Group()
+  g.add(new THREE.Mesh(packetSide(p, 1), foil), new THREE.Mesh(packetSide(p, -1), foil))
+  return g
+}
+
+const MODELS = { box: boxModel, can: canModel, packet: packetModel, bottle: bottleModel }
+
 const productModel = (i: number) => {
-  if (!products.has(i)) products.set(i, shadowed((PRODUCTS[i].shape === 'box' ? boxModel : canModel)(PRODUCTS[i])))
+  if (!products.has(i)) products.set(i, shadowed(MODELS[PRODUCTS[i].shape](PRODUCTS[i])))
   return products.get(i)!.clone()
+}
+
+/** Ice all around something from the freezer. */
+function iceShape({ shape, size: [w, h, d] }: Product) {
+  const g = shape === 'can' ? new THREE.CylinderGeometry(w / 2 + 0.07, w / 2 + 0.07, h + 0.14, 22, 6) : new THREE.BoxGeometry(w + 0.14, h + 0.14, d + 0.14, 8, 8, 5)
+  const at = g.getAttribute('position')
+  for (let i = 0; i < at.count; i++) {
+    const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)]
+    // It only depends on the place, so that the edges stay closed.
+    const k = 1 + 0.045 * Math.sin(x * 9 + y * 5) * Math.sin(z * 11 - y * 8) + 0.03 * Math.sin(x * 17 - z * 13 + y * 19)
+    at.setXYZ(i, x * k, y * k, z * k)
+  }
+  g.computeVertexNormals()
+  return g
 }
 
 const HIGH = 1.75
@@ -205,11 +282,15 @@ function codeOn(p: Product, side: number, sticker: boolean) {
   const [w, h, d] = p.size
   const n = new THREE.Vector3(...SIDES[side])
   const lid = side >= 4
+  if (p.shape === 'packet') return new THREE.Mesh(packetSide(p, side ? -1 : 1, 0.5, 0.28, 0.012), shared().code)
   const material = sticker ? shared().sticker : shared().code
-  if (p.shape === 'can' && !lid) {
-    const r = w / 2 + 0.008
-    const a = CODE.w / r
-    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, CODE.h, 20, 1, true, -a / 2, a), material)
+  if (p.shape !== 'box' && !lid) {
+    const r = w / 2 + 0.012
+    // Smaller on a bottle, so that it doesn't go halfway round.
+    const k = p.shape === 'bottle' ? 0.8 : 1
+    const a = (CODE.w * k) / r
+    const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, CODE.h * k, 20, 1, true, -a / 2, a), material)
+    if (p.shape === 'bottle') m.position.y = -h * 0.19
     m.rotation.y = Math.atan2(n.x, n.z)
     return m
   }
@@ -231,6 +312,21 @@ export class Checkout implements Place {
   /** The bag gives a little when something drops in. */
   private drop = 0
   private item?: THREE.Object3D
+  /** What an extra move changes on the item: its ice, its creases, and barcodes that can't be read yet. */
+  private ice?: THREE.Mesh
+  private creased: THREE.Mesh[] = []
+  private codes: THREE.Object3D[] = []
+  private crushed = 0
+  private crushedTo = 0
+  private chips: { o: THREE.Mesh; v: THREE.Vector3; t: number }[] = []
+  /** Someone has to come and look at the beer. */
+  waiting = false
+  private readonly lamp: THREE.MeshStandardMaterial
+  /** What this player has bought, for the results. */
+  haul: Item[] = []
+  private pile: { o: THREE.Object3D; y: number }[] = []
+  /** Everything that makes way for the haul. */
+  private readonly scanner = new THREE.Group()
   private age = 0
   private leaving: { o: THREE.Object3D; t: number }[] = []
   private readonly glass = std({ color: '#30070a', emissive: '#ff1c1c', emissiveIntensity: 0.2, roughness: 0.2 })
@@ -238,9 +334,13 @@ export class Checkout implements Place {
   private readonly beam = new THREE.MeshBasicMaterial({ color: '#ff3a30' })
   private lit = 0
   private beep = 0
+  private blink = 0
   private spin = 0
-  /** After the game the last item turns by itself. */
-  private won = false
+  private turning = false
+  won = false
+  private wonFor = 0
+  /** How many go next to each other, and behind each other. */
+  pileSize = { cols: 1, rows: 1 }
 
   constructor(color: string) {
     const g = this.group
@@ -259,21 +359,27 @@ export class Checkout implements Place {
 
     const dark = std({ color: '#2b2a30', roughness: 0.45 })
     const steel = std({ color: '#d9dce0', roughness: 0.35, metalness: 0.4 })
-    add(new THREE.BoxGeometry(2.9, 2.75, 0.4), dark, 0, 0.12, SCANNER_Z - 0.24)
-    add(new THREE.BoxGeometry(3.3, 0.32, 1.1), steel, 0, -1.4, SCANNER_Z)
-    const window = add(new THREE.PlaneGeometry(2.55, 2.4), this.glass, 0, 0.12, SCANNER_Z)
+    const s = this.scanner
+    g.add(s)
+    add(new THREE.BoxGeometry(2.9, 2.75, 0.4), dark, 0, 0.12, SCANNER_Z - 0.24, s)
+    add(new THREE.BoxGeometry(3.3, 0.32, 1.1), steel, 0, -1.4, SCANNER_Z, s)
+    const window = add(new THREE.PlaneGeometry(2.55, 2.4), this.glass, 0, 0.12, SCANNER_Z, s)
+    // The light that calls for help.
+    this.lamp = std({ color: '#6b4a12', emissive: '#ffb000', emissiveIntensity: 0, roughness: 0.3 })
+    add(new THREE.CylinderGeometry(0.035, 0.035, 0.1, 10), steel, 1.2, 1.54, SCANNER_Z - 0.2, s)
+    add(new THREE.CylinderGeometry(0.13, 0.13, 0.22, 24), this.lamp, 1.2, 1.7, SCANNER_Z - 0.2, s)
     window.castShadow = false
     for (const [w, h, a] of [[2.4, 0.035, 0], [2.4, 0.035, 0.62], [2.4, 0.035, -0.62], [2.1, 0.035, Math.PI / 2]]) {
       const line = new THREE.Mesh(new THREE.PlaneGeometry(w, h), this.beam)
       line.position.set(0, 0.12, SCANNER_Z + 0.012)
       line.rotation.z = a
-      g.add(line)
+      s.add(line)
     }
     this.halo = new THREE.SpriteMaterial({ map: shared().red, color: '#ff2a1e', blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0 })
     const halo = new THREE.Sprite(this.halo)
     halo.scale.setScalar(3.9)
     halo.position.z = -1.45
-    g.add(halo)
+    s.add(halo)
 
     // The bagging area.
     this.bag = add(bagShape(), std({ map: shared().bag, side: THREE.DoubleSide, roughness: 0.9 }), BAG.x, BAG.y, BAG.z)
@@ -292,14 +398,29 @@ export class Checkout implements Place {
   /** The next item comes up, and the last one goes into the bag. */
   deal(item: Item, codes?: { code: number; sticker?: number }) {
     this.clear()
+    this.waiting = false
+    this.ice = undefined
+    this.creased = []
+    this.codes = []
+    this.crushed = this.crushedTo = 0
     const o = new THREE.Group()
     if (item.kind === 'veg') o.add(vegModel(item.veg))
     else {
       const p = PRODUCTS[item.product]
       o.add(productModel(item.product))
       if (codes) {
-        o.add(codeOn(p, codes.code, false))
-        if (codes.sticker !== undefined) o.add(codeOn(p, codes.sticker, true))
+        this.codes.push(codeOn(p, codes.code, false))
+        if (codes.sticker !== undefined) this.codes.push(codeOn(p, codes.sticker, true))
+        o.add(...this.codes)
+      }
+      if (p.extra === 'shake') {
+        this.ice = new THREE.Mesh(iceShape(p), std({ color: '#dff3ff', roughness: 0.25, transparent: true, opacity: 0.86, flatShading: true }))
+        o.add(this.ice)
+        for (const c of this.codes) c.visible = false
+      }
+      if (p.extra === 'smooth') {
+        this.crushed = this.crushedTo = 1
+        o.traverse((m) => m instanceof THREE.Mesh && m.morphTargetInfluences && this.creased.push(m))
       }
     }
     o.quaternion.set(...this.aim)
@@ -314,18 +435,73 @@ export class Checkout implements Place {
     this.item = undefined
   }
 
+  /** How much of the extra move is done, from 0 to 1. */
+  work(part: number) {
+    if (this.creased.length) this.crushedTo = 1 - part
+    if (!this.ice) return
+    const material = this.ice.material as THREE.MeshStandardMaterial
+    material.opacity = 0.86 * (1 - part * 0.6)
+    for (let k = 0; k < 7; k++) {
+      const o = new THREE.Mesh(chip, material)
+      const v = new THREE.Vector3(Math.random() - 0.5, Math.random() - 0.3, Math.random() - 0.3).multiplyScalar(5)
+      o.position.copy(v).multiplyScalar(0.12)
+      o.scale.setScalar(0.5 + Math.random())
+      this.holder.add(o)
+      this.chips.push({ o, v, t: 0 })
+    }
+    if (part < 1) return
+    this.ice.removeFromParent()
+    this.ice = undefined
+    for (const c of this.codes) c.visible = true
+  }
+
   scanned() {
     this.beep = 1
   }
 
-  /** The winner's item goes round slowly. */
+  /** One item goes round slowly, on the title screen. */
+  sample() {
+    this.turning = true
+    this.deal({ kind: 'scan', product: 4, far: false, sticker: true }, { code: 2, sticker: 0 })
+  }
+
+  /** Everything they bought, on the counter: the tall things at the back. */
   celebrate() {
     this.won = true
-    this.deal({ kind: 'scan', product: 4, far: false, sticker: true }, { code: 2, sticker: 0 })
+    this.wonFor = 0
+    this.clear()
+    this.scanner.visible = false
+    const things = this.haul.map((item) => {
+      const veg = item.kind === 'veg'
+      return { o: veg ? vegModel(item.veg) : productModel(item.product), tall: veg ? HIGH : PRODUCTS[item.product].size[1] }
+    }).sort((a, b) => b.tall - a.tall)
+    const cols = Math.max(3, Math.ceil(Math.sqrt(things.length * 1.3)))
+    const rows = Math.max(1, Math.ceil(things.length / cols))
+    this.pileSize = { cols, rows }
+    things.forEach(({ o, tall }, i) => {
+      const row = Math.floor(i / cols)
+      const inRow = Math.min(cols, things.length - row * cols)
+      const y = -1.55 + (tall / 2) * PILE.scale
+      o.scale.setScalar(PILE.scale)
+      o.rotation.y = Math.sin(i * 2.4) * 0.28
+      o.position.set(((i % cols) - (inRow - 1) / 2) * PILE.across, y, (row - (rows - 1) / 2) * PILE.back)
+      o.visible = false
+      this.pile.push({ o, y })
+      this.holder.add(o)
+    })
+    this.bag.position.set((cols / 2) * PILE.across + 0.35, BAG.y, 0)
   }
 
   update(dt: number) {
     if (this.won) {
+      this.wonFor += dt
+      this.pile.forEach(({ o, y }, i) => {
+        const t = clamp((this.wonFor - 0.35 - i * 0.07) / 0.3)
+        o.visible = t > 0
+        o.position.y = y + (1 - t * t) * 1.6
+      })
+    }
+    if (this.turning) {
       this.spin += dt * 0.7
       this.aim = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.15, this.spin, 0)).toArray() as Quat
       this.glow = 0.35
@@ -351,16 +527,28 @@ export class Checkout implements Place {
       }
       return l.t < 1
     })
+    this.crushed = damp(this.crushed, this.crushedTo, 14, dt)
+    for (const m of this.creased) m.morphTargetInfluences![0] = this.crushed
+    this.chips = this.chips.filter((c) => {
+      c.t += dt
+      c.v.y -= 13 * dt
+      c.o.position.addScaledVector(c.v, dt)
+      c.o.rotation.x += dt * 9
+      if (c.t > 0.7) c.o.removeFromParent()
+      return c.t <= 0.7
+    })
+    this.blink += dt
+    this.lamp.emissiveIntensity = this.waiting ? 0.5 + 1.3 * Number(this.blink % 0.5 < 0.25) : 0
     this.drop = Math.max(0, this.drop - dt * 4)
     const give = Math.sin(this.drop * Math.PI) * 0.09
     this.bag.scale.set(1 + give, 1 - give, 1 + give)
     this.beep = Math.max(0, this.beep - dt * 2.6)
-    this.lit = damp(this.lit, this.item ? this.glow : 0, 14, dt)
+    this.lit = damp(this.lit, this.waiting ? 0.7 : this.item ? this.glow : 0, 14, dt)
     const green = this.beep > 0
-    const color = green ? '#2ee86a' : '#ff2a1e'
+    const color = green ? '#2ee86a' : this.waiting ? '#ffa51e' : '#ff2a1e'
     this.glass.emissive.set(color)
     this.glass.emissiveIntensity = green ? 0.9 : 0.12 + this.lit ** 2 * 1.1
-    this.beam.color.set(green ? '#c9ffd9' : '#ff5a48')
+    this.beam.color.set(green ? '#c9ffd9' : this.waiting ? '#ffe0a0' : '#ff5a48')
     this.halo.color.set(color)
     this.halo.opacity = green ? this.beep : this.lit ** 2 * 0.85
   }
@@ -400,7 +588,7 @@ export class CheckoutScene extends SplitScene<Checkout> {
 
   showSample() {
     this.setPlaces(['#0f8a84'])
-    this.place(0).celebrate()
+    this.place(0).sample()
   }
 
   override showWinner(i: number) {
@@ -408,7 +596,26 @@ export class CheckoutScene extends SplitScene<Checkout> {
     this.place(i).celebrate()
   }
 
-  protected draw(_: Checkout, { w, h, won }: View) {
+  /** All of the haul, next to the ranking. */
+  private drawHaul({ pileSize: { cols, rows } }: Checkout, w: number, h: number) {
+    this.camera.aspect = w / h
+    const half = Math.tan((this.camera.fov * Math.PI) / 360)
+    // The ranking takes the left of the screen.
+    const wide = (cols * PILE.across + 1.8) / 0.58
+    const high = rows * PILE.back * 0.6 + 1.6
+    const distance = Math.max(wide / 2 / half / this.camera.aspect, high / 2 / half) + (rows * PILE.back) / 2
+    this.lookAt(new THREE.Vector3(0.4, -1, 0), { pitch: 0.52, yaw: 0, distance })
+    this.camera.setViewOffset(w, h, -w * 0.195, 0, w, h)
+  }
+
+  protected draw(place: Checkout, view: View) {
+    if (place.won) this.drawHaul(place, view.w, view.h)
+    else this.drawCheckout(view)
+    this.renderer.clearDepth()
+    this.renderer.render(this.scene, this.camera)
+  }
+
+  private drawCheckout({ w, h, won }: View) {
     const top = won ? 0 : this.covered.top
     const bottom = won ? 0 : this.covered.bottom
     const free = Math.max(1, h - top - bottom)
@@ -420,7 +627,5 @@ export class CheckoutScene extends SplitScene<Checkout> {
     const right = 0.34 * clamp((1.7 - this.camera.aspect) / 0.4)
     this.lookAt(new THREE.Vector3(right, -0.05, 0), { pitch: 0.13, yaw: 0, distance })
     this.camera.setViewOffset(w, h, won ? -w * 0.2 : 0, (bottom - top) / 2, w, h)
-    this.renderer.clearDepth()
-    this.renderer.render(this.scene, this.camera)
   }
 }

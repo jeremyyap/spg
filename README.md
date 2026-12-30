@@ -153,16 +153,19 @@ A self-checkout for every player. Your phone is the item: hold it sideways with 
 - It has to be within 18 degrees for a quarter of a second, so waving the phone doesn't work. The barcode doesn't have to be the right way up, and how fast you turn is never measured.
 - A barcode can be on any of the six sides. Everyone gets the same items in the same order, with the barcode somewhere else, but equally far to turn: a quarter turn, or half a turn. It is never in front of the scanner already.
 - **From item 6**, some items are leafy vegetables without a barcode. Turn the phone back and tap the right one of four: kang kong, bayam, chye sim, kailan or xiao bai cai. A wrong tap is worth nothing, and the next item comes either way.
-- **From item 11**, some items also have a yellow discount sticker. Scanning that is worth 2 points, and the original barcode still 1.
-- The phone has nothing to press except for a vegetable. Then only a new, short tap counts, and only while the screen faces the player.
+- **From item 8**, some items need more than a scan. Frozen food is covered in ice: shake it off to see the barcode. A crumpled packet has to be smoothed first: point its barcode at the scanner, so that the screen faces you, and spread two fingers on it twice. Beer is scanned first, and then needs someone's approval: raise the phone.
+- **From item 12**, some items also have a yellow discount sticker. Scanning that is worth 2 points, and the original barcode still 1.
+- Someone who gets stuck sees what to do, on the TV and for the extra moves on the phone too. It takes 3 seconds, or 6 while they look for a barcode.
+- The phone has no buttons except for a vegetable. Then only a new, short tap counts, and only while the screen faces the player.
 
 | Item | Points |
 | --- | --- |
 | A barcode | 1 |
 | A yellow sticker | 2 |
+| Frozen food, a packet or beer | 2 |
 | The right vegetable | 1 |
 
-Every player has a receipt that grows with each item. Afterwards each phone has its own, and "Show on TV" puts it next to the ranking.
+At the end, everything the winner scored with stands on the counter next to the ranking.
 
 The most points wins, and a tie goes to whoever got there first. A phone that can't feel itself turning drags the item round with a finger.
 
@@ -258,7 +261,7 @@ To tune Kopi That, change the points, the most orders at once, how the orders ge
 
 To tune Snap To It, change the points, how exact a photo has to be, the focus and the photobombers in `rules.ts`, and the bots in `bot.ts`. The shots are in `shots.ts`, with how each one looks in `stage.ts`. The models are in `landmarks.ts`, `friend.ts`, `settings.ts` and `bombers.ts`.
 
-To tune Check Me Out, change the points, how exact a scan has to be, the order of the items and how good the bots are in `rules.ts`, and how the turning is read at the top of `src/phone/moves/pose.ts`. The packets are in `products.ts`, and the vegetables in `vegetables.ts`.
+To tune Check Me Out, change the points, how exact a scan has to be, the order of the items and how good the bots are in `rules.ts`, and how the turning is read at the top of `src/phone/moves/pose.ts`. How long it takes before someone gets help is at the top of `game.ts`. The products are in `products.ts`, and the vegetables in `vegetables.ts`.
 
 To tune Whose Line Is It, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
@@ -278,7 +281,7 @@ Then add one line for it in each of these, and the lobby, title screen, tutorial
 2. `src/shared/protocol.ts`: its messages.
 3. `src/tv/games.ts` and `src/phone/games.ts`: its two sides. `npm run build` fails if one is missing.
 
-A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It, Kopi That, Snap To It or Check Me Out for an example. `beside` in `src/tv/beside.ts` makes the part next to the ranking, and `showReview` in `src/phone/review.ts` makes the phone's list with its "Show on TV" button. The game only supplies the rows.
+A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It, Kopi That or Snap To It for an example. `beside` in `src/tv/beside.ts` makes the part next to the ranking, and `showReview` in `src/phone/review.ts` makes the phone's list with its "Show on TV" button. The game only supplies the rows.
 
 A game of teams gives each `Result` its `team`, and says how many seats it needs with `tableFor`. See Soup Opera.
 

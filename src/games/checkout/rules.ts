@@ -1,6 +1,6 @@
 import { rand, shuffle } from '../../shared/maths'
 import { about, between, mul, turn, unit, type Quat } from '../../shared/quat'
-import { PRODUCTS } from './products'
+import { PRODUCTS, type Extra } from './products'
 import { VEGETABLES } from './vegetables'
 
 export type Item =
@@ -11,9 +11,13 @@ export type Item =
 export const SCAN_POINTS = 1
 export const STICKER_POINTS = 2
 export const VEG_POINTS = 1
+/** For anything that needs more than a scan. */
+export const EXTRA_POINTS = 2
 /** The first vegetable, and the first item that may have a discount sticker, counting from 1. */
 export const FIRST_VEG = 6
-export const FIRST_STICKER = 11
+export const FIRST_STICKER = 12
+/** The first item that needs an extra move. They come one kind at a time. */
+export const FIRST_EXTRA = 8
 /** More than anyone can get through. */
 const ITEMS = 150
 
@@ -23,9 +27,11 @@ export const DWELL_MS = 250
 
 /** What everyone gets, in the same order. */
 export function itemList(random = Math.random): Item[] {
-  let shelf: number[] = []
-  const product = () => {
-    if (!shelf.length) shelf = shuffle(PRODUCTS.map((_, i) => i), random)
+  // Everything comes once before anything comes again.
+  const shelves = new Map<Extra | undefined, number[]>()
+  const product = (extra?: Extra) => {
+    let shelf = shelves.get(extra)
+    if (!shelf?.length) shelves.set(extra, (shelf = shuffle(PRODUCTS.flatMap((p, i) => (p.extra === extra ? [i] : [])), random)))
     return shelf.pop()!
   }
   let basket: number[] = []
@@ -36,13 +42,14 @@ export function itemList(random = Math.random): Item[] {
     return { kind: 'veg', veg: it, choices: shuffle([it, ...others], random) }
   }
   const scan = (far = random() < 0.4, sticker = false): Item => ({ kind: 'scan', product: product(), far, sticker })
+  const extra = (what: Extra): Item => ({ kind: 'scan', product: product(what), far: random() < 0.4, sticker: false })
 
   const list: Item[] = [scan(false), ...shuffle([true, true, false, false], random).map((far) => scan(far))]
-  list.push(veg(), scan(), scan(), veg(), scan())
-  // Every six have the same mix, and never two vegetables in a row.
+  list.push(veg(), scan(), extra('shake'), veg(), scan(), extra('smooth'), scan(undefined, true), extra('raise'), veg())
+  // Every eight have the same mix, and never two vegetables in a row.
   while (list.length < ITEMS) {
-    const [a, b, c, d] = shuffle([true, true, false, false], random)
-    list.push(scan(undefined, a), veg(), scan(undefined, b), scan(undefined, c), veg(), scan(undefined, d))
+    const [a, b, c, d, e, f] = shuffle([scan(), scan(undefined, true), scan(undefined, true), extra('shake'), extra('smooth'), extra('raise')], random)
+    list.push(a, b, veg(), c, d, e, veg(), f)
   }
   return list
 }
@@ -58,10 +65,16 @@ export const aimOff = (q: Quat, side: number) => between(turn(q, SIDES[side]), S
 
 /** Which sides the barcodes go on. It depends on how the phone is turned already, so that it is equally far for everyone. */
 export function placeCodes(item: Extract<Item, { kind: 'scan' }>, q: Quat, random = Math.random): { code: number; sticker?: number } {
-  const sides = SIDES.map((_, side) => ({ side, off: aimOff(q, side) })).sort((a, b) => b.off - a.off)
+  const { shape } = PRODUCTS[item.product]
+  // On the back of a packet, because fingers have to reach the screen while it points at the scanner.
+  if (shape === 'packet') return { code: 1 }
+  const sides = SIDES.map((_, side) => ({ side, off: aimOff(q, side) }))
+    // A bottle has no room at its top and bottom.
+    .filter(({ side }) => shape !== 'bottle' || side < 4)
+    .sort((a, b) => b.off - a.off)
   const half = sides[0].side
   const near = sides.slice(1).filter((s) => Math.abs(s.off - 90) < 38)
-  const quarter = near[Math.floor(random() * near.length)].side
+  const quarter = (near[Math.floor(random() * near.length)] ?? sides[1]).side
   const code = item.far ? half : quarter
   return item.sticker ? { code, sticker: item.far ? quarter : half } : { code }
 }
@@ -93,6 +106,12 @@ export class Scan {
 // ---- Bots. A beginner, with around 14 points in a minute ----
 
 export interface BotPlan { from: Quat; to: Quat; start: number; end: number; pick?: number }
+
+/** When a bot starts and ends an extra move. */
+export const botWorks = (now: number) => {
+  const from = now + rand(700, 1600)
+  return { from, to: from + rand(900, 1700) }
+}
 
 export function planBot(item: Item, codes: { code: number; sticker?: number } | undefined, q: Quat, now: number): BotPlan {
   if (item.kind === 'veg' || !codes) {

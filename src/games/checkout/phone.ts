@@ -1,16 +1,26 @@
 import './checkout.css'
 import { el } from '../../shared/dom'
-import type { Final, PhoneGame, PhoneScreen } from '../../phone/game'
+import type { PhoneGame, PhoneScreen } from '../../phone/game'
 import type { Motion, Touch } from '../../phone/moves/input'
+import { gestureFor, isDone, type Gesture } from '../../phone/moves/gestures'
 import { PoseDragReader, PoseReader } from '../../phone/moves/pose'
-import { showReview } from '../../phone/review'
 import { degrees, mul, STILL, type Quat } from '../../shared/quat'
-import { receiptLine, vegPicture } from './art'
-import type { CheckoutPhoneMsg, CheckoutTvMsg, ReceiptLine } from './messages'
+import { sign, vegPicture } from './art'
+import type { CheckoutPhoneMsg, CheckoutTvMsg } from './messages'
+import type { Extra } from './products'
 import { VEGETABLES } from './vegetables'
 
 /** The TV hears how the phone is turned at most this often. */
 const TELL_MS = 33
+/** Before the phone says how to do an extra move, like the TV. */
+const HINT_MS = 3000
+/** The end of turning the phone shouldn't count as raising it. */
+const SETTLE_MS = 250
+const MOVES = {
+  shake: { movement: 'shake', times: 6, text: 'Shake me!', touch: 'Rub the screen!' },
+  smooth: { movement: 'spread', times: 2, text: 'Spread two fingers', touch: 'Spread two fingers' },
+  raise: { movement: 'raise', times: undefined, text: 'Raise me!', touch: 'Swipe up!' },
+} as const
 /** A longer press is a hand that holds the phone. */
 const TAP_MS = 500
 /** Fingers that were on their way when the buttons came up. */
@@ -35,13 +45,19 @@ export class CheckoutPhone implements PhoneGame {
   /** Until the player holds the phone sideways, turning it means nothing. */
   private gripped = false
   private buttons?: HTMLElement
+  /** The extra move that is needed right now. */
+  private work?: { what: Extra; gesture: Gesture; sent: number; from: number }
+  private hintTimer = 0
+  private readonly fingers = new Set<number>()
 
-  constructor(private readonly host: PhoneScreen<CheckoutPhoneMsg | { t: 'show-mine'; on: boolean }>) {}
+  constructor(private readonly host: PhoneScreen<CheckoutPhoneMsg>) {}
 
   stop() {
     this.playing = this.gripped = false
     this.practice = this.buttons = this.choices = undefined
     this.dragged.clear()
+    this.fingers.clear()
+    this.endWork()
   }
 
   lobby() {
@@ -72,6 +88,8 @@ export class CheckoutPhone implements PhoneGame {
     }
     this.n = m.n
     this.choices = m.choices
+    this.endWork()
+    if (m.work) this.startWork(m.work)
     if (m.beep) this.host.sound.tone(1320, 1320, 0.12, 0.3, 'square')
     this.draw()
     this.tell()
@@ -80,13 +98,56 @@ export class CheckoutPhone implements PhoneGame {
   motion(m: Motion) {
     if (!this.playing || !this.host.canFlip()) return
     this.held.motion(m)
+    if (this.working()) {
+      this.work!.gesture.motion?.(m)
+      this.tellWork()
+    }
     this.buttons?.classList.toggle('shut', !this.held.readable)
     this.tell()
   }
 
   touch(t: Touch) {
-    if (!this.playing || this.host.canFlip()) return
+    if (!this.playing) return
+    if (t.kind === 'down') this.fingers.add(t.id)
+    else if (t.kind === 'up') this.fingers.delete(t.id)
+    if (this.work) {
+      // A finger that comes down too early still has to be there for the second one.
+      if (this.working() || t.kind !== 'move') this.work.gesture.touch?.(t)
+      this.tellWork()
+    }
+    if (this.host.canFlip()) return
+    // One finger turns the item, unless it is busy with something else.
+    if (this.fingers.size > 1 || (this.work && this.work.what !== 'smooth')) return this.dragged.clear()
     if (this.dragged.touch(t)) this.tell()
+  }
+
+  private startWork(what: Extra) {
+    const { movement, times } = MOVES[what]
+    this.work = { what, gesture: gestureFor(movement, this.host.canFlip(), times), sent: 0, from: performance.now() + (what === 'raise' ? SETTLE_MS : 0) }
+    this.hintTimer = window.setTimeout(() => this.draw(true), HINT_MS)
+  }
+
+  private endWork() {
+    window.clearTimeout(this.hintTimer)
+    this.work = undefined
+  }
+
+  /** Whether the extra move counts right now. A packet's barcode has to point at the scanner, so the screen faces the player. */
+  private working() {
+    if (!this.work || !this.gripped || performance.now() < this.work.from) return false
+    return this.work.what !== 'smooth' || !this.host.canFlip() || this.held.readable
+  }
+
+  private tellWork() {
+    const { work } = this
+    if (!work || work.gesture.progress <= work.sent) return
+    const done = isDone(work.gesture)
+    work.sent = work.gesture.progress
+    this.host.send({ t: 'co-work', n: this.n, part: done ? 1 : Math.round(work.sent * 100) / 100 })
+    this.host.sound.hiss(work.what === 'shake' ? 5200 : 2600, 1400, 0.1, 0.25)
+    if (!done) return
+    this.endWork()
+    this.draw()
   }
 
   private recentre() {
@@ -110,9 +171,10 @@ export class CheckoutPhone implements PhoneGame {
 
   // ---- Screens ----
 
-  private draw() {
+  /** `stuck` is when the extra move is taking a while. */
+  private draw(stuck = false) {
     this.buttons = undefined
-    const parts = !this.gripped ? this.grip() : this.choices ? [this.picks(this.choices)] : this.hint()
+    const parts = !this.gripped ? this.grip() : this.choices ? [this.picks(this.choices)] : stuck && this.work ? this.moveHint(this.work.what) : this.hint()
     if (!this.practice) return this.host.show('checkout', this.flat('', ...parts))
     this.practice.replaceChildren(...parts)
     this.practice.classList.toggle('picking', this.gripped && !!this.choices)
@@ -127,6 +189,11 @@ export class CheckoutPhone implements PhoneGame {
       this.draw()
     })
     return [el('p', { class: 'big' }, 'Turn me so you can read this'), el('p', { class: 'small' }, 'Hold me up in front of you, a hand on each end.'), go]
+  }
+
+  private moveHint(what: Extra) {
+    const { text, touch } = MOVES[what]
+    return [el('div', { class: 'co-sign' }, sign(what)), el('p', { class: 'big' }, this.host.canFlip() ? text : touch)]
   }
 
   private hint() {
@@ -171,9 +238,5 @@ export class CheckoutPhone implements PhoneGame {
   /** Text for a phone that is held sideways, unless the item is only dragged. */
   private flat(look: string, ...children: Node[]) {
     return el('div', { class: `flat ${this.host.canFlip() ? 'turned' : ''} ${look}` }, ...children)
-  }
-
-  results(m: Final, ...extra: Node[]) {
-    showReview(this.host, m, (m.mine as ReceiptLine[]).map(receiptLine), ...extra)
   }
 }

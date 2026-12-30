@@ -1,7 +1,5 @@
 import { svg } from '../../shared/svg'
-import type { ReceiptLine } from './messages'
-import { PRODUCTS, type Product } from './products'
-import { el } from '../../shared/dom'
+import type { Extra, Product } from './products'
 import { BUNCH, leafOutline, VEGETABLES } from './vegetables'
 
 type C = CanvasRenderingContext2D
@@ -100,8 +98,14 @@ export function vegPicture(i: number) {
   return svg(parts.join(''))
 }
 
-export const lineName = (what: number) => (what >= 100 ? VEGETABLES[what - 100]?.name : PRODUCTS[what]?.name) ?? ''
+const RED = 'stroke="#d7232b" stroke-width="8" fill="none"'
+const PHONE = (x: number, y: number) => `<rect x="${x}" y="${y}" width="68" height="36" rx="6" fill="#1c1a1f"/><rect x="${x + 7}" y="${y + 5}" width="54" height="26" rx="2" fill="#fff8e9"/>`
 
-/** A line on a receipt, for the TV and the phone. */
-export const receiptLine = ([what, points]: ReceiptLine) =>
-  el('li', { class: points ? points > 1 ? 'co-line deal' : 'co-line' : 'co-line none' }, el('span', {}, lineName(what)), el('b', {}, String(points)))
+/** How to do an extra move: a phone on its side, red arrows, and dots for fingertips. */
+const SIGNS: Record<Extra, string> = {
+  shake: `${PHONE(16, 32)}<path d="M10 14H90M22 3L10 14L22 25M78 3L90 14L78 25M10 86H90M22 75L10 86L22 97M78 75L90 86L78 97" ${RED}/>`,
+  smooth: `<rect x="3" y="24" width="94" height="52" rx="8" fill="#1c1a1f"/><rect x="11" y="31" width="78" height="38" rx="2" fill="#fff8e9"/>
+    <path d="M44 50H20M28 42L20 50L28 58M56 50H80M72 42L80 50L72 58" ${RED}/><circle cx="44" cy="50" r="6" fill="#1c1a1f"/><circle cx="56" cy="50" r="6" fill="#1c1a1f"/>`,
+  raise: `${PHONE(16, 60)}<path d="M50 52V8M32 25L50 7L68 25" ${RED}/>`,
+}
+export const sign = (extra: Extra) => svg(SIGNS[extra])

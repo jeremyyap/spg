@@ -4,6 +4,8 @@ import { dot, size, type Motion, type Touch, type Vec } from './input'
 export type Movement =
   /** Shaking the phone sideways, or up and down. Without motion: rubbing the screen the same way. */
   | 'shake-sideways' | 'shake-up-down'
+  /** The same in any direction at all. */
+  | 'shake'
   /** Tipping the phone over to either side, as if to pour, and keeping it there. Without motion: holding a finger down. */
   | 'tip'
   /** Raising the phone, like a glass. Without motion: swiping up. */
@@ -54,7 +56,7 @@ class Strokes implements Gesture {
   /** How much of the recent movement went up and down, and how much there was in all. */
   private upDown = 0
   private all = 0
-  constructor(private readonly upright: boolean, private readonly strokes = STROKES) {}
+  constructor(private readonly upright: boolean | undefined, private readonly strokes = STROKES) {}
 
   motion({ t, move, gravity }: Motion) {
     const g = size(gravity)
@@ -69,10 +71,10 @@ class Strokes implements Gesture {
     // way for a moment. So the whole shake decides whether it is one or the other,
     // and only the part that goes the right way counts.
     const along: Vec = [v * down[0], v * down[1], v * down[2]]
-    const way: Vec = g <= 1 ? move : this.upright ? along : [move[0] - along[0], move[1] - along[1], move[2] - along[2]]
+    const way: Vec = g <= 1 || this.upright === undefined ? move : this.upright ? along : [move[0] - along[0], move[1] - along[1], move[2] - along[2]]
     const force = size(way)
     if (force < STROKE_FORCE || t - this.at < STROKE_GAP_MS) return
-    if (g > 1 && this.upDown > this.all / 2 !== this.upright) return
+    if (g > 1 && this.upright !== undefined && this.upDown > this.all / 2 !== this.upright) return
     if (this.last && dot(this.last, way) > -0.3 * force * size(this.last)) {
       // Still the same stroke. Where it is strongest says best which way it goes.
       if (force > size(this.last)) this.last = way
@@ -138,6 +140,20 @@ class Rub implements Gesture {
         this.progress = Math.min(1, this.progress + 1 / this.strokes)
       }
     }
+  }
+}
+
+/** Touch version of shaking in any direction. */
+class RubAnywhere implements Gesture {
+  private readonly ways: Rub[]
+  constructor(strokes?: number) {
+    this.ways = [new Rub('x', strokes), new Rub('y', strokes)]
+  }
+  get progress() {
+    return Math.max(...this.ways.map((w) => w.progress))
+  }
+  touch(e: Touch) {
+    for (const w of this.ways) w.touch(e)
   }
 }
 
@@ -305,6 +321,7 @@ export function gestureFor(movement: Movement, canMove: boolean, times?: number)
   switch (movement) {
     case 'shake-sideways': return canMove ? new Strokes(false, times) : new Rub('x', times)
     case 'shake-up-down': return canMove ? new Strokes(true, times) : new Rub('y', times)
+    case 'shake': return canMove ? new Strokes(undefined, times) : new RubAnywhere(times)
     case 'tip': return canMove ? new Tip() : new Hold()
     case 'raise': return canMove ? new Raise() : new Swipe(true)
     case 'cut-across': return new Swipes('x', times)
