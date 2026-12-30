@@ -2,9 +2,9 @@ import { shuffle } from '../../shared/maths'
 import { type Code, decode, encode, type Drink, type Extra, PLAIN, ROW_NAMES, ROWS } from './drinks'
 
 /** The most orders that anyone can take at once. */
-export const MOST = 5
+export const MOST = 6
 /** Points for a tray, by how many of its drinks are right. Wrong ones cost nothing. */
-export const POINTS = [0, 1, 3, 6, 10, 15]
+export const POINTS = [0, 1, 3, 6, 10, 15, 21]
 /** More than anyone can get through. */
 const ORDERS = 120
 

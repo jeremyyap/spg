@@ -8,23 +8,28 @@ import { type Code, decode, encode, type Drink, PLAIN } from './drinks'
 /** How far apart the drinks stand, from side to side and from front to back. */
 const APART = { x: 1.72, pair: 2.5, z: 2.15 }
 const TRAY_H = 0.16
-/** A tray for two rows, and a long one for a part of the TV that is wide and low. */
-const TRAYS = { square: { w: 5.5, d: 4.25, needs: 4.55 }, long: { w: 9, d: 2.75, needs: 3.05 } }
+/** A tray for two rows, and a long one for a part of the TV that is wide and low. Six drinks need bigger ones. */
+const TRAYS = {
+  square: { w: 5.5, d: 4.25, needs: 4.55, z: APART.z }, long: { w: 9, d: 2.75, needs: 3.05, z: 0 },
+  square6: { w: 5.6, d: 4.9, needs: 5.2, z: 2.75 }, long6: { w: 10.7, d: 2.75, needs: 3.05, z: 0 },
+}
 type Kind = keyof typeof TRAYS
 /** Drinks land from this high up. */
 const DROP = 2.6
 const DROP_S = 0.32
 
+const isLong = (kind: Kind) => kind === 'long' || kind === 'long6'
+
 /** Where drink `k` goes on a tray for `count`. The first row is at the back. */
 function spotOf(k: number, count: number, kind: Kind): { x: number; z: number } {
-  if (kind === 'long') return { x: (k - (count - 1) / 2) * APART.x, z: -0.3 }
-  // Never more than two at the back, so that their names stay short enough not to cover the front row.
-  const back = count > 3 ? 2 : count
+  if (isLong(kind)) return { x: (k - (count - 1) / 2) * APART.x, z: -0.3 }
+  // Two at the back leave room for wide names, which don't cover the front row. Six have more space between the rows.
+  const back = count > 5 ? 3 : count > 3 ? 2 : count
   const front = count - back
   const inBack = k < back
   const [n, of] = inBack ? [k, back] : [k - back, front]
   // Names go in front of the drinks, so everything stands a little further back.
-  return { x: (n - (of - 1) / 2) * (of === 2 ? APART.pair : APART.x), z: (front ? (inBack ? -0.5 : 0.5) * APART.z : 0) - (front ? 0.55 : 0.42) }
+  return { x: (n - (of - 1) / 2) * (of === 2 ? APART.pair : APART.x), z: (front ? (inBack ? -0.5 : 0.5) * TRAYS[kind].z : 0) - (front ? 0.55 : 0.42) }
 }
 
 const LIQUID = {
@@ -183,7 +188,7 @@ function build() {
   const marbleMap = marble()
   marbleMap.anisotropy = 8
   return {
-    trays: { square: roundedTray(TRAYS.square), long: roundedTray(TRAYS.long) },
+    trays: { square: roundedTray(TRAYS.square), long: roundedTray(TRAYS.long), square6: roundedTray(TRAYS.square6), long6: roundedTray(TRAYS.long6) },
     table: new THREE.BoxGeometry(26, 0.3, 14).translate(0, -0.15, 7 + EDGE),
     room: new THREE.PlaneGeometry(40, 9),
     ground: new THREE.PlaneGeometry(40, 8).rotateX(-Math.PI / 2).translate(0, -1.45, WALL + 4),
@@ -289,6 +294,8 @@ class Table implements Place {
   private readonly floor: THREE.Mesh
   private readonly rim: THREE.Mesh
   private kind: Kind = 'square'
+  /** Whether it needs a tray for six. This stays until the next tray, so that nothing jumps while the camera looks at it. */
+  six = false
   count = 0
   /** Where each drink's name goes, in this part of the screen, and how many pixels a drink's width is worth. */
   readonly spots: { x: number; y: number }[] = []
@@ -329,7 +336,7 @@ class Table implements Place {
 
   /** Whether drink `k` has more room beside it than usual. */
   roomy(k: number) {
-    return this.kind === 'square' && (this.count === 2 || (this.count > 3 && (k < 2 || this.count === 4)))
+    return !isLong(this.kind) && (this.count === 2 || this.count === 4 || (this.count === 5 && k < 2))
   }
 
   spot(k: number) {
@@ -340,6 +347,7 @@ class Table implements Place {
   lay(count: number) {
     this.clear()
     this.count = count
+    this.six = count > 5
     for (let k = 0; k < count; k++) {
       const ring = new THREE.Mesh(shared().ring, shared().ringMaterial)
       const { x, z } = this.spot(k)
@@ -435,7 +443,8 @@ export class KopiScene extends SplitScene<Table> {
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
     // The whole tray has to fit in what is left, from above it to its front edge.
     const fits = (k: Kind) => Math.min(w / (TRAYS[k].w + 0.5), Math.max(80, h - top - bottom) / TRAYS[k].needs)
-    const kind = !won && fits('long') > fits('square') ? 'long' : 'square'
+    const [square, long]: Kind[] = table.six ? ['square6', 'long6'] : ['square', 'long']
+    const kind = !won && fits(long) > fits(square) ? long : square
     table.use(kind)
     const px = fits(kind) * (won ? 0.72 : 1)
     const up = won ? 0 : smooth(clamp(table.up * 1.02))
