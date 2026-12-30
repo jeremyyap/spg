@@ -1,7 +1,7 @@
 import './kopi.css'
 import { el } from '../../shared/dom'
 import { svg } from '../../shared/svg'
-import { decode, nameOf, partsOf, wordFor, wordsOf, type Code, type Row, type Word } from './drinks'
+import { decode, nameOf, partsOf, wordFor, type Code, type Row, type Word } from './drinks'
 
 const cup = (color: string) =>
   `<path d="M14 20h56l-8 58H22z" fill="${color}"/><path d="M68 32c22-3 22 28-2 28" fill="none" stroke-width="6"/>`
@@ -90,9 +90,6 @@ export function bubble(code: Code): HTMLElement {
 /** A drink's name, which never breaks in the middle of a word such as "Kopi-O" or "siew dai". */
 export const named = (code: Code): Node[] =>
   partsOf(decode(code)).flatMap((p, i) => [...(i ? [document.createTextNode(' ')] : []), el('span', { class: 'ko-word' }, p)])
-
-/** The words of an order that aren't in `known` yet. */
-export const newWords = (code: Code, known: ReadonlySet<string>) => wordsOf(decode(code)).filter((w) => !known.has(w.text))
 
 export function tick(right: boolean): HTMLElement {
   const m = el('span', { class: `ko-tick ${right ? 'right' : 'wrong'}`, role: 'img', 'aria-label': right ? 'Right' : 'Wrong' })

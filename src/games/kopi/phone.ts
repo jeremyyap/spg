@@ -4,7 +4,7 @@ import { TOO_SOON_MS } from '../../phone/round'
 import { el } from '../../shared/dom'
 import { svg } from '../../shared/svg'
 import type { Synth } from '../../shared/synth'
-import { bubble, BUTTONS, customer, DINOSAUR, labelFor, madeRow, meaning, newWords } from './art'
+import { bubble, BUTTONS, customer, DINOSAUR, labelFor, madeRow, meaning } from './art'
 import { type Code, decode, type Drink, encode, isDinosaur, nameOf, PLAIN, type Row, wordsOf } from './drinks'
 import type { KopiPhoneMsg, KopiTvMsg, TrayMade } from './messages'
 import { judge, MOST, orderList, POINTS, shapes } from './rules'
@@ -94,7 +94,7 @@ class Counter {
     private readonly sound: Synth,
     private readonly orders: Orders,
     private readonly tell: (m: KopiPhoneMsg) => void,
-    /** The practice explains every word every time, and says how each tray went. */
+    /** Only the practice shows what the words mean, and says how each tray went. */
     private readonly practice = false,
   ) {
     ;({ at: this.at, held: this.held, making: this.making, done: this.done } = orders)
@@ -116,14 +116,13 @@ class Counter {
     const { at, held, list } = this
     const n = at + held - 1
     const order = list[n]
-    const known = new Set(this.practice ? [] : list.slice(0, n).flatMap((c) => wordsOf(decode(c)).map((w) => w.text)))
     const say = bubble(order)
     const more = press('ko-more', 'One more order', () => this.more())
     this.root.replaceChildren(
       el('div', { class: 'ko-top' }, el('span', {}, `Order ${held}`), el('span', {}, `${POINTS[held]} ${held > 1 ? 'points' : 'point'} if right`)),
-      el('div', { class: 'ko-order' }, say, customer(n + this.orders.first), el('ul', { class: 'ko-words' }, ...newWords(order, known).map(meaning),
-        // The practice gives the dinosaur's ice away. In the game, everyone has to remember it.
-        ...(this.practice && isDinosaur(decode(order)) ? [meaning({ row: 'ice', value: 'yes' })] : []))),
+      el('div', { class: 'ko-order' }, say, customer(n + this.orders.first), ...(this.practice ? [el('ul', { class: 'ko-words' }, ...wordsOf(decode(order)).map(meaning),
+        // This gives the dinosaur's ice away. In the game, everyone has to remember it.
+        ...(isDinosaur(decode(order)) ? [meaning({ row: 'ice', value: 'yes' })] : []))] : [])),
       ...(this.note ? [this.note] : []),
       el('div', { class: 'pad ko-go' }, ...(held < MOST ? [more] : []), press('main', held > 2 ? `Make all ${held}` : held > 1 ? 'Make both' : 'Make it', () => this.make())))
     say.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.04)', offset: 0.6 }, { transform: 'none' }], { duration: 200 })
