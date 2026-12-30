@@ -3,7 +3,7 @@ import { PLAY_SECONDS } from '../../shared/format'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
-import { face } from '../../tv/players'
+import { PlayerLabels } from '../../tv/labels'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { arrows, cue, WORDS } from './cue'
@@ -40,16 +40,18 @@ interface Cook {
   opposites: number
 }
 
-interface Label { root: HTMLElement; score: HTMLElement; arrow: HTMLElement; cue: HTMLElement; pop: HTMLElement }
+/** What to do and how it went, over one grill. */
+interface Hints { arrow: HTMLElement; cue: HTMLElement; pop: HTMLElement }
 
 /** What practice and the real thing share: a grill for everyone, cooking at its own pace. */
 abstract class Grilling {
   protected readonly cooks: Cook[]
-  protected readonly labels: Label[] = []
+  protected readonly labels: PlayerLabels
+  protected readonly hints: Hints[]
   /** Where everyone is: which slice, and how many flips it has had. */
   protected readonly at: { slice: number; flip: number }[]
   /** Goes over the scene: a name, what to do and how it went, for each grill. */
-  readonly live = el('div', { class: 'grills' })
+  readonly live: HTMLElement
   private readonly sizzle: (gain: number) => void
 
   constructor(
@@ -60,15 +62,13 @@ abstract class Grilling {
   ) {
     this.cooks = seats.map(() => ({ step: 0, sideAt: Infinity, told: false, plan: { move: 'lift', at: Infinity }, burnt: false, opposites: 0 }))
     this.at = seats.map(() => ({ slice: 0, flip: 0 }))
-    for (const s of seats) {
-      const score = el('b', {}, '')
-      const arrow = el('div', { class: 'arrow' })
-      const cueBox = el('div', { class: 'cue-box' })
-      const pop = el('div', { class: 'pop' })
-      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, face(s), el('span', {}, s.name), score), arrow, cueBox, pop)
-      this.labels.push({ root: label, score, arrow, cue: cueBox, pop })
-      this.live.append(label)
-    }
+    this.labels = new PlayerLabels(seats)
+    this.live = this.labels.root
+    this.hints = seats.map((_, i) => {
+      const hints = { arrow: el('div', { class: 'arrow' }), cue: el('div', { class: 'cue-box' }), pop: el('div', { class: 'pop' }) }
+      this.labels.add(i, hints.arrow, hints.cue, hints.pop)
+      return hints
+    })
     this.sizzle = sound.sizzle(0.18)
     scene.setCues(true)
   }
@@ -108,11 +108,11 @@ abstract class Grilling {
     if (this.wanted(i) === 'lift') {
       at.slice++
       at.flip = 0
-      this.scene.grill(i).serve(move, done, this.kind(i))
+      this.scene.place(i).serve(move, done, this.kind(i))
       this.nextSide(i, SERVE_MS)
     } else {
       at.flip++
-      this.scene.grill(i).flip(move, done)
+      this.scene.place(i).flip(move, done)
       this.nextSide(i, FLIP_MS)
     }
   }
@@ -120,9 +120,9 @@ abstract class Grilling {
   protected stopCooking() {
     this.sizzle(0)
     this.scene.setCues(false)
-    this.labels.forEach((l) => {
-      l.cue.replaceChildren()
-      l.arrow.replaceChildren()
+    this.hints.forEach((h) => {
+      h.cue.replaceChildren()
+      h.arrow.replaceChildren()
     })
   }
 
@@ -132,14 +132,14 @@ abstract class Grilling {
     c.step++
     c.sideAt = performance.now() + ms
     c.told = c.burnt = false
-    this.labels[i].arrow.replaceChildren()
+    this.hints[i].arrow.replaceChildren()
     this.hold(i)
     if (this.seats[i].bot && ms < Infinity) this.planBot(i)
   }
 
   private hold(i: number, ms?: number) {
     this.cooks[i].heldMs = ms
-    this.scene.grill(i).holding = ms !== undefined
+    this.scene.place(i).holding = ms !== undefined
   }
 
   /** A beginner: often late, and sometimes the wrong way. It gets about 28 points in a minute. */
@@ -203,15 +203,15 @@ abstract class Grilling {
   protected cook(ring: boolean) {
     this.cooks.forEach((c, i) => {
       const now = performance.now()
-      const grill = this.scene.grill(i)
+      const grill = this.scene.place(i)
       if (now < c.sideAt) return grill.setRing()
       if (!c.told) {
         c.told = true
         if (!this.seats[i].bot) this.tellSide(i)
         const move = this.wanted(i)
         const picture = arrows(move)
-        this.labels[i].arrow.replaceChildren(picture)
-        this.labels[i].cue.replaceChildren(cue(move))
+        this.hints[i].arrow.replaceChildren(picture)
+        this.hints[i].cue.replaceChildren(cue(move))
         picture.animate([{ transform: 'scale(.7)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' })
       }
       const { early, perfect, late, burnt } = this.timing(i)
@@ -231,7 +231,7 @@ abstract class Grilling {
   }
 
   protected pop(i: number, text: string, verdict: Verdict, correct: boolean) {
-    const { pop } = this.labels[i]
+    const { pop } = this.hints[i]
     pop.textContent = text
     pop.className = `pop ${correct ? verdict : 'wrong'}`
     pop.getAnimations().forEach((a) => a.cancel())
@@ -247,18 +247,15 @@ abstract class Grilling {
 
   /** Fits the grills between these two heights on the screen. */
   protected layout(top: number, bottom: number) {
-    this.scene.setArea({ x: 0, y: top, w: innerWidth, h: bottom - top })
+    this.labels.fit(this.scene, top, bottom)
     const u = Math.min(innerWidth / 100, innerHeight * 0.0178)
-    this.labels.forEach(({ root, arrow, cue, pop }, i) => {
+    this.hints.forEach(({ arrow, cue, pop }, i) => {
       const r = this.scene.rect(i)
-      const { x, y, size } = this.scene.meat(i)
+      const { x, y, size } = this.scene.place(i).spot
       arrow.style.transform = `translate(${x}px, ${y}px) scale(${size / 100})`
       cue.style.scale = pop.style.scale = String(cardScale(r, u))
       // Next to the name if there is room, and otherwise below it.
       pop.classList.toggle('below', isNarrow(r, u))
-      root.style.transform = `translate(${r.x}px, ${r.y}px)`
-      root.style.width = `${r.w}px`
-      root.style.height = `${r.h}px`
     })
   }
 }
@@ -276,7 +273,7 @@ export class BakKwaPractice extends Grilling implements TutorialInfo {
 
   constructor(...args: ConstructorParameters<typeof Grilling>) {
     super(...args)
-    this.labels.forEach((l) => l.cue.append(el('div', { class: 'cue ready' }, el('b', {}, 'Words facing you'))))
+    this.hints.forEach((h) => h.cue.append(el('div', { class: 'cue ready' }, el('b', {}, 'Words facing you'))))
     this.seats.forEach((_, i) => this.nextSide(i, READ_MS))
   }
 
@@ -286,14 +283,14 @@ export class BakKwaPractice extends Grilling implements TutorialInfo {
     this.pop(i, correct ? SAYS[verdict] : `That was ${plainWord(move)}`, verdict, correct)
     const done = this.cooked(i, ms)
     if (!correct) {
-      this.scene.grill(i).flip(move, done)
+      this.scene.place(i).flip(move, done)
       return this.nextSide(i, FLIP_MS)
     }
     this.next(i, move, done)
     // One slice is enough for a bot.
     if (!this.seats[i].bot || !this.at[i].slice) return
     this.nextSide(i, Infinity)
-    this.labels[i].cue.replaceChildren(el('div', { class: 'cue ready' }, el('b', {}, 'Ready')))
+    this.hints[i].cue.replaceChildren(el('div', { class: 'cue ready' }, el('b', {}, 'Ready')))
   }
 
   update() {
@@ -330,8 +327,8 @@ export class BakKwa extends Grilling implements Minigame {
     this.hud = el('div', { class: 'hud' }, this.live, this.bar.root)
     root.append(this.hud)
     seats.forEach((_, i) => {
-      scene.grill(i).place(this.kind(i))
-      this.labels[i].score.textContent = '0'
+      scene.place(i).place(this.kind(i))
+      this.labels.score(i, 0)
       this.nextSide(i, 0)
     })
     sound.gong()
@@ -345,7 +342,7 @@ export class BakKwa extends Grilling implements Minigame {
     const done = this.cooked(i, ms)
     turn.score += points
     if (verdict === 'perfect' && correct) turn.perfects++
-    this.labels[i].score.textContent = String(turn.score)
+    this.labels.score(i, turn.score)
     const text = correct ? SAYS[verdict] : `Not ${plainWord(move)}!`
     this.pop(i, points ? `${text} +${points}` : text, verdict, correct)
     this.next(i, move, done)

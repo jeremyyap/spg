@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
+import { SplitScene, type View } from '../../tv/split'
+import { damp } from '../../tv/stage'
 import { arrange } from './arrange'
 import { DESIGNS, isPicture, type DesignId } from './designs'
 import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
@@ -71,7 +72,7 @@ interface Bowl {
 }
 
 /** One guest's place: a tablecloth in their colour, a plate and its prep bowls. */
-class Place {
+class Plate {
   readonly group = new THREE.Group()
   private readonly boxes: THREE.InstancedMesh
   private readonly balls: THREE.InstancedMesh
@@ -91,9 +92,6 @@ class Place {
   private mixed = 0
   force = 0
   private energy = 0
-  /** On screen, in pixels from the top left. */
-  readonly rect: Rect = { x: 0, y: 0, w: 0, h: 0 }
-  placed = false
 
   constructor(color: string) {
     const add = (g: THREE.BufferGeometry, m: THREE.Material, x = 0, y = 0, z = 0) => {
@@ -414,56 +412,33 @@ const rimInk = lambert(0xd7232b)
 const SAMPLE: IngredientId[] = ['fish', 'carrot', 'radish', 'cucumber', 'pomelo', 'peanuts', 'crackers', 'coriander']
 
 /** Draws every place in its own part of the screen. */
-export class LoHeiScene implements PartyScene {
-  private readonly scene = new THREE.Scene()
-  private readonly camera = new THREE.PerspectiveCamera(28, 1, 0.5, 90)
-  private places: Place[] = []
-  private area: Rect = { x: 0, y: 0, w: 1, h: 1 }
-  private winner = -1
+export class LoHeiScene extends SplitScene<Plate> {
   private centreGap = 0
   private gap = 0
   private tall = 0
+  private tallness = 0
   private ring = 0
   private wide = 0
-  private spin = 0
   private above = 0
   private height = 0
 
-  constructor(private readonly renderer: THREE.WebGLRenderer) {
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9c9b4, 2.1))
-    const sun = new THREE.DirectionalLight(0xfff3dc, 1.9)
-    sun.position.set(-4.5, 9, 4)
-    sun.castShadow = true
-    sun.shadow.mapSize.set(1024, 1024)
-    Object.assign(sun.shadow.camera, { left: -5.5, right: 5.5, top: 5.5, bottom: -5.5, near: 1, far: 22 })
-    sun.shadow.normalBias = 0.03
-    this.scene.add(sun)
+  constructor(renderer: THREE.WebGLRenderer) {
+    super(renderer)
+    this.addDaylight(5.5)
   }
 
-  setPlaces(colors: string[]) {
-    for (const p of this.places) {
-      this.scene.remove(p.group)
-      p.dispose()
-    }
-    this.places = []
-    this.winner = -1
+  protected make(color: string) {
+    return new Plate(color)
+  }
+
+  override setPlaces(colors: string[]) {
+    super.setPlaces(colors)
     this.centreGap = this.tall = this.ring = this.above = 0
-    colors.forEach((c) => this.addPlace(c))
-  }
-
-  private addPlace(color: string) {
-    const p = new Place(color)
-    this.places.push(p)
-    this.scene.add(p.group)
   }
 
   showSample() {
     this.setPlaces(['#d7232b'])
     for (const id of SAMPLE) this.add(0, id, 'plate')
-  }
-
-  setArea(area: Rect) {
-    this.area = area
   }
 
   /** Moves the plates away from the middle, by a fraction of a place's height. */
@@ -503,63 +478,27 @@ export class LoHeiScene implements PartyScene {
     this.places.forEach((p) => p.emptyBowls())
   }
 
-  showWinner(i: number) {
-    this.winner = i
-    this.spin = 0
-  }
-
-  rect(i: number): Rect {
-    return this.places[i].rect
-  }
-
   /** Whether a place is in the lower of two rows. */
   isLower(i: number) {
-    return this.target(i).row > 0
+    return this.cell(i).row > 0
   }
 
-  private target(i: number) {
-    const c = cell(this.area, this.places.length, i)
-    // 1 for a place right above or below the middle, 0.5 for one beside it.
-    return { ...c, side: Math.max(0, 1 - Math.abs(c.col + 0.5 - c.cols / 2)) }
-  }
-
-  private tallness = 0
-
-  update(dt: number) {
-    const { W, H } = beginFrame(this.renderer)
+  override update(dt: number) {
     this.gap = damp(this.gap, this.centreGap, 5, dt)
     this.tallness = damp(this.tallness, this.tall, 4, dt)
     this.wide = damp(this.wide, this.ring, 4, dt)
     this.height = damp(this.height, this.above, 4, dt)
-    this.spin += dt
-
-    // The winner is drawn last, so that it grows over the others.
-    const order = this.places.map((_, i) => i).sort((a, b) => Number(a === this.winner) - Number(b === this.winner))
-    for (const i of order) {
-      const p = this.places[i]
-      const cell = this.target(i)
-      const won = i === this.winner
-      const to = won ? { x: 0, y: 0, w: W, h: H } : cell
-      const rate = p.placed ? 6 : 1e6
-      for (const k of ['x', 'y', 'w', 'h'] as const) p.rect[k] = damp(p.rect[k], to[k], rate, dt)
-      p.placed = true
-      p.update(dt, this.camera.quaternion)
-
-      for (const q of this.places) q.group.visible = q === p
-      const shift = !won && cell.rows > 1 ? (cell.row ? -1 : 1) * this.gap * cell.side : 0
-      // Names sit in the top corner of upper places and the bottom corner of lower ones.
-      const name = won ? 0 : Math.min(0.12, (NAME_HEIGHT * Math.min(W / 100, H * 0.0178)) / p.rect.h)
-      this.draw(p.rect, H, shift, won, cell.row ? name : -name)
-    }
+    super.update(dt)
   }
 
-  private draw(r: Rect, screenH: number, shift: number, won: boolean, clear: number) {
-    const x = Math.round(r.x)
-    const y = Math.round(r.y)
-    const w = Math.max(1, Math.round(r.x + r.w) - x)
-    const h = Math.max(1, Math.round(r.y + r.h) - y)
-    this.renderer.setViewport(x, screenH - y - h, w, h)
-    this.renderer.setScissor(x, screenH - y - h, w, h)
+  protected draw(_: Plate, { i, rect, w, h, u, won }: View) {
+    const { row, rows, col, cols } = this.cell(i)
+    // 1 for a place right above or below the middle, 0.5 for one beside it.
+    const side = Math.max(0, 1 - Math.abs(col + 0.5 - cols / 2))
+    const shift = !won && rows > 1 ? (row ? -1 : 1) * this.gap * side : 0
+    // Names sit in the top corner of upper places and the bottom corner of lower ones.
+    const name = won ? 0 : Math.min(0.12, (NAME_HEIGHT * u) / rect.h)
+    const clear = row ? name : -name
 
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
     const aspect = w / h
@@ -567,16 +506,12 @@ export class LoHeiScene implements PartyScene {
     const tall = this.tallness
     const wide = won ? 0.65 : this.wide
     const distance = Math.max((2.3 + wide * 1.05 + tall * 0.3) / (tan * aspect), (1.95 + wide * 0.85 + tall * 0.4 + this.height * 0.16) / tan / (1 - Math.abs(clear) * 0.7)) * (1 + Math.abs(shift) * 1.3)
-    const pitch = won ? 0.72 : 0.92 - tall * 0.12 + this.height * 0.24
-    const yaw = won ? Math.sin(this.spin * 0.35) * 0.5 : 0
-    const at = new THREE.Vector3(won ? -1.75 * Math.min(1, aspect / 1.7) : 0, 0.2 + tall * 0.45, won ? 0 : wide * 0.24)
-    const d = won ? distance * 1.08 : distance
     this.camera.aspect = aspect
-    this.camera.position.set(
-      at.x + Math.sin(yaw) * Math.cos(pitch) * d,
-      at.y + Math.sin(pitch) * d,
-      at.z + Math.cos(yaw) * Math.cos(pitch) * d)
-    this.camera.lookAt(at)
+    this.lookAt(new THREE.Vector3(won ? -1.75 * Math.min(1, aspect / 1.7) : 0, 0.2 + tall * 0.45, won ? 0 : wide * 0.24), {
+      pitch: won ? 0.72 : 0.92 - tall * 0.12 + this.height * 0.24,
+      yaw: won ? Math.sin(this.wonFor * 0.35) * 0.5 : 0,
+      distance: won ? distance * 1.08 : distance,
+    })
     const move = shift + clear * 0.42
     if (move) this.camera.setViewOffset(w, h, 0, move * h, w, h)
     else this.camera.clearViewOffset()

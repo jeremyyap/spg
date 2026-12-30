@@ -65,7 +65,9 @@
 .results .first td { font-weight: 900; font-size: 1.15em; }
 .results .hint { margin: calc(var(--u) * -.5) 0 calc(var(--u) * 1); color: var(--quiet); font-size: .9em; }
 
-/* A guest's part of the screen. Everything on it is placed from its corners. */
+/* Around every guest's part of a split screen. See labels.ts. Everything on it is placed from its corners. */
+/* The frames go over the whole screen. */
+.labels { position: fixed; inset: 0; pointer-events: none; }
 .label { position: absolute; left: 0; top: 0; border: calc(var(--u) * .14) solid var(--paper); pointer-events: none; }
 .name {
   position: absolute; left: 0; top: 0; --face: calc(var(--u) * 3.6); display: flex; align-items: center; gap: .5em; max-width: 100%;
@@ -114,7 +116,6 @@
 .games button:focus-visible { outline: calc(var(--u) * .3) solid var(--red); }
 
 /* Bak Flip */
-.grills { position: fixed; inset: 0; pointer-events: none; }
 .cue-box { transform-origin: bottom; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * .5); display: flex; justify-content: center; }
 /* Moved to the middle of the meat, which is 100 wide in here. */
 .arrow { position: absolute; z-index: 1; left: 0; top: 0; width: 0; height: 0; }

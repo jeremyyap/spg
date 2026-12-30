@@ -48,15 +48,21 @@ export function createRenderer(canvas: HTMLCanvasElement) {
   return renderer
 }
 
-/** Fills a place with its player's colour. After this, only that part of the screen is drawn on. */
-export function fillPlace(renderer: THREE.WebGLRenderer, r: Rect, color: THREE.ColorRepresentation) {
-  const H = renderer.domElement.clientHeight
+/** Draws on this part of the screen from now on, and leaves the rest alone. Returns its size in whole pixels. */
+export function drawIn(renderer: THREE.WebGLRenderer, r: Rect) {
   const x = Math.round(r.x)
   const y = Math.round(r.y)
   const w = Math.max(1, Math.round(r.x + r.w) - x)
   const h = Math.max(1, Math.round(r.y + r.h) - y)
+  const up = renderer.domElement.clientHeight - y - h
+  renderer.setViewport(x, up, w, h)
+  renderer.setScissor(x, up, w, h)
+  return { w, h }
+}
+
+/** Fills the part of the screen that is being drawn on. */
+export function fill(renderer: THREE.WebGLRenderer, color: THREE.ColorRepresentation) {
   const before = renderer.getClearColor(new THREE.Color())
-  renderer.setScissor(x, H - y - h, w, h)
   renderer.setClearColor(color)
   renderer.clear()
   renderer.setClearColor(before)
@@ -73,4 +79,14 @@ export function beginFrame(renderer: THREE.WebGLRenderer) {
   renderer.clear()
   renderer.setScissorTest(true)
   return { W, H }
+}
+
+/** A square picture, painted once, for the materials of a scene. */
+export function paint(size: number, draw: (c: CanvasRenderingContext2D, n: number) => void) {
+  const canvas = document.createElement('canvas')
+  canvas.width = canvas.height = size
+  draw(canvas.getContext('2d')!, size)
+  const t = new THREE.CanvasTexture(canvas)
+  t.colorSpace = THREE.SRGBColorSpace
+  return t
 }

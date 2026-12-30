@@ -2,7 +2,7 @@ import { el } from '../../shared/dom'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
-import { face } from '../../tv/players'
+import { PlayerLabels } from '../../tv/labels'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
 import { isPicture, pickDesigns } from './designs'
@@ -36,7 +36,9 @@ export class LoHei implements Minigame {
   private prompt = -1
   private promptAt = 0
 
-  private readonly labels: { root: HTMLElement; score: HTMLElement; now: HTMLElement }[] = []
+  private readonly labels: PlayerLabels
+  /** What each guest is working on. */
+  private readonly making: HTMLElement[]
   private readonly card = el('div', { class: 'prompt' })
   private readonly notice = el('div', { class: 'call' })
   private readonly bar: GameBar
@@ -51,17 +53,16 @@ export class LoHei implements Minigame {
     private readonly onDone: (results: Result[]) => void,
   ) {
     this.bar = new GameBar(sound)
-    this.hud = el('div', { class: 'hud' }, this.bar.root, this.card, this.notice)
+    this.labels = new PlayerLabels(seats)
+    this.making = seats.map(() => el('div', { class: 'making' }))
+    this.hud = el('div', { class: 'hud' }, this.labels.root, this.bar.root, this.card, this.notice)
     this.tallies = seats.map(() => ({ prepared: 0, plated: 0, tapMs: 0 }))
     this.platedPrompts = seats.map(() => new Set())
     this.bots = seats.map(() => ({ next: 1500 + Math.random() * 1200, tap: 0 }))
-    for (const s of seats) {
-      const score = el('b', {}, '0')
-      const now = el('div', { class: 'making' })
-      const label = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, face(s), el('span', {}, s.name), score), now)
-      this.labels.push({ root: label, score, now })
-      this.hud.prepend(label)
-    }
+    seats.forEach((_, i) => {
+      this.labels.score(i, 0)
+      this.labels.add(i, this.making[i])
+    })
     root.append(this.hud)
     this.enter('prep')
   }
@@ -116,14 +117,13 @@ export class LoHei implements Minigame {
   }
 
   private showScore(i: number) {
-    const { score } = this.labels[i]
-    score.textContent = String(this.tallies[i].prepared + this.tallies[i].plated)
-    score.animate([{ transform: 'scale(1.6)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
+    const score = this.tallies[i].prepared + this.tallies[i].plated
+    this.labels.score(i, score).animate([{ transform: 'scale(1.6)' }, { transform: 'none' }], { duration: 220, easing: 'ease-out' })
   }
 
   /** The small picture of what this guest is working on. */
   private showMaking(i: number) {
-    this.labels[i].now.replaceChildren(picture(this.list[this.tallies[i].prepared % this.list.length]))
+    this.making[i].replaceChildren(picture(this.list[this.tallies[i].prepared % this.list.length]))
   }
 
   resume(id: string) {
@@ -219,7 +219,7 @@ export class LoHei implements Minigame {
         break
       case 'tray':
         this.bar.title('Plate')
-        this.labels.forEach((l) => l.now.replaceChildren())
+        this.making.forEach((m) => m.replaceChildren())
         this.call('Now plate them', 'Tap what you see here.')
         this.scene.setCentreGap(0.15)
         this.toPhones((s) => this.send(s.id, { t: 'tray', tray: this.plating.tray }))
@@ -299,14 +299,8 @@ export class LoHei implements Minigame {
 
   private layout() {
     const bar = this.bar.root.offsetHeight
-    this.scene.setArea({ x: 0, y: bar, w: innerWidth, h: innerHeight - bar })
-    this.labels.forEach(({ root }, i) => {
-      const r = this.scene.rect(i)
-      root.style.transform = `translate(${r.x}px, ${r.y}px)`
-      root.style.width = `${r.w}px`
-      root.style.height = `${r.h}px`
-      root.classList.toggle('lower', this.scene.isLower(i))
-    })
+    this.labels.fit(this.scene, bar, innerHeight)
+    this.seats.forEach((_, i) => this.labels.lower(i, this.scene.isLower(i)))
     // The question sits where the places meet.
     const middle = `${bar + (innerHeight - bar) / 2}px`
     this.card.style.top = this.notice.style.top = middle

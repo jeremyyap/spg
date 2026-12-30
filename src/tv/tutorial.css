@@ -17,10 +17,10 @@
 .tutorial footer .away { text-decoration: line-through; }
 .tutorial .plain { margin: 0; white-space: nowrap; }
 
-/* The game's own scene shows through the middle, and `.grills` and the like go over it. */
+/* The game's own scene shows through the middle, and `.labels` and the like go over it. */
 .tutorial.live { background: none; padding: calc(var(--u) * 5.4) 0 0; gap: 0; }
 .live .goal { padding: calc(var(--u) * .8); background: var(--paper); font-size: calc(var(--u) * 2.1); }
 .live .bar { z-index: 1; }
 .live footer { padding: calc(var(--u) * .9) calc(var(--u) * 2); background: var(--paper); }
-.live .grills { position: relative; inset: auto; flex: 1; min-height: 0; }
-.live .grills > .label { position: fixed; }
+.live .labels { position: relative; inset: auto; flex: 1; min-height: 0; }
+.live .labels > .label { position: fixed; }

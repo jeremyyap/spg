@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { beginFrame, cell, damp, fillPlace, type PartyScene, type Rect } from '../../tv/stage'
+import { SplitScene, type View } from '../../tv/split'
+import { damp, fill, paint } from '../../tv/stage'
 import { paintBack, paintFront } from './art'
 import { MISPRINTS, type Misprint, type Paper } from './rules'
 
@@ -21,16 +22,6 @@ const SAMPLE = '#0f8a84'
 const DEG = Math.PI / 180
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const smooth = (t: number) => t * t * (3 - 2 * t)
-
-function paint(size: number, draw: (c: CanvasRenderingContext2D, n: number) => void) {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  draw(canvas.getContext('2d')!, size)
-  const t = new THREE.CanvasTexture(canvas)
-  t.colorSpace = THREE.SRGBColorSpace
-  t.anisotropy = 8
-  return t
-}
 
 // ---- Shapes and pictures that every door shares ----
 
@@ -75,12 +66,19 @@ function frameShape() {
   return new THREE.ExtrudeGeometry(s, { depth: 0.006, bevelEnabled: true, bevelSize: 0.004, bevelThickness: 0.004, bevelSegments: 2 })
 }
 
+/** A picture that is seen at an angle, and stays sharp. */
+function sharp(...args: Parameters<typeof paint>) {
+  const t = paint(...args)
+  t.anisotropy = 8
+  return t
+}
+
 function build() {
   const fronts = new Map<Misprint | undefined, THREE.Texture>()
-  for (const m of [undefined, ...MISPRINTS]) fronts.set(m, paint(1024, (c, n) => paintFront(c, n, m)))
+  for (const m of [undefined, ...MISPRINTS]) fronts.set(m, sharp(1024, (c, n) => paintFront(c, n, m)))
   return {
     fronts,
-    back: paint(512, paintBack),
+    back: sharp(512, paintBack),
     diamond: diamond(),
     lantern: lanternShape(),
     cap: new THREE.CylinderGeometry(0.07, 0.085, 0.035, 24),
@@ -92,7 +90,7 @@ function build() {
     box: new THREE.BoxGeometry(1, 1, 1),
     knob: new THREE.SphereGeometry(0.035, 20, 14),
     wall: new THREE.PlaneGeometry(40, 9),
-    plate: paint(256, (c, n) => {
+    plate: sharp(256, (c, n) => {
       c.fillStyle = '#1d3f8f'
       c.fillRect(0, 0, n, n)
       // Drawn tall, because the plate is wide.
@@ -102,7 +100,7 @@ function build() {
       c.textAlign = 'center'
       c.fillText('#08-88', n / 2, n * 0.4, n * 0.86)
     }),
-    shine: paint(256, (c, n) => {
+    shine: sharp(256, (c, n) => {
       c.fillStyle = '#dff2ff14'
       c.fillRect(0, 0, n, n)
       c.fillStyle = '#ffffff40'
@@ -225,7 +223,7 @@ class Door {
 }
 
 /** One player's corridor. The paper in hand stays in front of them, and the doors pass by. */
-class Place {
+class Doorway {
   /** Everything that a mirror would show. */
   readonly group = new THREE.Group()
   private door = new Door()
@@ -250,8 +248,6 @@ class Place {
   /** What the hand is turning towards. */
   aim = 0
   private flipTo = 0
-  readonly rect: Rect = { x: 0, y: 0, w: 0, h: 0 }
-  placed = false
 
   constructor(readonly color: string) {
     const s = shared()
@@ -413,21 +409,19 @@ class Place {
 }
 
 /** Draws every door in its own part of the screen. */
-export class FuScene implements PartyScene {
-  private readonly scene = new THREE.Scene()
+export class FuScene extends SplitScene<Doorway> {
   /** What the mirror shows is this again, with its front to the back. */
-  private readonly world = new THREE.Group()
+  protected override readonly world = new THREE.Group()
   private readonly behind = new THREE.Group()
   private readonly behindColor = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide })
-  private readonly camera = new THREE.PerspectiveCamera(28, 1, 0.05, 60)
-  private places: Place[] = []
-  private area: Rect = { x: 0, y: 0, w: 1, h: 1 }
   /** How much is covered at the top and bottom of every place, in CSS pixels. */
   private covered = { top: 0, bottom: 0 }
-  private winner = -1
   private sample = false
 
-  constructor(private readonly renderer: THREE.WebGLRenderer) {
+  constructor(renderer: THREE.WebGLRenderer) {
+    super(renderer)
+    // The mirror is close to the camera.
+    Object.assign(this.camera, { near: 0.05, far: 60 })
     const s = shared()
     this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9c9b4, 2.2))
     const sun = new THREE.DirectionalLight(0xfff3dc, 1.7)
@@ -450,18 +444,13 @@ export class FuScene implements PartyScene {
     this.scene.add(this.behind)
   }
 
-  setPlaces(colors: string[]) {
-    for (const p of this.places) {
-      this.world.remove(p.group)
-      p.dispose()
-    }
-    this.winner = -1
+  protected make(color: string) {
+    return new Doorway(color)
+  }
+
+  override setPlaces(colors: string[]) {
+    super.setPlaces(colors)
     this.sample = false
-    this.places = colors.map((c) => {
-      const p = new Place(c)
-      this.world.add(p.group)
-      return p
-    })
   }
 
   showSample() {
@@ -470,49 +459,17 @@ export class FuScene implements PartyScene {
     this.sample = true
   }
 
-  setArea(area: Rect) {
-    this.area = area
-  }
-
   setCovered(top: number, bottom: number) {
     this.covered = { top, bottom }
   }
 
-  place(i: number) {
-    return this.places[i]
-  }
-
-  rect(i: number) {
-    return this.places[i].rect
-  }
-
-  showWinner(i: number) {
-    this.winner = i
+  override showWinner(i: number) {
+    super.showWinner(i)
     this.places[i].finish()
   }
 
-  update(dt: number) {
-    const { W, H } = beginFrame(this.renderer)
-    const order = this.places.map((_, i) => i).sort((a, b) => Number(a === this.winner) - Number(b === this.winner))
-    for (const i of order) {
-      const p = this.places[i]
-      const won = i === this.winner
-      const to = won ? { x: 0, y: 0, w: W, h: H } : cell(this.area, this.places.length, i)
-      for (const k of ['x', 'y', 'w', 'h'] as const) p.rect[k] = damp(p.rect[k], to[k], p.placed ? 6 : 1e6, dt)
-      p.placed = true
-      p.update(dt)
-      for (const q of this.places) q.group.visible = q === p
-      this.draw(p, H, won)
-    }
-  }
-
-  private draw({ rect: r, mirror, color }: Place, screenH: number, won: boolean) {
-    const x = Math.round(r.x)
-    const y = Math.round(r.y)
-    const w = Math.max(1, Math.round(r.x + r.w) - x)
-    const h = Math.max(1, Math.round(r.y + r.h) - y)
-    this.renderer.setViewport(x, screenH - y - h, w, h)
-    fillPlace(this.renderer, r, color)
+  protected draw({ mirror, color }: Doorway, { w, h, won }: View) {
+    fill(this.renderer, color)
     this.behindColor.color.set(color).multiplyScalar(0.8)
 
     const { camera } = this

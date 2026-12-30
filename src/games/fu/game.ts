@@ -4,7 +4,7 @@ import { PLAY_SECONDS } from '../../shared/format'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat } from '../../tv/minigame'
-import { face } from '../../tv/players'
+import { PlayerLabels } from '../../tv/labels'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { example } from './art'
@@ -42,13 +42,14 @@ interface Player {
 /** A beginner. It gets a bit over 20 points in a minute. */
 interface BotPlan { from: number; to: number; start: number; end: number; tipAt: number; swipe: boolean }
 
-interface Label { root: HTMLElement; score: HTMLElement; cue: HTMLElement; pop: HTMLElement }
-
 /** What practice and the real thing share: a door for everyone, and paper after paper. */
 abstract class Hanging {
   protected readonly players: Player[]
-  protected readonly labels: Label[] = []
-  readonly live = el('div', { class: 'grills' })
+  protected readonly labels: PlayerLabels
+  readonly live: HTMLElement
+  /** What to do, in the practice, and how it went. */
+  protected readonly cues: HTMLElement[]
+  private readonly pops: HTMLElement[]
   protected abstract readonly papers: Paper[]
 
   constructor(
@@ -58,14 +59,11 @@ abstract class Hanging {
     protected readonly send: (id: string, msg: FuTvMsg) => void,
   ) {
     this.players = seats.map(() => ({ n: -1, back: false, tipped: false, upAt: Infinity, up: false, walkAt: Infinity }))
-    for (const s of seats) {
-      const score = el('b', {}, '')
-      const cue = el('div', { class: 'fu-cue' })
-      const pop = el('div', { class: 'pop fu-pop' })
-      const root = el('div', { class: 'label', style: `--c:${s.color};--ink:${s.ink}` }, el('div', { class: 'name' }, face(s), el('span', {}, s.name), score), cue, pop)
-      this.labels.push({ root, score, cue, pop })
-      this.live.append(root)
-    }
+    this.labels = new PlayerLabels(seats)
+    this.live = this.labels.root
+    this.cues = seats.map(() => el('div', { class: 'fu-cue' }))
+    this.pops = seats.map(() => el('div', { class: 'pop fu-pop' }))
+    seats.forEach((_, i) => this.labels.add(i, this.cues[i], this.pops[i]))
   }
 
   /** The player has dealt with their paper. The next one should be dealt from here. */
@@ -225,7 +223,7 @@ abstract class Hanging {
   }
 
   protected pop(i: number, text: string, kind: 'perfect' | 'late' | 'wrong') {
-    const { pop } = this.labels[i]
+    const pop = this.pops[i]
     pop.textContent = text
     pop.className = `pop fu-pop ${kind}`
     pop.getAnimations().forEach((a) => a.cancel())
@@ -235,18 +233,6 @@ abstract class Hanging {
       { transform: 'none', opacity: 1, offset: 0.8 },
       { transform: 'translateY(30%)', opacity: 0 },
     ], { duration: 1150, fill: 'forwards' })
-  }
-
-  /** Fits the doors between these two heights on the screen. */
-  protected layout(top: number, bottom: number) {
-    this.scene.setArea({ x: 0, y: top, w: innerWidth, h: bottom - top })
-    this.labels.forEach(({ root }, i) => {
-      const r = this.scene.rect(i)
-      root.style.transform = `translate(${r.x}px, ${r.y}px)`
-      root.style.width = `${r.w}px`
-      root.style.setProperty('--w', `${r.w}px`)
-      root.style.height = `${r.h}px`
-    })
   }
 }
 
@@ -280,7 +266,7 @@ export class FuPractice extends Hanging implements TutorialInfo {
 
   private showCue(i: number) {
     const text = LESSONS[this.players[i].n]?.cue ?? 'Tap Ready when you are'
-    this.labels[i].cue.replaceChildren(...(this.paper(i).back ? [] : [example()]), el('b', {}, text))
+    this.cues[i].replaceChildren(...(this.paper(i).back ? [] : [example()]), el('b', {}, text))
   }
 
   protected done(i: number, verdict: Verdict, how: 'stick' | 'swipe') {
@@ -288,7 +274,7 @@ export class FuPractice extends Hanging implements TutorialInfo {
     this.pop(i, verdict.says, kindOf(verdict, how))
     const lesson = n < LESSONS.length
     if (this.seats[i].bot && n >= LESSONS.length - 1) {
-      this.labels[i].cue.replaceChildren(el('b', {}, 'Ready'))
+      this.cues[i].replaceChildren(el('b', {}, 'Ready'))
       this.players[i].n = -1
       return
     }
@@ -301,9 +287,8 @@ export class FuPractice extends Hanging implements TutorialInfo {
   update() {
     this.play()
     const area = this.live.getBoundingClientRect()
-    this.layout(area.top, area.bottom)
-    const { root, cue } = this.labels[0]
-    this.scene.setCovered((root.firstElementChild as HTMLElement).offsetHeight * 0.8, cue.offsetHeight * 1.1)
+    this.labels.fit(this.scene, area.top, area.bottom)
+    this.scene.setCovered(this.labels.nameHeight * 0.8, this.cues[0].offsetHeight * 1.1)
   }
 
   destroy() {
@@ -335,7 +320,7 @@ export class WhatTheFu extends Hanging implements Minigame {
     this.hud = el('div', { class: 'hud fu' }, this.live, this.bar.root)
     root.append(this.hud)
     seats.forEach((_, i) => {
-      this.labels[i].score.textContent = '0'
+      this.labels.score(i, 0)
       this.deal(i, 0, 0)
     })
     sound.gong()
@@ -345,7 +330,7 @@ export class WhatTheFu extends Hanging implements Minigame {
     const turn = this.turns[i]
     turn.score += verdict.points
     if (verdict.points === 3) turn.straight++
-    this.labels[i].score.textContent = String(turn.score)
+    this.labels.score(i, turn.score)
     this.pop(i, verdict.points ? `${verdict.says} +${verdict.points}` : verdict.says, kindOf(verdict, how))
     if (this.phase === 'play') this.next(i, this.players[i].n + 1, how)
   }
@@ -382,8 +367,8 @@ export class WhatTheFu extends Hanging implements Minigame {
         return this.onDone(this.turns.map((t) => ({ score: t.score, tieBreak: t.straight })))
       }
     }
-    this.scene.setCovered((this.labels[0].root.firstElementChild as HTMLElement).offsetHeight * 0.5, 0)
-    this.layout(this.bar.root.offsetHeight, innerHeight)
+    this.scene.setCovered(this.labels.nameHeight * 0.5, 0)
+    this.labels.fit(this.scene, this.bar.root.offsetHeight, innerHeight)
   }
 
   destroy() {

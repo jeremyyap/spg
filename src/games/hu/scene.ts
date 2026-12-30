@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
-import { beginFrame, cell, damp, fillPlace, type PartyScene, type Rect } from '../../tv/stage'
+import { beginFrame, cell, damp, drawIn, fill, type PartyScene, type Rect } from '../../tv/stage'
 import { type Face, face } from './art'
 import type { finished } from './rules'
 import { isSuited, suitOf, type Tile } from './tiles'
@@ -272,14 +272,15 @@ export class HuScene implements PartyScene {
       this.glow.position.set(group.position.x, group.position.y, group.position.z + 0.3)
       this.glow.scale.copy(group.scale)
     }
-    this.renderer.setViewport(0, 0, W, H)
     this.table.material = this.seats.length ? this.bare : this.felt
     this.seats.forEach((p, i) => {
-      fillPlace(this.renderer, this.rect(i), p.color)
+      drawIn(this.renderer, this.rect(i))
+      fill(this.renderer, p.color)
+      this.renderer.setViewport(0, 0, W, H)
       this.renderer.render(this.scene, this.camera)
     })
     if (this.seats.length) return
-    this.renderer.setScissor(0, 0, W, H)
+    drawIn(this.renderer, { x: 0, y: 0, w: W, h: H })
     this.renderer.render(this.scene, this.camera)
   }
 }

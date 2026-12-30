@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { beginFrame, cell, fillPlace, type PartyScene, type Rect } from '../../tv/stage'
+import { beginFrame, cell, drawIn, fill, type PartyScene, type Rect } from '../../tv/stage'
 import { LINE_COLORS } from './lines'
 
 /** Sizes in hundredths of the screen's width, like the text on top. See tv.css. */
@@ -151,7 +151,6 @@ export class PaintScene implements PartyScene {
     this.wall.repeat.set(W / (u * TILE.w), H / (u * TILE.h))
     box(this.floor, H - FLOOR * u, FLOOR * u)
     box(this.edge, H - (FLOOR + EDGE) * u, EDGE * u)
-    this.renderer.setViewport(0, 0, W, H)
     const lobby = this.showSigns && this.signs.length > 0
     this.back.visible = this.floor.visible = this.edge.visible = !lobby
     this.signs.forEach(({ group, color }, i) => {
@@ -162,11 +161,13 @@ export class PaintScene implements PartyScene {
       group.position.set(r.x + r.w / 2, r.y + r.h / 2, 0)
       group.children[0].scale.setScalar(SIGN.h * size)
       group.children[1].scale.setScalar((SIGN.h - 2 * SIGN.rim) * size)
-      fillPlace(this.renderer, r, color)
+      drawIn(this.renderer, r)
+      fill(this.renderer, color)
+      this.renderer.setViewport(0, 0, W, H)
       this.renderer.render(this.scene, this.camera)
     })
     if (lobby) return
-    this.renderer.setScissor(0, 0, W, H)
+    drawIn(this.renderer, { x: 0, y: 0, w: W, h: H })
     this.renderer.render(this.scene, this.camera)
   }
 }

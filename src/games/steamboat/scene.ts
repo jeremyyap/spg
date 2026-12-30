@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { beginFrame, damp, type PartyScene, type Rect } from '../../tv/stage'
+import { beginFrame, damp, paint, type PartyScene, type Rect } from '../../tv/stage'
 import { type FoodId } from './foods'
 import { disposeCopy, model, tint } from './models'
 
@@ -36,15 +36,6 @@ interface Swimmer {
   ringOn: number
   guarded: boolean
   leaving?: Leaving
-}
-
-function paint(size: number, draw: (c: CanvasRenderingContext2D, n: number) => void) {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  draw(canvas.getContext('2d')!, size)
-  const t = new THREE.CanvasTexture(canvas)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
 }
 
 const broth = () => paint(1024, (c, n) => {

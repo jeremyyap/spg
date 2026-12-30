@@ -1,5 +1,6 @@
 import * as THREE from 'three'
-import { beginFrame, cell, damp, type PartyScene, type Rect } from '../../tv/stage'
+import { SplitScene, type View } from '../../tv/split'
+import { damp, paint, type Rect } from '../../tv/stage'
 import { FLIP_MS, SERVE_MS, type Cooked, type Kind, type Move } from './rules'
 
 /** Where the meat lies, on top of the bars. */
@@ -81,15 +82,6 @@ function grillColor(cooked: Cooked, out: THREE.Color) {
 }
 
 // ---- Shapes and pictures that every grill shares ----
-
-function paint(size: number, draw: (c: CanvasRenderingContext2D, n: number) => void) {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = size
-  draw(canvas.getContext('2d')!, size)
-  const t = new THREE.CanvasTexture(canvas)
-  t.colorSpace = THREE.SRGBColorSpace
-  return t
-}
 
 /** Minced meat pressed flat: light, so that the material's colour can tint it. */
 const meatTexture = () => paint(512, (c, n) => {
@@ -394,10 +386,8 @@ class Grill {
   private held = 0
   holding = false
   private smokeAt = 0
-  readonly rect: Rect = { x: 0, y: 0, w: 0, h: 0 }
-  /** The slice's place in `rect`, and how wide it looks there. */
+  /** Where the slice lies in its part of the screen, and how wide it looks there. */
   readonly spot = { x: 0, y: 0, size: 0 }
-  placed = false
 
   constructor(color: string) {
     const s = shared()
@@ -612,51 +602,23 @@ class Grill {
 }
 
 /** Draws every grill in its own part of the screen. */
-export class BakKwaScene implements PartyScene {
-  private readonly scene = new THREE.Scene()
-  private readonly camera = new THREE.PerspectiveCamera(28, 1, 0.5, 90)
-  private grills: Grill[] = []
-  private area: Rect = { x: 0, y: 0, w: 1, h: 1 }
-  private winner = -1
-  private spin = 0
+export class BakKwaScene extends SplitScene<Grill> {
   private cues = 0
   private room = 0
 
-  constructor(private readonly renderer: THREE.WebGLRenderer) {
-    this.scene.add(new THREE.HemisphereLight(0xffffff, 0xd9c9b4, 2.1))
-    const sun = new THREE.DirectionalLight(0xfff3dc, 1.9)
-    sun.position.set(-4.5, 9, 4)
-    sun.castShadow = true
-    sun.shadow.mapSize.set(1024, 1024)
-    Object.assign(sun.shadow.camera, { left: -4.5, right: 4.5, top: 4.5, bottom: -4.5, near: 1, far: 22 })
-    sun.shadow.normalBias = 0.03
-    this.scene.add(sun)
+  constructor(renderer: THREE.WebGLRenderer) {
+    super(renderer)
+    this.addDaylight(4.5)
   }
 
-  setPlaces(colors: string[]) {
-    for (const g of this.grills) {
-      this.scene.remove(g.group)
-      g.dispose()
-    }
-    this.grills = []
-    this.winner = -1
-    colors.forEach((c) => this.addPlace(c))
-  }
-
-  private addPlace(color: string) {
-    const g = new Grill(color)
-    this.grills.push(g)
-    this.scene.add(g.group)
+  protected make(color: string) {
+    return new Grill(color)
   }
 
   showSample() {
     this.setPlaces(['#0f8a84'])
-    this.grills[0].setCooked({ stage: 2.5, changes: 0 })
-    for (let i = 0; i < 5; i++) this.grills[0].pile()
-  }
-
-  setArea(area: Rect) {
-    this.area = area
+    this.places[0].setCooked({ stage: 2.5, changes: 0 })
+    for (let i = 0; i < 5; i++) this.places[0].pile()
   }
 
   /** Moves close to each grill, with room for the arrows and the word that say what to do. */
@@ -664,72 +626,34 @@ export class BakKwaScene implements PartyScene {
     this.cues = on ? 1 : 0
   }
 
-  grill(i: number) {
-    return this.grills[i]
-  }
-
-  showWinner(i: number) {
-    this.winner = i
-    this.spin = 0
-    for (const g of this.grills) {
+  override showWinner(i: number) {
+    super.showWinner(i)
+    for (const g of this.places) {
       g.setRing()
       g.holding = false
     }
   }
 
-  rect(i: number) {
-    return this.grills[i].rect
-  }
-
-  /** Where the slice lies in its part of the screen, and how wide it looks. */
-  meat(i: number) {
-    return this.grills[i].spot
-  }
-
-  update(dt: number) {
-    const { W, H } = beginFrame(this.renderer)
-    this.spin += dt
+  override update(dt: number) {
     this.room = damp(this.room, this.cues, 5, dt)
-    const order = this.grills.map((_, i) => i).sort((a, b) => Number(a === this.winner) - Number(b === this.winner))
-    for (const i of order) {
-      const g = this.grills[i]
-      const won = i === this.winner
-      const to = won ? { x: 0, y: 0, w: W, h: H } : cell(this.area, this.grills.length, i)
-      for (const k of ['x', 'y', 'w', 'h'] as const) g.rect[k] = damp(g.rect[k], to[k], g.placed ? 6 : 1e6, dt)
-      g.placed = true
-      g.update(dt)
-      for (const q of this.grills) q.group.visible = q === g
-      this.draw(g, H, won, won ? 0 : this.room, Math.min(W / 100, H * 0.0178))
-    }
+    super.update(dt)
   }
 
-  /** `close` goes from 0, the whole table, to 1, only the grill with its arrows. */
-  private draw({ rect: r, spot }: Grill, screenH: number, won: boolean, close: number, u: number) {
-    const x = Math.round(r.x)
-    const y = Math.round(r.y)
-    const w = Math.max(1, Math.round(r.x + r.w) - x)
-    const h = Math.max(1, Math.round(r.y + r.h) - y)
-    this.renderer.setViewport(x, screenH - y - h, w, h)
-    this.renderer.setScissor(x, screenH - y - h, w, h)
-
+  protected draw({ spot }: Grill, { rect: r, w, h, u, won }: View) {
+    // From 0, the whole table, to 1, only the grill with its arrows.
+    const close = won ? 0 : this.room
     const aspect = w / h
     const tan = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2))
     // Wide enough for the grill and the plate, tall enough for a slice in the air.
-    let d = Math.max(2.7 / (tan * aspect), 2.45 / tan) * (won ? 1.3 : 1)
-    const pitch = won ? 0.6 : 0.8
-    const yaw = won ? Math.sin(this.spin * 0.35) * 0.45 : 0
+    let distance = Math.max(2.7 / (tan * aspect), 2.45 / tan) * (won ? 1.3 : 1)
     const at = new THREE.Vector3(won ? 0.9 - 2.3 * Math.min(1, aspect / 1.7) : 0.52, 0.35, won ? 0 : 0.42)
     // Close up, the plate may leave the picture. The arrows reach 2.1 above the slice, and the grill 1.5 below it.
     const top = isNarrow(r, u) ? NAME * u : u * 0.6
     const px = Math.min(w / 4.1, (h - top - CARD * u * cardScale(r, u)) / 3.6)
-    d += (h / (2 * tan * px) - d) * close
+    distance += (h / (2 * tan * px) - distance) * close
     at.lerp(MEAT, close)
     this.camera.aspect = aspect
-    this.camera.position.set(
-      at.x + Math.sin(yaw) * Math.cos(pitch) * d,
-      at.y + Math.sin(pitch) * d,
-      at.z + Math.cos(yaw) * Math.cos(pitch) * d)
-    this.camera.lookAt(at)
+    this.lookAt(at, { pitch: won ? 0.6 : 0.8, yaw: won ? Math.sin(this.wonFor * 0.35) * 0.45 : 0, distance })
     if (close) this.camera.setViewOffset(w, h, 0, (h / 2 - top - 2.1 * px) * close, w, h)
     else this.camera.clearViewOffset()
     this.camera.updateProjectionMatrix()
