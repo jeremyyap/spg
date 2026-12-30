@@ -13,13 +13,10 @@
 /* A bot can't shout, so its face pops up over what it wants. */
 .on-plate button:has(.thought) { background: #ffe37a; }
 .thought { position: absolute; top: -.75rem; right: -.3rem; padding: .25rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .14rem var(--ink); pointer-events: none; }
-.thought + .thought { right: auto; left: -.3rem; }
 .thought canvas { display: block; width: 1.7rem; height: 1.7rem; border: .14rem solid; border-radius: 50%; }
 .thought::before, .thought::after { content: ''; position: absolute; border-radius: 50%; background: #fff; box-shadow: 0 0 0 .12rem var(--ink); }
 .thought::before { width: .5rem; height: .5rem; left: -.15rem; bottom: -.2rem; }
 .thought::after { width: .25rem; height: .25rem; left: -.5rem; bottom: -.55rem; }
-.thought + .thought::before { left: auto; right: -.15rem; }
-.thought + .thought::after { left: auto; right: -.5rem; }
 .on-plate.resting { opacity: .4; }
 .squares > * { min-width: 0; min-height: 0; border-radius: .5rem; }
 .squares > i { background: #00000018; }

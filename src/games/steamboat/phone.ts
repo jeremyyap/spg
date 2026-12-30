@@ -10,6 +10,9 @@ import { MOVES, type Move } from './moves'
 import { readerFor } from './reader'
 import { COOK_GAP_MS } from './rules'
 
+/** After a move, so that one tap too many doesn't land on the raw food. */
+const AFTER_MOVE_MS = 500
+
 interface Table { want: FoodId; plate: FoodId[]; pot: ({ n: number; food: FoodId } | null)[]; asks?: Ask[] }
 
 /** A thought bubble with a bot's face. */
@@ -32,6 +35,7 @@ class Grid {
   private busyTimer = 0
   private sayTimer = 0
   private restUntil = 0
+  private inPot: FoodId[] = []
   private restTimer = 0
   private want?: FoodId
   private last = ''
@@ -43,6 +47,7 @@ class Grid {
     const now = JSON.stringify([want, plate, pot, asks])
     if (now === this.last) return
     this.last = now
+    this.inPot = pot.flatMap((p) => (p ? [p.food] : []))
     if (want !== this.want) {
       this.want = want
       this.wish.replaceChildren(picture(want), el('div', {}, el('span', {}, 'You want'), el('b', {}, foodName(want))))
@@ -50,7 +55,7 @@ class Grid {
     }
     this.root.style.setProperty('--cols', String(plate.length))
     this.fill(this.pot, pot.map((p) => p && { key: `p${p.n}`, food: p.food, tap: () => this.onScoop(p.n) }))
-    this.fill(this.plate, plate.map((food) => ({ key: food, food, tap: () => performance.now() < this.restUntil || this.cook(food), off: pot.some((p) => p?.food === food), asks: asks.filter((a) => a.food === food) })))
+    this.fill(this.plate, plate.map((food) => ({ key: food, food, tap: () => performance.now() < this.restUntil || this.cook(food), off: this.inPot.includes(food), asks: asks.filter((a) => a.food === food) })))
   }
 
   private fill(box: HTMLElement, squares: ({ key: string; food: FoodId; tap: () => void; off?: boolean; asks?: Ask[] } | null)[]) {
@@ -61,7 +66,7 @@ class Grid {
       if (!old || old.dataset.key !== key) {
         b = s ? el('button', { 'data-key': key, 'aria-label': foodName(s.food) }, picture(s.food), el('span', {}, foodName(s.food))) : el('i', { 'data-key': '' })
         // Not 'click', which waits for the finger to lift.
-        if (s) b.addEventListener('pointerdown', () => performance.now() < this.busyUntil || b!.classList.contains('off') || s.tap())
+        if (s) b.addEventListener('pointerdown', () => performance.now() < this.busyUntil || s.tap())
         if (old) old.replaceWith(b)
         else box.append(b)
       }
@@ -81,16 +86,17 @@ class Grid {
   }
 
   private cook(food: FoodId) {
-    this.rest()
-    this.onCook(food)
+    this.rest(COOK_GAP_MS)
+    if (this.inPot.includes(food)) this.tell('Already in the pot!', false, 0)
+    else this.onCook(food)
   }
 
   /** The raw food waits for a moment, but the pot doesn't. */
-  rest() {
-    this.restUntil = performance.now() + COOK_GAP_MS
+  private rest(ms: number) {
+    this.restUntil = performance.now() + ms
     this.plate.classList.add('resting')
     window.clearTimeout(this.restTimer)
-    this.restTimer = window.setTimeout(() => this.plate.classList.remove('resting'), COOK_GAP_MS)
+    this.restTimer = window.setTimeout(() => this.plate.classList.remove('resting'), ms)
   }
 
   /** A team move takes the place of the raw food, so that the pot stays free. Fingers on food never count as a move. */
@@ -98,7 +104,7 @@ class Grid {
     this.root.classList.toggle('moving', Boolean(move))
     this.low.replaceChildren(...(move ? [move] : [this.say, this.plate]))
     move?.animate([{ scale: 0.8 }, { scale: 1.05, offset: 0.6 }, { scale: 1 }], { duration: 260 })
-    if (!move) this.rest()
+    if (!move) this.rest(AFTER_MOVE_MS)
   }
 
   /** Says what came of a tap. The squares are dim for `ms`. */

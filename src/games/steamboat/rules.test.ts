@@ -81,7 +81,7 @@ describe('the pot', () => {
     expect(game.pot.filter(Boolean)).toEqual([piece])
   })
 
-  it('takes half a second between adding one food and the next, but scooping needs no wait', () => {
+  it('takes a second between adding one food and the next, but scooping needs no wait', () => {
     const { game } = setUp()
     const [a, b] = game.players[0].plate
     game.cook(0, a, 0)
@@ -95,6 +95,18 @@ describe('the pot', () => {
     game.players[0].want = b
     game.scoop(0, piece.n, piece.floatsAt)
     expect(game.scores[0]).toBe(2)
+  })
+
+  it('takes the same wait after pressing something that is already in the pot', () => {
+    const { game } = setUp()
+    const [a, b] = game.players[0].plate
+    // Someone on the other team has all the same foods.
+    game.cook(game.players.findIndex((p) => p.team === 1 && p.plate.includes(a)), a, 0)
+    game.cook(0, a, 100)
+    game.cook(0, b, 600)
+    expect(game.find(b)).toBeUndefined()
+    game.cook(0, b, 100 + COOK_GAP_MS)
+    expect(game.find(b)).toBeDefined()
   })
 
   it('locks you out for tapping raw food', () => {
@@ -201,7 +213,7 @@ describe('moves together', () => {
 })
 
 describe('a whole game', () => {
-  it('never has two teams after the same food, and always has a teammate who can cook it', () => {
+  it('never has two people after the same food, and always has a teammate who can cook it', () => {
     const wrong: string[] = []
     for (const teams of [four, [0, 0, 0, 1, 1, 1], [0, 0, 1, 1]])
       for (let k = 0; k < 25; k++) {
@@ -212,7 +224,7 @@ describe('a whole game', () => {
           bots.forEach((b) => b.update(game, t))
           for (const p of game.players) {
             // One `expect` for each of these would take longer than the games.
-            if (game.players.some((q) => q.team !== p.team && q.want === p.want)) wrong.push(`${t}: both teams want ${p.want}`)
+            if (game.players.some((q) => q !== p && q.want === p.want)) wrong.push(`${t}: two people want ${p.want}`)
             if (!game.find(p.want) && !game.players.some((q) => q.team === p.team && q !== p && q.plate.includes(p.want))) wrong.push(`${t}: nobody has ${p.want}`)
           }
           const pot = game.pot.flatMap((p) => (p ? [p.food] : []))

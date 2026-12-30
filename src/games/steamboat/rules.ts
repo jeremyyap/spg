@@ -9,7 +9,7 @@ export const CHEW_MS = 1500
 /** For tapping something that can't be taken yet, so that hammering doesn't pay. */
 export const LOCK_MS = 1000
 /** Between adding one food and the next, so that nobody just throws in everything they have. */
-export const COOK_GAP_MS = 500
+export const COOK_GAP_MS = 1000
 /** The phone does the waiting. A tap that was quicker to arrive than the one before still counts. */
 const GAP_SLACK_MS = 120
 /** Without an answer for this long, the TV shows what someone wants. */
@@ -143,19 +143,17 @@ export class Steamboat {
     this.plan.sort((a, b) => a.at - b.at)
   }
 
-  /** Something that a teammate has and that nobody on the other team wants. `among` is who already wants something. */
+  /** Something that a teammate has and that nobody else wants. `among` is who already wants something. */
   private craving(i: number, among?: Set<number>): FoodId {
     const me = this.players[i]
-    const wanted = (theirs: boolean) => this.players.filter((p, j) => j !== i && (!among || among.has(j)) && (p.team !== me.team) === theirs).map((p) => p.want)
-    const rivals = wanted(true)
-    const mates = wanted(false)
-    const free = this.foods.filter((f) => !me.plate.includes(f) && !rivals.includes(f) && (among || f !== me.want))
-    // Better if it takes a shout, and if two people don't end up racing for it.
+    const taken = this.players.filter((_, j) => j !== i && (!among || among.has(j))).map((p) => p.want)
+    // Never empty: the teammates' plates always hold more foods than the other players can want.
+    const free = this.foods.filter((f) => !me.plate.includes(f) && !taken.includes(f))
+    // Better if it takes a shout, and if it isn't the same again.
     const best = [
-      free.filter((f) => !mates.includes(f) && !this.find(f)),
-      free.filter((f) => !mates.includes(f)),
+      free.filter((f) => (among || f !== me.want) && !this.find(f)),
+      free.filter((f) => f !== me.want),
       free,
-      this.foods.filter((f) => !rivals.includes(f)),
     ].find((l) => l.length)!
     return best[Math.floor(this.random() * best.length)]
   }
@@ -180,13 +178,15 @@ export class Steamboat {
 
   cook(i: number, food: FoodId, now: number) {
     const p = this.players[i]
-    if (now < p.busyUntil || now < p.nextCookAt || !p.plate.includes(food) || this.find(food)) return
+    if (now < p.busyUntil || now < p.nextCookAt || !p.plate.includes(food)) return
+    // Pressing something that is already in there costs the same wait.
+    p.nextCookAt = now + COOK_GAP_MS - GAP_SLACK_MS
+    if (this.find(food)) return
     const space = this.pot.indexOf(undefined)
     if (space < 0) return this.tell({ t: 'no', i, why: 'full' })
     const ms = FOODS[food].cook
     const piece: Piece = { n: ++this.pieces, food, team: p.team, floatsAt: now + ms, guardedUntil: now + ms * 2, soggyAt: now + ms * 3 }
     this.pot[space] = piece
-    p.nextCookAt = now + COOK_GAP_MS - GAP_SLACK_MS
     this.tell({ t: 'cook', i, piece })
   }
 
