@@ -53,12 +53,8 @@ export function friend(pose: Pose, shirt: THREE.Material, print: THREE.Material)
     face.add(ball(0.033, V(-0.005, -0.005, z * 0.147), skin, [0.8, 1.15, 0.5]))
   }
   face.add(ball(0.022, V(0.152, -0.008), skin, [1.1, 0.9, 0.9]))
-  const lip = mat(0xb5524a)
   if (pose.mouth === 'open' || pose.mouth === 'sing') {
-    const k = pose.mouth === 'sing' ? 0.8 : 1
-    face.add(ball(0.047 * k, V(0.118, -0.072), dark, [0.75, 0.95, 1]))
-    const lips = put(face, new THREE.TorusGeometry(0.041 * k, 0.0095, 10, 28), lip, V(0.139, -0.074), [0, Math.PI / 2, 0])
-    lips.rotateX(0.5)
+    face.add(openMouth(pose.mouth === 'sing' ? [0.17, 0.22] : [0.23, 0.3], dark))
   } else {
     const smile = put(face, new THREE.TorusGeometry(0.045, 0.008, 8, 20, 2.2), dark, V(0.131, -0.035), [0, Math.PI / 2, 0])
     smile.rotateZ(Math.PI + 0.47)
@@ -75,6 +71,41 @@ export function friend(pose: Pose, shirt: THREE.Material, print: THREE.Material)
     group.add('fist' in hold ? fist(h, hold.fist) : hand(h, h.clone().sub(e).normalize(), hold))
   })
   return group
+}
+
+/** It lies on the skin all the way round, so that it doesn't stick out from the side. `size` is half its width and height, in radians around the head. */
+function openMouth([w, h]: [number, number], inside: THREE.Material) {
+  const g = new THREE.Group()
+  // On the head at this part of the way to the edge, and this far outside it.
+  const on = (a: number, part: number, out: number, down = 0) => {
+    const side = Math.cos(a) * w * part
+    // Wider at the top than at the bottom, like a jaw that drops.
+    const up = -0.5 + down + Math.sin(a) * h * part
+    const narrow = side * (1 + Math.sin(a) * 0.18 * part)
+    return V(Math.cos(up) * Math.cos(narrow) * (0.1455 + out), Math.sin(up) * (0.159 + out), Math.cos(up) * Math.sin(narrow) * (0.1425 + out))
+  }
+  const patch = (part: number, tall: number, out: number, down: number, material: THREE.Material) => {
+    const at: THREE.Vector3[] = []
+    const [rings, round] = [4, 28]
+    const spot = (r: number, i: number) => {
+      const a = (i / round) * Math.PI * 2
+      const p = on(a, (r / rings) * part, out, down)
+      return tall === 1 ? p : p.lerp(on(a, 0, out, down).setZ(p.z), 1 - tall)
+    }
+    for (let r = 0; r < rings; r++) for (let i = 0; i < round; i++) {
+      const [a, b, c, d] = [spot(r, i), spot(r + 1, i), spot(r + 1, i + 1), spot(r, i + 1)]
+      at.push(a, c, b, a, d, c)
+    }
+    const shape = new THREE.BufferGeometry().setFromPoints(at)
+    shape.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(at.length * 2), 2))
+    shape.computeVertexNormals()
+    put(g, shape, material, V(0, 0))
+  }
+  patch(1, 1, 0.001, 0, inside)
+  patch(0.6, 0.6, 0.003, -h * 0.5, mat(0xd9626a))
+  const edge = new THREE.CatmullRomCurve3(Array.from({ length: 20 }, (_, i) => on((i / 20) * Math.PI * 2, 1, 0.001)), true)
+  put(g, new THREE.TubeGeometry(edge, 48, 0.0062, 8, true), mat(0xbf6a58), V(0, 0))
+  return g
 }
 
 /** A flat palm with four fingers that curl a little towards what it holds, and a thumb. */
