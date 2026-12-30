@@ -126,7 +126,7 @@ Run a kopitiam counter from memory. The phone and the TV show a customer's order
 - Every word of an order is one tap. Each new drink starts as a plain one, with condensed milk, so a kopi peng is Kopi, peng, Drink done. Tapping a word again takes it off.
 - A tray pays 1, 3, 6, 10, 15 or 21 points for 1 to 6 right drinks. Wrong ones just don't count. The TV shows ticks and crosses for about 1.5 seconds, while the phone already has the next order.
 - Everyone's orders are equally long, but the drinks are different, so nobody can copy. The same drink never comes twice on one tray.
-- The words come in a few at a time: milk and ice first, sugar from order 5, thickness from order 10, and longer orders after that. Only the tutorial and the practice show what the words mean.
+- The words come in a few at a time: milk and ice first, sugar from order 5, thickness from order 10, and longer orders after that. The phone shows a picture of every word in an order.
 - Whatever is on the tray when time runs out still counts.
 - Afterwards each phone lists every drink, and what the wrong ones should have been. "Show on TV" puts the list next to the ranking.
 

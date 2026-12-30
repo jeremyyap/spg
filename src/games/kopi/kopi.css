@@ -55,6 +55,9 @@
 .ko-order:has(+ .ko-note) .ko-bubble { font-size: min(1.6rem, 7vw); }
 .ko-order .ko-words { display: flex; flex: none; width: 100%; justify-content: center; gap: .4rem; min-height: 4.2rem; }
 .ko-order .ko-words li { flex: 0 1 5.6rem; min-width: 0; padding: .4rem .1rem; display: grid; justify-items: center; align-content: start; background: var(--paper); color: var(--ink); font-size: min(1.05rem, 4.3vw); line-height: 1.15; white-space: nowrap; }
+/* The longest orders. Each square is as wide as its word needs. */
+.ko-order .ko-words:has(li:nth-child(5)) { gap: .3rem; }
+.ko-order .ko-words:has(li:nth-child(5)) li { flex: 1 1 auto; min-width: max-content; padding-inline: .25rem; font-size: min(1rem, 3.9vw); }
 .ko-order .ko-words b { font-weight: 900; }
 .ko-order .ko-words svg { width: 1.9rem; height: 1.9rem; margin: .15rem; }
 .pad.ko-go { flex: none; grid-template-columns: 1fr; gap: .6rem; }
@@ -83,6 +86,9 @@
   .ko-order .ko-bubble { font-size: 1.5rem; white-space: nowrap; }
   .ko-order .ko-words { flex: 0 1 26rem; width: auto; min-height: 0; }
   .ko-order .ko-words li { font-size: .85rem; }
+  .ko-order .ko-words:has(li:nth-child(5)) { flex: 0 0 auto; }
+  .ko-order .ko-words:has(li:nth-child(5)) li { font-size: .75rem; }
+  .ko-order > svg { flex-basis: 7rem; min-width: 0; }
   .pad.ko-pad { grid-template-columns: repeat(6, minmax(0, 1fr)); }
   .pad.ko-go { grid-auto-flow: column; grid-auto-columns: 1fr; }
   .pad.ko-go button { min-height: 2.8rem; }

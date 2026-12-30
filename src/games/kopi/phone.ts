@@ -94,7 +94,7 @@ class Counter {
     private readonly sound: Synth,
     private readonly orders: Orders,
     private readonly tell: (m: KopiPhoneMsg) => void,
-    /** Only the practice shows what the words mean, and says how each tray went. */
+    /** The practice says how each tray went, and that a dinosaur needs ice. */
     private readonly practice = false,
   ) {
     ;({ at: this.at, held: this.held, making: this.making, done: this.done } = orders)
@@ -120,9 +120,9 @@ class Counter {
     const more = press('ko-more', 'One more order', () => this.more())
     this.root.replaceChildren(
       el('div', { class: 'ko-top' }, el('span', {}, `Order ${held}`), el('span', {}, `${POINTS[held]} ${held > 1 ? 'points' : 'point'} if right`)),
-      el('div', { class: 'ko-order' }, say, customer(n + this.orders.first), ...(this.practice ? [el('ul', { class: 'ko-words' }, ...wordsOf(decode(order)).map(meaning),
-        // This gives the dinosaur's ice away. In the game, everyone has to remember it.
-        ...(isDinosaur(decode(order)) ? [meaning({ row: 'ice', value: 'yes' })] : []))] : [])),
+      el('div', { class: 'ko-order' }, say, customer(n + this.orders.first), el('ul', { class: 'ko-words' }, ...wordsOf(decode(order)).map(meaning),
+        // The practice gives the dinosaur's ice away. In the game, everyone has to remember it.
+        ...(this.practice && isDinosaur(decode(order)) ? [meaning({ row: 'ice', value: 'yes' })] : []))),
       ...(this.note ? [this.note] : []),
       el('div', { class: 'pad ko-go' }, ...(held < MOST ? [more] : []), press('main', held > 2 ? `Make all ${held}` : held > 1 ? 'Make both' : 'Make it', () => this.make())))
     say.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.04)', offset: 0.6 }, { transform: 'none' }], { duration: 200 })
