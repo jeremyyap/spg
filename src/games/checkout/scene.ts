@@ -8,12 +8,16 @@ import { PRODUCTS, type Product } from './products'
 import { SIDES, type Item } from './rules'
 import { BUNCH, leafOutline, VEGETABLES } from './vegetables'
 
-const LEAVE_S = 0.32
+const LEAVE_S = 0.42
 const ARRIVE_S = 0.2
 const CODE = { w: 0.66, h: 0.44 }
 /** The scanner stands behind the item and looks at the player. */
 const SCANNER_Z = -1.75
-const BAG = new THREE.Vector3(1.75, -1.25, 0.1)
+/** Where the carrier bag stands on the counter. */
+const BAG = new THREE.Vector3(1.68, -1.55, -0.25)
+const BAG_SIZE = { w: 1, h: 1.42, d: 0.55 }
+/** How much of the bag is below its opening. The rest is handles. */
+const BAG_BODY = 0.66
 
 const std = (o: THREE.MeshStandardMaterialParameters) => new THREE.MeshStandardMaterial({ roughness: 0.62, ...o })
 
@@ -125,6 +129,64 @@ function vegModel(i: number) {
   return all.clone()
 }
 
+/**
+ * A plastic carrier bag, in one piece: `u` goes round it, from the middle of the back,
+ * and `v` up. Its picture cuts the opening out from between the handles.
+ */
+function bagShape() {
+  const { w, h, d } = BAG_SIZE
+  const g = new THREE.PlaneGeometry(1, 1, 72, 24)
+  const at = g.getAttribute('position')
+  const uv = g.getAttribute('uv')
+  const flat = (x: number, power: number) => Math.sign(x) * Math.abs(x) ** power
+  // Even steps along the outside, or the words would be stretched.
+  const N = 2000
+  const along = [0]
+  const point = (k: number) => [flat(Math.sin((k / N) * Math.PI * 2), 0.45) * w, flat(Math.cos((k / N) * Math.PI * 2), 0.45) * d]
+  for (let k = 1; k <= N; k++) {
+    const [[x, z], [px, pz]] = [point(k), point(k - 1)]
+    along.push(along[k - 1] + Math.hypot(x - px, z - pz))
+  }
+  const angle = (u: number) => (Math.max(0, along.findIndex((l) => l >= u * along[N] - 1e-9)) / N) * Math.PI * 2
+  for (let i = 0; i < at.count; i++) {
+    const a = angle(uv.getX(i))
+    const v = uv.getY(i)
+    // Full at the bottom, and pinched together where a hand would hold it.
+    const full = 0.86 + 0.16 * Math.sin(Math.min(1, v * 1.5) * Math.PI)
+    const pinch = smooth(clamp((v - 0.45) / 0.55))
+    const crease = 0.022 * Math.sin(a * 7 + v * 9) + 0.016 * Math.sin(a * 13 - v * 17)
+    at.setXYZ(i,
+      -flat(Math.sin(a), 0.45) * (w / 2) * (full - 0.12 * pinch) * (1 + crease),
+      v * h,
+      -flat(Math.cos(a), 0.45) * (d / 2) * full * (1 - 0.8 * pinch) + crease * 0.9)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
+/** White, with red words on both sides. */
+const bagPicture = () => picture(1024, 512, (c, w, h) => {
+  c.fillStyle = '#ffffff'
+  c.fillRect(0, 0, w, h)
+  const top = h * (1 - BAG_BODY)
+  for (const x of [0, w / 2, w]) {
+    // Between the handles there is nothing.
+    c.clearRect(x - w * 0.095, 0, w * 0.19, top - 30)
+    c.beginPath()
+    c.ellipse(x, top - 31, w * 0.095, 34, 0, 0, Math.PI)
+    c.globalCompositeOperation = 'destination-out'
+    c.fill()
+    c.globalCompositeOperation = 'source-over'
+    c.fillStyle = '#d7232b'
+    c.textAlign = 'center'
+    c.textBaseline = 'middle'
+    c.font = "900 62px 'Archivo Variable', sans-serif"
+    ;['THANK', 'YOU'].forEach((t, i) => c.fillText(t, x, top + 125 + i * 62, w * 0.24))
+    c.fillRect(x - w * 0.12, top + 66, w * 0.24, 9)
+    c.fillRect(x - w * 0.12, top + 238, w * 0.24, 9)
+  }
+})
+
 function build() {
   const code = (sticker: boolean) => std({ map: picture(384, 256, (c, w, h) => paintCode(c, w, h, sticker)) })
   const red = picture(256, 256, (c, w) => {
@@ -135,7 +197,7 @@ function build() {
     c.fillStyle = g
     c.fillRect(0, 0, w, w)
   })
-  return { code: code(false), sticker: code(true), red }
+  return { code: code(false), sticker: code(true), red, bag: bagPicture() }
 }
 let made: ReturnType<typeof build> | undefined
 const shared = () => (made ??= build())
@@ -167,6 +229,9 @@ export class Checkout implements Place {
   /** How bright the scanner's light is, from 0 to 1. */
   glow = 0
   private readonly holder = new THREE.Group()
+  private readonly bag: THREE.Mesh
+  /** The bag gives a little when something drops in. */
+  private drop = 0
   private item?: THREE.Object3D
   private age = 0
   private leaving: { o: THREE.Object3D; t: number }[] = []
@@ -213,8 +278,8 @@ export class Checkout implements Place {
     g.add(halo)
 
     // The bagging area.
-    const bag = std({ color: '#fff8e9', side: THREE.DoubleSide })
-    add(new THREE.CylinderGeometry(0.62, 0.5, 0.95, 4, 1, true).rotateY(Math.PI / 4), bag, BAG.x + 0.25, BAG.y + 0.12, BAG.z - 0.2)
+    this.bag = add(bagShape(), std({ map: shared().bag, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.35 }), BAG.x, BAG.y, BAG.z)
+    this.bag.rotation.y = -0.22
     g.add(this.holder)
   }
 
@@ -268,12 +333,21 @@ export class Checkout implements Place {
     this.leaving = this.leaving.filter((l) => {
       l.t += dt / LEAVE_S
       const t = clamp(l.t)
-      l.o.position.lerpVectors(new THREE.Vector3(), BAG, smooth(t))
-      l.o.position.y += Math.sin(t * Math.PI) * 0.7
-      l.o.scale.setScalar(1 - 0.72 * t)
-      if (l.t >= 1) this.holder.remove(l.o)
+      // Over the opening first, and then down into it.
+      const over = smooth(clamp(t / 0.62))
+      const down = clamp((t - 0.62) / 0.38) ** 2
+      const mouth = BAG_SIZE.h + 0.25
+      l.o.position.set(BAG.x * over, (BAG.y + mouth) * over + Math.sin(over * Math.PI) * 0.45 - (mouth - 0.4) * down, BAG.z * over)
+      l.o.scale.setScalar(1 - 0.68 * over)
+      if (l.t >= 1) {
+        this.holder.remove(l.o)
+        this.drop = 1
+      }
       return l.t < 1
     })
+    this.drop = Math.max(0, this.drop - dt * 4)
+    const give = Math.sin(this.drop * Math.PI) * 0.09
+    this.bag.scale.set(1 + give, 1 - give, 1 + give)
     this.beep = Math.max(0, this.beep - dt * 2.6)
     this.lit = damp(this.lit, this.item ? this.glow : 0, 14, dt)
     const green = this.beep > 0
@@ -335,8 +409,10 @@ export class CheckoutScene extends SplitScene<Checkout> {
     this.camera.aspect = w / h
     // The scanner and what is in front of it fill what isn't covered, also in a narrow part.
     const half = Math.tan((this.camera.fov * Math.PI) / 360)
-    const distance = Math.max((1.65 / half) * (h / free), 1.75 / half / this.camera.aspect) * (won ? 1.5 : 1)
-    this.lookAt(new THREE.Vector3(0, -0.05, 0), { pitch: 0.2, yaw: 0, distance })
+    const distance = Math.max((1.65 / half) * (h / free), 1.85 / half / this.camera.aspect) * (won ? 1.5 : 1)
+    // A narrow part moves over a little, to keep the bag in view.
+    const right = 0.34 * clamp((1.7 - this.camera.aspect) / 0.4)
+    this.lookAt(new THREE.Vector3(right, -0.05, 0), { pitch: 0.2, yaw: 0, distance })
     this.camera.setViewOffset(w, h, won ? -w * 0.2 : 0, (bottom - top) / 2, w, h)
     this.renderer.clearDepth()
     this.renderer.render(this.scene, this.camera)
