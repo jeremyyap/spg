@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu**, **What the Fu**, **Soup Opera**, **Kopi That**, **Snap To It** and **Whose Line Is It**. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu**, **What the Fu**, **Soup Opera**, **Kopi That**, **Snap To It**, **Whose Line Is It** and **Check Me Out**. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo-Prep
 
@@ -145,6 +145,27 @@ People disagree about whether a plain "kopi kosong" has milk, so kosong only com
 
 The most points wins, and a tie goes to whoever got more drinks right.
 
+## Check Me Out
+
+A self-checkout for every player. Your phone is the item: hold it sideways with a hand on each end, turn it any way you like, and the item on the TV turns with it.
+
+- The scanner stands behind the item and faces you, so a barcode scans when it points **away from you**, at the TV. Find it first, then turn it round. The scanner's red light gets brighter as it lines up.
+- It has to be within 35 degrees for a quarter of a second, so waving the phone doesn't work. The barcode doesn't have to be the right way up, and how fast you turn is never measured.
+- A barcode can be on any of the six sides. Everyone gets the same items in the same order, with the barcode somewhere else, but equally far to turn: a quarter turn, or half a turn. It is never in front of the scanner already.
+- **From item 6**, some items are leafy vegetables without a barcode. Turn the phone back and tap the right one of four: kang kong, bayam, chye sim, kailan or xiao bai cai. A wrong tap is worth nothing, and the next item comes either way.
+- **From item 11**, some items also have a yellow discount sticker. Scanning that is worth 2 points, and the original barcode still 1.
+- The phone has nothing to press except for a vegetable. Then only a new, short tap counts, and only while the screen faces the player.
+
+| Item | Points |
+| --- | --- |
+| A barcode | 1 |
+| A yellow sticker | 2 |
+| The right vegetable | 1 |
+
+Every player has a receipt that grows with each item. Afterwards each phone has its own, and "Show on TV" puts it next to the ranking.
+
+The most points wins, and a tie goes to whoever got there first. A phone that can't feel itself turning drags the item round with a finger.
+
 ## Whose Line Is It
 
 The TV shows an MRT station without its codes or colours, and everyone paints it by tapping its lines on their phone: NS, EW, CC, TE, DT or NE.
@@ -219,6 +240,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/games/steamboat/` | Soup Opera. |
 | `src/games/kopi/` | Kopi That. |
 | `src/games/snap/` | Snap To It. |
+| `src/games/checkout/` | Check Me Out. |
 | `src/games/paint-the-stop/` | Whose Line Is It. |
 | `src/shared/` | Messages, ranking, party points, and small helpers such as `shuffle`, used by every game. |
 
@@ -235,6 +257,8 @@ To tune Soup Opera, change the times, points and team sizes at the top of `rules
 To tune Kopi That, change the points, the most orders at once, how the orders get longer and how good the bots are in `rules.ts`. The words are in `drinks.ts`, and the pictures on the buttons in `art.ts`.
 
 To tune Snap To It, change the points, how exact a photo has to be, the focus and the photobombers in `rules.ts`, and the bots in `bot.ts`. The shots are in `shots.ts`, with how each one looks in `stage.ts`. The models are in `landmarks.ts`, `friend.ts`, `settings.ts` and `bombers.ts`.
+
+To tune Check Me Out, change the points, how exact a scan has to be, the order of the items and how good the bots are in `rules.ts`, and how the turning is read at the top of `src/phone/moves/pose.ts`. The packets are in `products.ts`, and the vegetables in `vegetables.ts`.
 
 To tune Whose Line Is It, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
@@ -254,7 +278,7 @@ Then add one line for it in each of these, and the lobby, title screen, tutorial
 2. `src/shared/protocol.ts`: its messages.
 3. `src/tv/games.ts` and `src/phone/games.ts`: its two sides. `npm run build` fails if one is missing.
 
-A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It, Kopi That or Snap To It for an example. `beside` in `src/tv/beside.ts` makes the part next to the ranking, and `showReview` in `src/phone/review.ts` makes the phone's list with its "Show on TV" button. The game only supplies the rows.
+A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It, Kopi That, Snap To It or Check Me Out for an example. `beside` in `src/tv/beside.ts` makes the part next to the ranking, and `showReview` in `src/phone/review.ts` makes the phone's list with its "Show on TV" button. The game only supplies the rows.
 
 A game of teams gives each `Result` its `team`, and says how many seats it needs with `tableFor`. See Soup Opera.
 
@@ -351,11 +375,12 @@ Everything that detects a move of the phone or a finger is in `src/phone/moves/`
 | Shakes (sideways or up and down), tips, raises, taps fast, swipes, cuts, pinches, spreads or draws circles | `gestureFor` in `gestures.ts` |
 | Flips the phone over in one of four directions, or lifts it | `FlipReader` in `flips.ts`, and `FlipSwipeReader` without motion |
 | Turns the phone like a steering wheel, or tips it away | `TurnReader` in `turning.ts`, and `DialReader` in `fingers.ts` without motion |
+| Turns the phone freely, all the way round, like something in their hands | `PoseReader` in `pose.ts`, and `PoseDragReader` without motion |
 | Taps once or swipes, while holding the phone | `FingerReader` in `fingers.ts` |
 | Drags something with one finger and changes its size with two | `PinchReader` in `fingers.ts` |
 | Shakes as hard as they can | `ForceMeter` in `force.ts`, with a touch version |
 
-All of them take what the game's `motion()` and `touch()` get. The tests next to them show how to try one without a phone. `FlipReader` needs phones that report how fast they turn, so ask `host.canFlip()` for it, and `host.canMove()` for the others.
+All of them take what the game's `motion()` and `touch()` get. The tests next to them show how to try one without a phone. `FlipReader` and `PoseReader` need phones that report how fast they turn, so ask `host.canFlip()` for them, and `host.canMove()` for the others.
 
 `gestureFor` watches for one move and says how far along it is:
 

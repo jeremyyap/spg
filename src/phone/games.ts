@@ -1,4 +1,5 @@
 import { BakKwaPhone } from '../games/bak-kwa/phone'
+import { CheckoutPhone } from '../games/checkout/phone'
 import { FuPhone } from '../games/fu/phone'
 import { HuPhone } from '../games/hu/phone'
 import { KopiPhone } from '../games/kopi/phone'
@@ -18,5 +19,6 @@ export const phoneGames = (host: PhoneScreen): Record<GameId, PhoneGame> => ({
   'steamboat': new SteamPhone(host),
   'kopi': new KopiPhone(host),
   'snap': new SnapPhone(host),
+  'checkout': new CheckoutPhone(host),
   'paint-the-stop': new PaintPhone(host),
 })

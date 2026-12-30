@@ -17,6 +17,7 @@ export const GAMES = {
   'kopi': { name: 'Kopi That' },
   'snap': { name: 'Snap To It' },
   'paint-the-stop': { name: 'Whose Line Is It' },
+  'checkout': { name: 'Check Me Out' },
 } satisfies Record<string, Info>
 
 export type GameId = keyof typeof GAMES

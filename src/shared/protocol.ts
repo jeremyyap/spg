@@ -1,4 +1,5 @@
 import type { BakKwaPhoneMsg, BakKwaTvMsg } from '../games/bak-kwa/messages'
+import type { CheckoutPhoneMsg, CheckoutTvMsg } from '../games/checkout/messages'
 import type { FuPhoneMsg, FuTvMsg } from '../games/fu/messages'
 import type { HuPhoneMsg, HuTvMsg } from '../games/hu/messages'
 import type { KopiPhoneMsg, KopiTvMsg } from '../games/kopi/messages'
@@ -10,8 +11,8 @@ import type { AvatarChange } from './avatar'
 import type { GameId } from './games'
 
 /** Every minigame's own messages, from its `messages.ts`. */
-export type GamePhoneMsg = LoHeiPhoneMsg | BakKwaPhoneMsg | PaintPhoneMsg | HuPhoneMsg | FuPhoneMsg | SteamPhoneMsg | KopiPhoneMsg | SnapPhoneMsg
-export type GameTvMsg = LoHeiTvMsg | BakKwaTvMsg | PaintTvMsg | HuTvMsg | FuTvMsg | SteamTvMsg | KopiTvMsg | SnapTvMsg
+export type GamePhoneMsg = LoHeiPhoneMsg | BakKwaPhoneMsg | PaintPhoneMsg | HuPhoneMsg | FuPhoneMsg | SteamPhoneMsg | KopiPhoneMsg | SnapPhoneMsg | CheckoutPhoneMsg
+export type GameTvMsg = LoHeiTvMsg | BakKwaTvMsg | PaintTvMsg | HuTvMsg | FuTvMsg | SteamTvMsg | KopiTvMsg | SnapTvMsg | CheckoutTvMsg
 
 /** What a phone sends to the TV. The relay adds 'bye' when a phone drops off. */
 export type PhoneMsg =

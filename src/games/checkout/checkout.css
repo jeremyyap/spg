@@ -1,0 +1,35 @@
+.co-line { display: flex; justify-content: space-between; gap: .8em; line-height: 1.25; font-weight: 600; }
+.co-line b { font-weight: 900; font-variant-numeric: tabular-nums; }
+.co-line.deal { background: #ffd91a; }
+.co-line.none { color: var(--red); }
+
+/* On the TV */
+.co-cue { position: absolute; left: 50%; bottom: calc(var(--u) * .5); translate: -50% 0; padding: calc(var(--u) * .7) calc(var(--u) * 1); background: var(--paper); color: #1c1a1f; font-size: min(calc(var(--u) * 1.9), var(--w) * .052); line-height: 1; font-weight: 900; white-space: nowrap; }
+.co-cue:empty { display: none; }
+.pop.co-pop { top: auto; right: 0; bottom: calc(var(--u) * .5); left: 0; width: fit-content; margin: auto; transform-origin: bottom; }
+.live .pop.co-pop { bottom: calc(var(--u) * 4.4); }
+/* It comes out from under the name, and the newest line is always in view. */
+.co-receipt { position: absolute; left: calc(var(--u) * .9); top: calc(var(--u) * 4.2); width: min(calc(var(--u) * 13), var(--w) * .3); max-height: calc(100% - var(--u) * 5); display: flex; flex-direction: column; justify-content: flex-end; overflow: hidden; list-style: none; margin: 0; padding: calc(var(--u) * .3) calc(var(--u) * .5) calc(var(--u) * .5); background: #fff; color: #1c1a1f; font-size: min(calc(var(--u) * 1.15), var(--w) * .034); }
+.co-receipt:empty { display: none; }
+.co-receipt span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.co-paper { list-style: none; margin: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); background: #fff; columns: 2; column-gap: calc(var(--u) * 2.4); font-size: calc(var(--u) * 1.8); }
+.co-paper.many { columns: 3; font-size: calc(var(--u) * 1.4); }
+.co-paper .co-line { break-inside: avoid; padding: .25em .3em; border-bottom: 1px dashed #1c1a1f55; }
+.beside.co-hint { top: auto; bottom: calc(var(--u) * 2.4); transform: none; }
+
+/* On the phone */
+[data-screen='checkout'] { background: var(--ink); color: #fff; }
+.co-stage { display: grid; justify-items: center; gap: 1rem; }
+.co-practice .big { font-size: clamp(2rem, 12vmin, 5rem); }
+.co-practice:has(.picking) .ready { display: none; }
+.co-ball { width: min(62vw, 46vh); aspect-ratio: 1; border: .7rem solid currentColor; border-radius: 16%; }
+.co-picks { display: grid; grid-template-columns: repeat(2, min(40vw, 12rem)); gap: .7rem; }
+.co-picks button { display: grid; grid-template-rows: minmax(0, 1fr) auto; justify-items: center; gap: .3rem; padding: .6rem .3rem; background: var(--paper); color: var(--ink); font-size: 1.05rem; line-height: 1.1; font-weight: 800; touch-action: none; }
+.co-picks svg { height: 6.5rem; pointer-events: none; }
+.co-picks span { pointer-events: none; }
+.co-picks.shut button, .co-picks.done button { opacity: .35; }
+.co-picks .picked, .co-picks.done .picked { opacity: 1; background: #ffc91f; }
+/* Sideways they are in one row, and the two ends stay empty for the hands. */
+.turned .co-picks { grid-template-columns: repeat(4, 1fr); width: min(70vmax, 40rem); }
+.turned .co-picks svg { height: min(38vmin, 9rem); }
+.mine .co-line { padding: .45rem .3rem; border-bottom: 1px dashed #1c1a1f55; font-size: 1.1rem; }

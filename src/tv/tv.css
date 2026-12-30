@@ -112,6 +112,8 @@
 /* More than that take two rows. */
 .games:has(button:nth-child(5)) { flex-wrap: wrap; }
 .games:has(button:nth-child(5)) button { flex-basis: 30%; font-size: calc(var(--u) * 1.1); padding-block: .45em; }
+/* Three rows of three, also with the longest names. */
+.games:has(button:nth-child(9)) button { font-size: calc(var(--u) * 1); padding-inline: 0; }
 .games button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .games button:focus-visible { outline: calc(var(--u) * .3) solid var(--red); }
 

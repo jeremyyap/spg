@@ -1,4 +1,5 @@
 import { bakKwa } from '../games/bak-kwa/tv'
+import { checkout } from '../games/checkout/tv'
 import { fu } from '../games/fu/tv'
 import { hu } from '../games/hu/tv'
 import { kopi } from '../games/kopi/tv'
@@ -18,5 +19,6 @@ export const TV_GAMES: Record<GameId, TvGame> = {
   'steamboat': steamboat,
   'kopi': kopi,
   'snap': snap,
+  'checkout': checkout,
   'paint-the-stop': paintTheStop,
 }
