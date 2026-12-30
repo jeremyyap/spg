@@ -34,7 +34,7 @@
 .plain { display: block; margin: .9em auto 0; background: none; text-decoration: underline; text-underline-offset: .2em; }
 
 .lobby { padding-block: calc(var(--u) * 1.8); }
-.lobby .qr { display: block; width: calc(var(--u) * 17); height: calc(var(--u) * 17); margin: calc(var(--u) * 1.2) auto calc(var(--u) * .8); }
+.lobby .qr { display: block; width: calc(var(--u) * 16); height: calc(var(--u) * 16); margin: calc(var(--u) * 1.2) auto calc(var(--u) * .8); }
 .lobby .where { text-align: center; line-height: 1.4; }
 .lobby .code { font-size: 1.35em; letter-spacing: .1em; }
 .lobby .rules { list-style: none; padding: calc(var(--u) * .9) 0; margin: calc(var(--u) * .9) 0; border-block: 2px solid var(--ink); font-weight: 700; font-size: calc(var(--u) * 1.4); line-height: 1.5; }
@@ -107,6 +107,9 @@
 .games button { flex: 1 1 auto; padding: .6em .2em; background: none; font-size: calc(var(--u) * 1.2); font-weight: 800; white-space: nowrap; }
 /* Four names only fit on one line when they're smaller. */
 .games:has(button:nth-child(4)) button { font-size: calc(var(--u) * 1); }
+/* More than that take two rows. */
+.games:has(button:nth-child(5)) { flex-wrap: wrap; }
+.games:has(button:nth-child(5)) button { flex-basis: 30%; font-size: calc(var(--u) * 1.1); padding-block: .45em; }
 .games button[aria-pressed='true'] { background: var(--ink); color: #fff; }
 .games button:focus-visible { outline: calc(var(--u) * .3) solid var(--red); }
 

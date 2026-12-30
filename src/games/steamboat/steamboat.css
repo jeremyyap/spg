@@ -1,0 +1,84 @@
+/* ---- On the phone ---- */
+[data-screen='steam'] #ui, [data-screen='steam-move'] #ui { padding-block: max(.8rem, env(safe-area-inset-top)) max(.8rem, env(safe-area-inset-bottom)); }
+.steam-grid { flex: 1; width: 100%; max-width: 30rem; min-height: 0; display: flex; flex-direction: column; gap: .5rem; }
+.steam-grid .wish { flex: none; display: flex; align-items: center; justify-content: center; gap: 1rem; padding: .5rem .8rem; background: var(--paper); color: var(--ink); text-align: left; }
+.wish svg { width: 5.2rem; height: 5.2rem; flex: none; }
+.wish span { display: block; font-size: 1rem; font-weight: 700; color: var(--quiet); }
+.wish b { display: block; font-size: 2rem; line-height: 1; font-weight: 900; font-stretch: 105%; letter-spacing: -.02em; }
+.squares { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .4rem; min-height: 0; }
+.in-pot { flex: 3; padding: .4rem; background: #e3a23c; border: .3rem solid #9aa1a6; border-radius: .8rem; }
+.on-plate { flex: 1.05; }
+.squares > * { min-width: 0; min-height: 0; border-radius: .5rem; }
+.squares > i { background: #00000018; }
+.squares button { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .1rem; padding: .25rem .1rem; background: #ffe3a8; color: var(--ink); touch-action: none; }
+.on-plate button { background: var(--paper); }
+.squares button:active { filter: brightness(.88); }
+.squares svg { flex: 1; min-height: 0; max-height: 5rem; pointer-events: none; }
+.squares span { font-size: .8rem; line-height: 1.1; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.squares .off { opacity: .35; }
+.busy .squares { opacity: .4; }
+.say-back { flex: none; height: 1.9rem; display: grid; place-items: center; font-size: 1.1rem; line-height: 1; font-weight: 800; }
+.say-back:empty::before { content: 'Your raw food'; opacity: .75; font-weight: 700; font-size: 1rem; }
+.say-back.good { background: #ffc91f; color: var(--ink); }
+.say-back.bad { background: var(--ink); color: #fff; }
+
+[data-screen='steam-move'] { background: #ffc91f; color: var(--ink); }
+.steam-move { width: 100%; display: grid; justify-items: center; gap: 1rem; }
+.steam-move .sign { width: min(62vw, 38vh); aspect-ratio: 1; }
+.steam-move .small { font-size: 1.5rem; font-weight: 800; }
+.steam-move .big { font-size: clamp(2.2rem, 13vmin, 5rem); }
+.so-far { width: min(80%, 20rem); height: .9rem; border-radius: .45rem; background: #1c1a1f30; overflow: hidden; }
+.so-far i { display: block; height: 100%; background: currentColor; transform-origin: left; transform: scaleX(0); }
+.steam-move.done .sign { opacity: .25; }
+
+.steam-practice { flex: 1; min-height: 0; width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .5rem; }
+.team-line b { padding: .15em .5em; color: #fff; }
+.steam-practice .hint { min-height: 2.6em; display: grid; place-items: center; font-size: 1.15rem; line-height: 1.2; font-weight: 800; text-wrap: balance; }
+.steam-practice .steam-move { gap: .5rem; }
+.steam-practice .steam-move .sign { width: min(44vw, 24vh); }
+.steam-practice .steam-move .big { font-size: 2rem; }
+.steam-practice .wish svg { width: 3.4rem; height: 3.4rem; }
+.steam-practice .wish b { font-size: 1.5rem; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .steam-grid { max-width: none; display: grid; grid-template: minmax(0, 1fr) auto minmax(0, 1fr) / 1fr 1.6fr; }
+  .steam-grid .in-pot { grid-column: 2; grid-row: 1 / 4; }
+}
+
+/* ---- On the TV ---- */
+.steam { position: absolute; inset: 0; display: grid; grid-template-columns: calc(var(--u) * 23.5) minmax(0, 1fr) calc(var(--u) * 23.5); padding: calc(var(--u) * 6.4) calc(var(--u) * 1.6) calc(var(--u) * 1.6); }
+.steam-team { min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1); }
+.steam-team h2 { display: flex; align-items: center; justify-content: space-between; min-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 1.2); background: var(--team); color: #fff; font-size: calc(var(--u) * 2.2); line-height: 1; font-weight: 900; font-stretch: 105%; letter-spacing: -.02em; white-space: nowrap; }
+.steam-team h2 b { font-size: calc(var(--u) * 5); font-variant-numeric: tabular-nums; }
+.steam-team ul { --face: calc(var(--u) * 5.4); flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(var(--u) * .9); }
+.steam-team li { position: relative; max-height: calc(var(--u) * 10.5); display: flex; align-items: center; gap: calc(var(--u) * .9); padding: calc(var(--u) * .7); background: var(--paper); border-left: calc(var(--u) * .8) solid var(--c); }
+.side-1 li { flex-direction: row-reverse; text-align: right; border-left: 0; border-right: calc(var(--u) * .8) solid var(--c); }
+.steam-team .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: calc(var(--u) * 1.6); line-height: 1.1; font-weight: 800; }
+.steam-wish { flex: none; width: calc(var(--u) * 6.6); height: calc(var(--u) * 6.6); padding: calc(var(--u) * .7); border-radius: 50%; background: #fff; box-shadow: 0 0 0 calc(var(--u) * .25) var(--ink); }
+.steam-wish:empty { visibility: hidden; }
+.steam-tick { position: absolute; left: calc(var(--u) * 3.6); bottom: calc(var(--u) * .3); display: none; place-items: center; width: calc(var(--u) * 3); height: calc(var(--u) * 3); border-radius: 50%; background: #2f8f3a; color: #fff; font-size: calc(var(--u) * 2); font-weight: 900; }
+.side-1 .steam-tick { left: auto; right: calc(var(--u) * 3.6); }
+.steam-tick.on { display: grid; }
+.steam-pop { position: absolute; z-index: 1; left: 72%; top: 0; padding: .25em .6em; font-size: calc(var(--u) * 1.8); line-height: 1.1; font-weight: 900; white-space: nowrap; opacity: 0; }
+.side-1 .steam-pop { left: auto; right: 72%; }
+.steam-pop.good { background: #ffc91f; color: var(--ink); }
+.steam-pop.fine { background: #fff; color: var(--ink); }
+.steam-pop.bad { background: var(--ink); color: #fff; }
+/* Over the back of the pot, so that the food stays in view. */
+.steam-call { top: calc(var(--u) * 11); padding: calc(var(--u) * 1) calc(var(--u) * 2.2); box-shadow: 0 0 0 calc(var(--u) * .5) var(--paper); }
+.steam-call b { font-size: calc(var(--u) * 3.7); }
+
+.steam-lesson { flex: 1; min-height: 0; display: grid; grid-template-columns: calc(var(--u) * 23.5) minmax(0, 1fr) calc(var(--u) * 23.5); gap: calc(var(--u) * 2.4); padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); background: var(--paper); }
+.steam-lesson .steam-team li { background: #fff; }
+.steam-lesson ol { min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-auto-rows: minmax(0, 1fr); }
+.steam-lesson ol li { display: flex; align-items: center; gap: calc(var(--u) * 1.8); border-bottom: 2px solid #1c1a1f22; }
+.steam-lesson ol li:last-child { border: 0; }
+.steam-lesson .art { flex: none; width: calc(var(--u) * 7.4); height: calc(var(--u) * 7.4); display: grid; place-items: center; }
+.steam-lesson .art > svg { width: 80%; height: 80%; }
+.steam-lesson h3 { font-size: calc(var(--u) * 2.5); line-height: 1.1; font-weight: 900; color: var(--red); }
+.steam-lesson ol p { font-size: calc(var(--u) * 1.6); line-height: 1.25; font-weight: 600; text-wrap: balance; }
+.ringed { width: 100%; height: 100%; padding: 17%; border-radius: 50%; background: #e3a23c; outline: calc(var(--u) * .7) dotted #fff; outline-offset: calc(var(--u) * -.9); }
+
+/* The practice has room for one row of the pot. */
+.steam-practice .steam-grid { max-height: 27rem; }
+.steam-practice :is(.in-pot, .on-plate) { flex: 1; }

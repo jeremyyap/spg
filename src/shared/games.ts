@@ -13,6 +13,7 @@ export const GAMES = {
   'bak-kwa': { name: 'Bak Flip' },
   'hu': { name: 'Waiting for Hu' },
   'fu': { name: 'What the Fu' },
+  'steamboat': { name: 'Soup Opera' },
   'paint-the-stop': { name: 'Whose Line Is It', hidden: true },
 } satisfies Record<string, Info>
 

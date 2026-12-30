@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu** and **What the Fu**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu**, **What the Fu** and **Soup Opera**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo-Prep
 
@@ -95,6 +95,28 @@ About one paper in eight is a misprint: mirrored, with an X in the window, witho
 
 The most points wins, and a tie goes to whoever hung more papers straight. A phone without motion gets a dial to drag and two buttons.
 
+## Soup Opera
+
+Two teams share one steamboat pot. Your phone shows a food that you want, and only a teammate has it raw, so you have to shout for it.
+
+- The phone is a grid: what is in the pot on top, and your own raw food in the bottom row. Tap raw food to cook it, and tap food in the pot to scoop it out. Only the TV shows what is cooked.
+- Food sinks, and floats up after 3 to 5 seconds, thin things first. Scoop yours within 2.5 seconds for 2 points, or soggy in the 3 seconds after that for 1. Then it falls apart.
+- The pot has at most one of each food. The two teams never want the same food at the same time.
+- Food that has just floated up has a ring of bubbles for a second, and only someone who wants it can take it. After that, anyone can throw it out, which costs them 1.5 seconds of chewing. Tapping food too early locks your taps for a second.
+- Five times, everyone gets a surprise move to do with their team: turn the table (swipe), top up the soup (tip the phone), stir (draw circles), boiling over (tap fast) and Ah Ma's photo (freeze). Yam seng (raise the phone) ends the game. If the whole team does it in about 3 seconds, it earns a point for each teammate. Turning the table passes everyone's raw food along, and a team that lets the pot boil over loses the food it put in.
+- After 40 seconds, meatballs and cuttlefish balls take the place of two other foods.
+- If nobody cooks what you want for 6 seconds, the TV shows it. Bots can't shout, so what they want always shows.
+
+| People | Teams | Raw food each | Spaces in the pot |
+| --- | --- | --- | --- |
+| 1 or 2 | Together against 2 bots, with a bot for someone alone | 4 | 8 |
+| 3 | Together against 3 bots | 3 | 9 |
+| 4 | 2 v 2 | 4 | 8 |
+| 5 or 6 | 3 v 3, with a bot if needed | 3 | 9 |
+| 7 or 8 | 4 v 4, with a bot if needed | 3 | 9 |
+
+Teams change every game. The higher total wins, everyone in a team gets the same party points, and a tie goes to the team with more fresh scoops. A bot stands in for anyone whose phone drops off.
+
 ## Whose Line Is It
 
 This one is hidden until the rest of its pack is ready. Open the TV page with `/?all` to play it. To show it to everyone, take out its `hidden: true` in `src/shared/games.ts`.
@@ -148,6 +170,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/games/bak-kwa/` | Bak Flip. |
 | `src/games/hu/` | Waiting for Hu |
 | `src/games/fu/` | What the Fu. |
+| `src/games/steamboat/` | Soup Opera. |
 | `src/games/paint-the-stop/` | Whose Line Is It. |
 | `src/shared/` | Messages, ranking and party points, used by every game. |
 
@@ -158,6 +181,8 @@ To tune Bak Flip, change the cooking times in `rules.ts` and what counts as a fl
 To tune Waiting for Hu, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
 
 To tune What the Fu, change the stages, the points and how often each twist comes up in `rules.ts`, and what counts as a tip, a tap or a swipe at the top of each part of `reader.ts`. How good the bots are is in `planBot` in `game.ts`.
+
+To tune Soup Opera, change the times, points and team sizes at the top of `rules.ts`, how long each food cooks in `foods.ts`, what counts as each move at the top of `reader.ts`, and how good the bots are in `bot.ts`.
 
 To tune Whose Line Is It, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
@@ -178,6 +203,8 @@ Then add one line for it in each of these, and the lobby, title screen, tutorial
 3. `src/tv/games.ts` and `src/phone/games.ts`: its two sides. `npm run build` fails if one is missing.
 
 A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It for an example.
+
+A game of teams gives each `Result` its `team`, and says how many seats it needs with `tableFor`. See Soup Opera.
 
 ### Shared parts
 

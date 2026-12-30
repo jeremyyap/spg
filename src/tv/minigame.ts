@@ -15,7 +15,12 @@ export interface Seat {
   avatar: readonly Stroke[]
 }
 
-export interface Result { score: number; tieBreak: number }
+export interface Result {
+  score: number
+  tieBreak: number
+  /** For a game of teams: which one this player was in. Everyone in it needs the same score. */
+  team?: { name: string }
+}
 
 /** For a game with something to look back on: what goes next to the ranking, and on each phone. */
 export interface Review {
@@ -51,6 +56,8 @@ export interface TvGame<S extends PartyScene = PartyScene> {
   rules: string[]
   /** Who wins when the scores are equal, for the results. */
   tie: string
+  /** For a game that needs a certain number at the table: how many, with bots, when `people` play and the TV wants `atLeast` so many. */
+  tableFor?(people: number, atLeast?: number): number
   scene(renderer: WebGLRenderer): S
   tutorial(table: Table<S>): TutorialInfo
   /** Starts the minute. It draws in `root`, and calls `onDone` once. */

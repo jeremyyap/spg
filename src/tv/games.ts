@@ -3,6 +3,7 @@ import { fu } from '../games/fu/tv'
 import { hu } from '../games/hu/tv'
 import { loHei } from '../games/lo-hei/tv'
 import { paintTheStop } from '../games/paint-the-stop/tv'
+import { steamboat } from '../games/steamboat/tv'
 import type { GameId } from '../shared/games'
 import type { TvGame } from './minigame'
 
@@ -12,5 +13,6 @@ export const TV_GAMES: Record<GameId, TvGame> = {
   'bak-kwa': bakKwa,
   'hu': hu,
   'fu': fu,
+  'steamboat': steamboat,
   'paint-the-stop': paintTheStop,
 }

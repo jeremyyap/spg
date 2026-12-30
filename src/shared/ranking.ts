@@ -11,11 +11,11 @@ const PARTY_POINTS = [5, 3, 2]
  * Ranks players by score, then by tie-break. Every minigame ends here, so that
  * each one has a winner and pays the same party points.
  */
-export function rank(results: { score: number; tieBreak: number }[]): Standing[] {
+export function rank(results: { score: number; tieBreak: number; team?: unknown }[]): Standing[] {
   return results.map((r) => {
-    const ahead = results.filter(
-      (o) => o.score > r.score || (o.score === r.score && o.tieBreak > r.tieBreak),
-    ).length
+    const better = results.filter((o) => o.score > r.score || (o.score === r.score && o.tieBreak > r.tieBreak))
+    // A whole team takes up one place.
+    const ahead = new Set(better.map((o) => o.team ?? o)).size
     return { rank: ahead + 1, points: PARTY_POINTS[ahead] ?? 1 }
   })
 }

@@ -254,13 +254,17 @@ function renderSeats() {
     const g = guests.find((x) => x.slot === slot)
     return g ? el('li', { style: `--c:${g.color};--ink:${g.ink}` }, g.canvas, el('span', {}, g.name)) : el('li', { class: 'free' })
   }))
-  const bots = Math.max(0, MIN_SEATS - guests.length)
+  const bots = Math.max(0, seatsAtTable(guests.length) - guests.length)
   const hint = document.querySelector('#seats-hint')
   if (hint)
     hint.textContent = !guests.length ? 'Nobody is seated yet. Bots will play if you start now.'
+      : bots && TV_GAMES[chosen].tableFor ? `${bots > 1 ? `${bots} bots` : 'A bot'} will join to even up the teams.`
       : bots ? `You’ll play against ${bots > 1 ? `${bots} bots` : 'a bot'} unless someone joins.`
       : `${guests.length} seated. The table takes ${MAX_SEATS}.`
 }
+
+/** How many play when this many people are here. Bots take the other seats. */
+const seatsAtTable = (people: number) => Math.max(people, TV_GAMES[chosen].tableFor?.(people, MIN_SEATS) ?? MIN_SEATS)
 
 function start(next = chosen) {
   if (screen !== 'lobby' && screen !== 'results') return
@@ -268,7 +272,8 @@ function start(next = chosen) {
   guests = guests.filter((g) => g.online)
   playing = guests.map(({ id, name, color, ink, avatar }) => ({ id, name, color, ink, avatar, bot: false }))
   const slots = guests.map((g) => g.slot)
-  for (let slot = 0; playing.length < MIN_SEATS; slot++) {
+  const size = seatsAtTable(playing.length)
+  for (let slot = 0; playing.length < size; slot++) {
     if (slots.includes(slot)) continue
     slots.push(slot)
     playing.push({ id: `bot-${slot}`, name: freeName(playing.map((p) => p.name)), ...SEAT_COLORS[slot], bot: true, avatar: [] })
@@ -309,6 +314,7 @@ function showResults(results: Result[], look?: Review) {
   const order = playing.map((_, i) => i).sort((a, b) => standings[a].rank - standings[b].rank)
   const winners = order.filter((i) => standings[i].rank === 1)
   winner = winners[0]
+  const { team } = results[winner]
   review = look
   scene().showWinner(winner)
   sound.fanfare()
@@ -329,7 +335,7 @@ function showResults(results: Result[], look?: Review) {
   ui.replaceChildren(
     el('section', { class: 'notice results' },
       el('div', { class: 'winner' }, ...(winners.length > 1 ? [] : [face(playing[winner])]),
-        el('h1', {}, winners.length > 2 ? `${winners.length} winners` : winners.length > 1 ? `${winners.map((i) => playing[i].name).join(' and ')} win` : `${playing[winner].name} wins`)),
+        el('h1', {}, team ? (winners.length === playing.length ? 'It’s a tie' : `${team.name} wins`) : winners.length > 2 ? `${winners.length} winners` : winners.length > 1 ? `${winners.map((i) => playing[i].name).join(' and ')} win` : `${playing[winner].name} wins`)),
       el('table', {},
         el('thead', {}, el('tr', {}, el('th', {}, 'Place'), el('th', {}, 'Guest'), el('th', { class: 'n' }, 'Score'), el('th', { class: 'n' }, 'Party points'))),
         el('tbody', {}, ...order.map((i) =>
@@ -338,7 +344,7 @@ function showResults(results: Result[], look?: Review) {
             el('td', {}, el('div', { class: 'guest' }, face(playing[i]), playing[i].name)),
             el('td', { class: 'n' }, String(results[i].score)),
             el('td', { class: 'n' }, `+${standings[i].points}`))))),
-      ...(new Set(results.map((r) => r.score)).size < results.length ? [el('p', { class: 'hint' }, TV_GAMES[chosen].tie)] : []),
+      ...(new Set(results.map((r) => r.score)).size < new Set(results.map((r) => r.team ?? r)).size ? [el('p', { class: 'hint' }, TV_GAMES[chosen].tie)] : []),
       again, el('nav', {}, switchGame, lobby)),
     ...(beside ? [beside] : []))
   tellPhones()
