@@ -7,7 +7,7 @@ import { el } from '../shared/dom'
 import { ALL_GAME_IDS, GAME_IDS, GAMES, otherGame, type GameId } from '../shared/games'
 import { RoomSocket } from '../shared/net'
 import { NAMES, SEAT_COLORS } from '../shared/palette'
-import { randomId, type PhoneMsg, type TvMsg } from '../shared/protocol'
+import { CODE_LENGTH, isRoomCode, randomId, type PhoneMsg, type TvMsg } from '../shared/protocol'
 import { ordinal, rank } from '../shared/ranking'
 import { TV_GAMES } from './games'
 import type { Minigame, Result, Review, Seat } from './minigame'
@@ -50,6 +50,11 @@ let tutorial: Tutorial | undefined
 /** Kept so that a phone that reconnects after the game can be told how it did. */
 let finals = new Map<string, TvMsg>()
 let review: Review | undefined
+/** Phones that someone took off the table. Reloading this page lets them back in. */
+const removed = new Set<string>()
+/** Whose place in the lobby is asking whether to remove them. */
+let asking = ''
+let askTimer = 0
 /** Whose part is next to the ranking. */
 let onShow: string | undefined
 /** What is next to the ranking. */
@@ -62,9 +67,9 @@ const lead = () => guests.find((g) => g.online)?.id
 
 function openRoom() {
   // Reloading this page keeps the room, so the phones come back by themselves.
-  const saved = sessionStorage.getItem('room')?.split(' ')
-  code = saved?.[0] ?? newCode()
-  const id = saved?.[1] ?? randomId()
+  const [oldCode = '', oldId] = sessionStorage.getItem('room')?.split(' ') ?? []
+  code = isRoomCode(oldCode) ? oldCode : newCode()
+  const id = oldId ?? randomId()
   sessionStorage.setItem('room', `${code} ${id}`)
   socket?.stop()
   socket = new RoomSocket(RoomSocket.url(code, 'tv', id))
@@ -83,10 +88,12 @@ function openRoom() {
 function newCode() {
   // No vowels, so codes never spell anything, and no letters that look alike.
   const letters = 'BCDFGHJKLMNPRSTVWXZ'
-  return [...crypto.getRandomValues(new Uint8Array(4))].map((n) => letters[n % letters.length]).join('')
+  return [...crypto.getRandomValues(new Uint8Array(CODE_LENGTH))].map((n) => letters[n % letters.length]).join('')
 }
 
 function onPhone(id: string, m: PhoneMsg) {
+  // The relay disconnects them, but they can come back.
+  if (removed.has(id)) return m.t === 'bye' ? undefined : socket?.send({ remove: id })
   const guest = guests.find((g) => g.id === id)
   switch (m.t) {
     case 'hello':
@@ -248,11 +255,34 @@ function showLobby() {
   tellPhones()
 }
 
+/** Asks first, because a drawing is quickly tapped by accident. */
+function tapSeat(g: Guest) {
+  clearTimeout(askTimer)
+  if (asking === g.id) {
+    asking = ''
+    removed.add(g.id)
+    guests = guests.filter((x) => x !== g)
+    socket?.send({ remove: g.id })
+    renderSeats()
+    return tellPhones()
+  }
+  asking = g.id
+  askTimer = window.setTimeout(() => {
+    asking = ''
+    if (screen === 'lobby') renderSeats()
+  }, 4000)
+  renderSeats()
+}
+
 /** Everyone who has joined, each at a place that stays theirs. */
 function renderSeats() {
   document.querySelector('.seats')?.replaceChildren(...SEAT_COLORS.map((_, slot) => {
     const g = guests.find((x) => x.slot === slot)
-    return g ? el('li', { style: `--c:${g.color};--ink:${g.ink}` }, g.canvas, el('span', {}, g.name)) : el('li', { class: 'free' })
+    if (!g) return el('li', { class: 'free' })
+    const sure = asking === g.id
+    const b = el('button', { style: `--c:${g.color};--ink:${g.ink}`, 'aria-label': sure ? `Remove ${g.name}, are you sure?` : `Remove ${g.name}` }, g.canvas, el('span', {}, sure ? 'Tap to remove' : g.name))
+    b.addEventListener('click', () => tapSeat(g))
+    return el('li', {}, b)
   }))
   const bots = Math.max(0, seatsAtTable(guests.length) - guests.length)
   const hint = document.querySelector('#seats-hint')
@@ -260,7 +290,7 @@ function renderSeats() {
     hint.textContent = !guests.length ? 'Nobody is seated yet. Bots will play if you start now.'
       : bots && TV_GAMES[chosen].tableFor ? `${bots > 1 ? `${bots} bots` : 'A bot'} will join to even up the teams.`
       : bots ? `You’ll play against ${bots > 1 ? `${bots} bots` : 'a bot'} unless someone joins.`
-      : `${guests.length} seated. The table takes ${MAX_SEATS}.`
+      : `${guests.length} seated. The table takes ${MAX_SEATS}. Tap a player to remove them.`
 }
 
 /** How many play when this many people are here. Bots take the other seats. */

@@ -5,7 +5,7 @@ import { keepAwake } from '../shared/awake'
 import { el } from '../shared/dom'
 import { ALL_GAME_IDS, GAMES, otherGame, type GameId } from '../shared/games'
 import { RoomSocket } from '../shared/net'
-import { isRoomCode, randomId, type TvMsg } from '../shared/protocol'
+import { CODE_LENGTH, isRoomCode, randomId, type TvMsg } from '../shared/protocol'
 import { ordinal } from '../shared/ranking'
 import { Synth } from '../shared/synth'
 import { Easel, savedAvatar } from './draw'
@@ -61,8 +61,8 @@ function button(text: string, onTap: () => void, kind = 'main') {
 
 function askForCode(problem = '') {
   const input = el('input', {
-    maxlength: '4', autocapitalize: 'characters', autocomplete: 'off', autocorrect: 'off',
-    spellcheck: 'false', 'aria-label': 'Room code', placeholder: 'ABCD',
+    maxlength: String(CODE_LENGTH), autocapitalize: 'characters', autocomplete: 'off', autocorrect: 'off',
+    spellcheck: 'false', 'aria-label': 'Room code', placeholder: 'BCDFG',
   }) as HTMLInputElement
   const form = el('form', {}, input, el('button', { class: 'main' }, 'Next'))
   form.addEventListener('submit', (e) => {
@@ -101,7 +101,11 @@ function connect() {
     show('lost', big('Reconnecting'))
   }
   socket.onRefused = (reason) => {
+    stopGames()
     if (reason === 'replaced') show('lost', big('Playing in another tab'))
+    else if (reason === 'removed') show('lost', big('You’ve left the table'), small('Someone at the TV removed you.'))
+    else if (reason === 'no-tv') askForCode(`Room ${code} has closed. Is there a new code on the TV?`)
+    else if (reason === 'flood') show('lost', big('Disconnected'), small('This phone sent too much at once.'), button('Join again', () => location.reload()))
     else show('lost', big('Table’s full'), small('Ask someone to give up a seat.'), button('Try again', () => location.reload()))
   }
 }

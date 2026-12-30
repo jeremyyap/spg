@@ -46,7 +46,8 @@
   position: absolute; inset: 0 calc(var(--u) * 3.2) 0 calc(var(--u) * 35.4); margin: 0; padding: 0; list-style: none;
   display: grid; grid-template-columns: repeat(4, calc(var(--u) * 14.2)); grid-auto-rows: calc(var(--u) * 17.8); gap: calc(var(--u) * 1.5); place-content: center;
 }
-.seats li { display: flex; flex-direction: column; padding: calc(var(--u) * .6); background: var(--c); color: var(--ink); }
+.seats li { display: grid; }
+.seats button { display: flex; flex-direction: column; min-width: 0; margin: 0; border: 0; border-radius: 0; padding: calc(var(--u) * .6); font: inherit; background: var(--c); color: var(--ink); cursor: pointer; }
 .seats canvas { width: 100%; aspect-ratio: 1; }
 .seats span { flex: 1; display: grid; place-items: center; font-size: calc(var(--u) * 1.7); line-height: 1; font-weight: 800; white-space: nowrap; }
 .seats .free { background: color-mix(in srgb, var(--paper) 60%, transparent); border: calc(var(--u) * .2) dashed #1c1a1f40; }

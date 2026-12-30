@@ -219,11 +219,19 @@ npm run deploy
 
 You only need to sign in once. The deploy prints the https address to open on the TV.
 
+What keeps a room safe once many people play (`worker/`):
+
+- A room code has five letters. A TV that loses its connection keeps its code for 10 minutes, so no other TV can take it.
+- Phones in a room without a TV wait for 10 minutes, and then ask for a new code.
+- In the lobby, tap a player on the TV twice to remove them. Reloading the TV page lets them back in.
+- A phone that sends far more than any game does is cut off (`flood.ts`). Raise its limits if a new game sends more than 60 messages a second.
+- One network can make 300 connections a minute (`cloudflare.config.ts`).
+
 ## Where things are
 
 | Path | What it does |
 | --- | --- |
-| `worker/` | The relay. It passes messages between the TV and the phones and knows nothing about the games. |
+| `worker/` | The relay. It passes messages between the TV and the phones, limits who can send how much, and knows nothing about the games. |
 | `src/tv/` | The big screen: room, lobby, results and sound. |
 | `src/phone/` | The controller: joining, motion sensors and fingers. |
 | `src/phone/draw.ts` | Drawing an avatar on the phone. `src/shared/avatar.ts` is what both sides know about a drawing. |

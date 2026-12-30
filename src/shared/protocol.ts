@@ -55,7 +55,9 @@ export type TvMsg =
   | { t: 'final'; rank: number; score: number; points: number; lead: boolean; game: GameId; mine?: unknown; shown?: boolean }
   | GameTvMsg
 
-export const isRoomCode = (s: string) => /^[A-Z]{4}$/.test(s)
+/** As in `worker/index.ts`. */
+export const CODE_LENGTH = 5
+export const isRoomCode = (s: string) => /^[A-Z]{5}$/.test(s)
 
 /** crypto.randomUUID needs https, and local play is plain http. */
 export function randomId(): string {

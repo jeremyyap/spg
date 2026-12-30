@@ -48,19 +48,24 @@ export class RoomSocket {
     }
     ws.onmessage = (e) => {
       this.lastHeard = Date.now()
-      if (e.data !== 'pong') this.onMessage?.(JSON.parse(e.data))
+      if (e.data === 'pong') return
+      const m = JSON.parse(e.data)
+      if (m?.t === 'closed') this.refused(m.reason)
+      else this.onMessage?.(m)
     }
     ws.onclose = (e) => {
       if (this.ws !== ws) return
-      if (e.code === 4000 || e.code === 4001) {
-        this.stopped = true
-        this.onRefused?.(e.reason)
-        return
-      }
+      if (e.code === 4000 || e.code === 4001) return this.refused(e.reason)
       if (this.stopped) return
       this.onLost?.()
       this.timer = window.setTimeout(() => this.connect(), Math.min(5000, 300 * 2 ** this.retry++))
     }
+  }
+
+  private refused(reason: string) {
+    if (this.stopped) return
+    this.stop()
+    this.onRefused?.(reason)
   }
 
   private keepAlive() {
