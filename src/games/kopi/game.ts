@@ -9,7 +9,7 @@ import { Minute } from '../../tv/minute'
 import { PopUp } from '../../tv/pop'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
-import { bubble, BUTTONS, customer, madeRow, meaning, named, tick } from './art'
+import { bubble, BUTTONS, customer, madeRow, meaning, tick } from './art'
 import { type Code, decode, encode, isCode, wordsOf } from './drinks'
 import type { KopiTvMsg, TrayMade } from './messages'
 import { botDrink, botMakes, botReads, botTraySize, judge, MOST, orderList, POINTS, REVEAL_MS, type Served, shapes } from './rules'
@@ -63,10 +63,6 @@ class Counter {
     this.customer.replaceChildren()
   }
 
-  name(k: number, drink: Code) {
-    this.mugs[k].replaceChildren(el('b', {}, ...named(drink)))
-  }
-
   mark(k: number, right: boolean) {
     const t = tick(right)
     this.mugs[k].append(t)
@@ -77,10 +73,10 @@ class Counter {
     for (const m of this.mugs) m.replaceChildren()
   }
 
-  place(table: { spots: { x: number; y: number }[]; size: number; count: number; hat: { x: number; y: number }; up: number; roomy(k: number): boolean }, big: number) {
+  place(table: { spots: { x: number; y: number }[]; size: number; count: number; hat: { x: number; y: number }; up: number }, big: number) {
     const { style } = this.root
     style.setProperty('--big', String(big))
-    // The names grow and shrink with the drinks.
+    // The ticks grow and shrink with the drinks.
     style.setProperty('--px', `${table.size}px`)
     // The words come up with the customer.
     this.customer.style.translate = `${table.hat.x}px ${table.hat.y}px`
@@ -89,7 +85,6 @@ class Counter {
       const at = table.spots[k]
       if (!at || k >= table.count) return
       m.style.transform = `translate(${at.x}px, ${at.y}px)`
-      m.classList.toggle('roomy', table.roomy(k))
     })
   }
 }
@@ -179,7 +174,6 @@ export class KopiOrder implements Minigame {
   private drink(i: number, drink: Code) {
     const p = this.players[i]
     this.scene.place(i).put(p.made.length, drink)
-    this.counters[i].name(p.made.length, drink)
     p.made.push(drink)
     this.sound.drop(i)
     if (p.made.length === p.held) this.serve(i)

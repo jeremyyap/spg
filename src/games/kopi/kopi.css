@@ -13,8 +13,6 @@
 .ko-over { position: absolute; inset: 0; overflow: hidden; }
 .ko-word { white-space: nowrap; }
 .ko-mug { position: absolute; left: 0; top: 0; width: 0; display: flex; flex-direction: column; align-items: center; }
-.ko-mug b { width: max-content; max-width: calc(var(--px) * 1.62); padding: .12em .4em; background: #fff8e9e6; color: #1c1a1f; font-size: calc(var(--px) * .22); line-height: 1.1; font-weight: 800; text-align: center; text-wrap: balance; }
-.ko-mug.roomy b { max-width: calc(var(--px) * 2.42); }
 .ko-mug .ko-tick { --tick: calc(var(--px) * .58); position: absolute; left: calc(var(--px) * .2); top: calc(var(--px) * -1.25); }
 .ko-customer { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .ko-customer .ko-bubble { position: absolute; left: 0; bottom: .5em; transform: translateX(-50%); font-size: calc(var(--u) * 2.1 * var(--big)); white-space: nowrap; }
