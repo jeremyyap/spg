@@ -1,22 +1,9 @@
 import { el } from '../../shared/dom'
 import type { PhoneGame, PhoneScreen } from '../../phone/game'
-import { pageRight } from '../../phone/sensors'
-import type { Motion, Touch, Vec } from '../../phone/gestures'
-import { FlipReader, SwipeReader } from './flips'
+import { FlipReader, FlipSwipeReader } from '../../phone/moves/flips'
+import type { Motion, Touch } from '../../phone/moves/input'
 import type { BakKwaPhoneMsg, BakKwaTvMsg } from './messages'
 import type { Move } from './rules'
-
-/**
- * The right-hand side of the page and of its sideways text, and the phone's long
- * side, seen from the phone: x is right and y is up when it is held upright.
- */
-function screenRight(): { right: Vec; long: Vec; text: Vec } {
-  const right = pageRight()
-  // The page and its angle don't change at the same moment, so only believe a wide page that is on its side.
-  const wide = innerWidth > innerHeight && right[1] !== 0
-  // An upright page turns its text a quarter to the right. See `.turned`.
-  return { right, long: [0, 1, 0], text: wide ? right : [0, -1, 0] }
-}
 
 /** Bak Flip on the phone. It only says which moves were made, and when. */
 export class BakKwaPhone implements PhoneGame {
@@ -27,7 +14,7 @@ export class BakKwaPhone implements PhoneGame {
   private playing = false
   private practising = false
   private readonly flips: FlipReader
-  private readonly swipes: SwipeReader
+  private readonly swipes: FlipSwipeReader
   private timers: number[] = []
   private sizzle?: (gain: number) => void
 
@@ -38,8 +25,8 @@ export class BakKwaPhone implements PhoneGame {
       start: (at, clear) => this.playing && host.send({ t: 'bk-moving', step: this.step, on: true, ...this.times(at, clear) }),
       cancel: () => this.playing && host.send({ t: 'bk-moving', step: this.step, on: false }),
       turnWords: () => document.querySelector('.flat.turned')?.classList.add('over'),
-    }, screenRight)
-    this.swipes = new SwipeReader({ move })
+    })
+    this.swipes = new FlipSwipeReader({ move })
     // A page that turns brings the words round by itself.
     // This also fires for half a turn, when the page stays wide.
     window.addEventListener('orientationchange', () => {

@@ -1,7 +1,6 @@
 import './art.css'
-import type { Action } from '../../phone/gestures'
 import { svg } from '../../shared/svg'
-import { ingredient, type IngredientId } from './ingredients'
+import { type Action, ingredient, type IngredientId } from './ingredients'
 
 const INK = '#1c1a1f'
 const leaf = (d: string, fill = '#4fa53d') => `<path d="${d}" fill="${fill}"/>`

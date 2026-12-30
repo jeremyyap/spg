@@ -1,4 +1,4 @@
-import type { Motion, Vec } from './gestures'
+import type { Motion, Vec } from './moves/input'
 
 type AskForMotion = { requestPermission?: () => Promise<'granted' | 'denied'> }
 
@@ -59,6 +59,18 @@ export function pageRight(): Vec {
   // Some iPhones have `screen.orientation.angle` the other way round. The older one is the same everywhere.
   const angle = ((window as { orientation?: number }).orientation ?? screen.orientation?.angle ?? 0) + 360
   return ([[1, 0, 0], [0, -1, 0], [-1, 0, 0], [0, 1, 0]] as Vec[])[Math.round(angle / 90) % 4]
+}
+
+/**
+ * The right-hand side of the page and of its sideways text, and the phone's long
+ * side, seen from the phone: x is right and y is up when it is held upright.
+ */
+export function pageSides(): { right: Vec; long: Vec; text: Vec } {
+  const right = pageRight()
+  // The page and its angle don't change at the same moment, so only believe a wide page that is on its side.
+  const wide = innerWidth > innerHeight && right[1] !== 0
+  // An upright page turns its text a quarter to the right. See `.turned`.
+  return { right, long: [0, 1, 0], text: wide ? right : [0, -1, 0] }
 }
 
 /** Reports every finger on the page, except on buttons and fields. */

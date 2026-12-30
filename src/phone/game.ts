@@ -1,4 +1,4 @@
-import type { Motion, Touch } from './gestures'
+import type { Motion, Touch } from './moves/input'
 import { el } from '../shared/dom'
 import type { GameTvMsg, PhoneMsg, TvMsg } from '../shared/protocol'
 import type { Synth } from '../shared/synth'

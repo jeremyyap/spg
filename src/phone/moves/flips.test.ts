@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Vec } from '../../phone/gestures'
-import { FlipReader, SwipeReader } from './flips'
-import type { Flip, Move } from './rules'
+import { FlipReader, FlipSwipeReader, type Flip, type FlipOrLift } from './flips'
+import type { Vec } from './input'
 
 /**
  * A pretend phone in pretend hands. World axes are the player's right, far
@@ -11,7 +10,7 @@ class Hands {
   t = 0
   /** The phone's x, y and z axes in the world. */
   axes: [Vec, Vec, Vec]
-  readonly got: { move: Move; at: number; clear: number }[] = []
+  readonly got: { move: FlipOrLift; at: number; clear: number }[] = []
   starts = 0
   cancels = 0
   readonly reader: FlipReader
@@ -120,7 +119,7 @@ const FLIPS: Flip[] = ['away', 'towards', 'left', 'right']
 describe.each(holds)('held with top left: $topLeft, iPhone: $iphone', (how) => {
   it('reads every flip after every other flip, face up or down', () => {
     const h = new Hands(how)
-    const asked: Move[] = FLIPS.flatMap((a) => FLIPS.flatMap((b) => [a, b]))
+    const asked: FlipOrLift[] = FLIPS.flatMap((a) => FLIPS.flatMap((b) => [a, b]))
     for (const f of asked) {
       h.next()
       h.turn(f as Flip)
@@ -393,8 +392,8 @@ describe('forgiving', () => {
 
 describe('touch', () => {
   it('reads swipes and a tap', () => {
-    const got: Move[] = []
-    const r = new SwipeReader({ move: (m) => got.push(m) })
+    const got: FlipOrLift[] = []
+    const r = new FlipSwipeReader({ move: (m) => got.push(m) })
     const go = (dx: number, dy: number, armed = true) => {
       if (armed) r.arm()
       r.touch({ t: 0, id: 1, kind: 'down', x: 0.5, y: 0.5 })

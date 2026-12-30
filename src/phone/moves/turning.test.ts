@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { Motion, Touch, Vec } from '../../phone/gestures'
-import { FingerReader, PaperReader } from './reader'
-import { wrap } from './rules'
+import { wrap } from '../../shared/maths'
+import type { Motion, Vec } from './input'
+import { TurnReader } from './turning'
 
 type Mat = [Vec, Vec, Vec]
 const D = Math.PI / 180
@@ -23,7 +23,7 @@ class FakePhone {
   t = 1000
   log: string[] = []
   dirs: number[] = []
-  reader = new PaperReader({ tip: (d) => (this.log.push('tip'), this.dirs.push(d)), back: () => this.log.push('back') })
+  reader = new TurnReader({ tip: (d) => (this.log.push('tip'), this.dirs.push(d)), back: () => this.log.push('back') })
   /** Columns are the phone's own x, y and z. */
   private pose: Mat
   constructor(lean = 40, private readonly sign = 1, private readonly gyro = true) {
@@ -152,19 +152,4 @@ describe('tipping', () => {
     expect(p.log).toEqual(['tip', 'back'])
     expect(p.wait(500).log).toEqual(['tip', 'back'])
   })
-})
-
-describe('fingers', () => {
-  const run = (...events: [number, Touch['kind'], number, number, number?][]) => {
-    const log: string[] = []
-    const r = new FingerReader({ tap: () => log.push('tap'), swipe: (x, y) => log.push(Math.abs(x) > Math.abs(y) ? (x > 0 ? 'right' : 'left') : y > 0 ? 'down' : 'up') })
-    for (const [t, kind, x, y, id = 1] of events) r.touch({ t, kind, id, x, y })
-    return log
-  }
-  it('tap', () => expect(run([0, 'down', 0.5, 0.5], [90, 'up', 0.51, 0.5])).toEqual(['tap']))
-  it('swipe once', () => expect(run([0, 'down', 0.5, 0.5], [40, 'move', 0.6, 0.5], [80, 'move', 0.75, 0.5], [90, 'move', 0.9, 0.5], [99, 'up', 0.9, 0.5])).toEqual(['right']))
-  it('swipe after resting', () => expect(run([0, 'down', 0.5, 0.5], [3000, 'move', 0.5, 0.49], [3060, 'move', 0.5, 0.4], [3100, 'move', 0.5, 0.3])).toEqual(['up']))
-  it('rest and lift without doing anything', () => expect(run([0, 'down', 0.5, 0.5], [900, 'up', 0.5, 0.5])).toEqual([]))
-  it('drift slowly without doing anything', () => expect(run(...Array.from({ length: 20 }, (_, i): [number, Touch['kind'], number, number] => [i * 100, i ? 'move' : 'down', 0.2 + i * 0.03, 0.5]))).toEqual([]))
-  it('tap with one while the other rests', () => expect(run([0, 'down', 0.1, 0.5, 1], [500, 'down', 0.9, 0.5, 2], [600, 'up', 0.9, 0.5, 2])).toEqual(['tap']))
 })

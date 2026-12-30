@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { PLAY_SECONDS } from '../../shared/format'
 import { rank } from '../../shared/ranking'
-import { ACTIONS } from '../../phone/gestures'
-import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
+import { ACTIONS, ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
 import { CALL_SECONDS, PLATE_SECONDS, platingRound, PREP_SECONDS, prepList, result, REVEAL_SECONDS, swap, TIP_SECONDS, TOSS_SECONDS, TRAY_SECONDS, TRAY_SIZE } from './rules'
 
 describe('the clock', () => {

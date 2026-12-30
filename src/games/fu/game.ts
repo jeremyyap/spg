@@ -1,5 +1,6 @@
 import './fu.css'
 import { el } from '../../shared/dom'
+import { wrap } from '../../shared/maths'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
 import type { Minigame, Result, Seat, Send } from '../../tv/minigame'
@@ -10,7 +11,7 @@ import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { example } from './art'
 import type { FuTvMsg } from './messages'
-import { judgeStick, judgeSwipe, paperList, wrap, type Paper, type Verdict } from './rules'
+import { judgeStick, judgeSwipe, paperList, type Paper, type Verdict } from './rules'
 import type { FuScene } from './scene'
 
 /** A stuck paper stays in view this long before the next door. */

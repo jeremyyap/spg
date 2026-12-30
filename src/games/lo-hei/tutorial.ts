@@ -3,8 +3,7 @@ import { el } from '../../shared/dom'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { guide, lesson, picture, shakingPhone, tapDot, WORDS } from './art'
 import { progressOf, type Progress } from './progress'
-import { ACTIONS, type Action } from '../../phone/gestures'
-import { type IngredientId } from './ingredients'
+import { ACTIONS, type Action, type IngredientId } from './ingredients'
 
 const EXAMPLES: Record<Action, IngredientId> = {
   grate: 'carrot', pound: 'peanuts', pour: 'plum', slice: 'fish',

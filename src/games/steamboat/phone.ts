@@ -2,12 +2,12 @@ import './steamboat.css'
 import { avatarCanvas, drawAvatar } from '../../shared/avatar'
 import { el } from '../../shared/dom'
 import type { PhoneGame, PhoneScreen } from '../../phone/game'
-import { isDone, type Motion, type Touch } from '../../phone/gestures'
+import { gestureFor, isDone } from '../../phone/moves/gestures'
+import type { Motion, Touch } from '../../phone/moves/input'
 import { how, picture, sign } from './art'
 import { foodName, type FoodId } from './foods'
 import type { Ask, SteamPhoneMsg, SteamTvMsg } from './messages'
 import { MOVES, type Move } from './moves'
-import { readerFor } from './reader'
 import { COOK_GAP_MS } from './rules'
 
 /** After a move, so that one tap too many doesn't land on the raw food. */
@@ -126,7 +126,7 @@ class Grid {
 
 /** One of the moves that the whole team does. It is big in the practice, and below the pot in the game. */
 class MoveScreen {
-  private readonly reader
+  private readonly gesture
   private readonly bar = el('i')
   private readonly text: HTMLElement
   readonly root: HTMLElement
@@ -134,19 +134,19 @@ class MoveScreen {
 
   constructor(readonly move: Move, private readonly host: PhoneScreen<SteamPhoneMsg>, private readonly onDone: () => void) {
     const canMove = host.canMove()
-    this.reader = readerFor(move, canMove)
+    this.gesture = gestureFor(MOVES[move].movement, canMove)
     this.text = el('p', { class: 'small' }, how(move, canMove, MOVES[move].how))
     this.root = el('div', { class: `steam-move ${move}` }, el('p', { class: 'big' }, MOVES[move].title), el('div', { class: 'sign' }, sign(move, canMove)), this.text, el('div', { class: 'so-far' }, this.bar))
   }
 
-  motion(m: Motion) { this.reader.motion?.(m) }
-  touch(t: Touch) { this.reader.touch?.(t) }
+  motion(m: Motion) { this.gesture.motion?.(m) }
+  touch(t: Touch) { this.gesture.touch?.(t) }
 
   tick(t: number) {
     if (this.over) return
-    this.reader.tick?.(t)
-    this.bar.style.transform = `scaleX(${this.reader.progress})`
-    if (isDone(this.reader)) {
+    this.gesture.tick?.(t)
+    this.bar.style.transform = `scaleX(${this.gesture.progress})`
+    if (isDone(this.gesture)) {
       this.over = true
       this.root.classList.add('done')
       this.text.textContent = 'Done!'

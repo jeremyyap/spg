@@ -1,8 +1,7 @@
-import { clamp } from '../../shared/maths'
-import type { Motion, Touch, Vec } from '../../phone/gestures'
-import { wrap } from './rules'
+import { clamp, wrap } from '../../shared/maths'
+import { DEG, type Motion, type Vec } from './input'
 
-export interface PaperListener {
+export interface TurnListener {
   /** The phone is edge-on to its player. `dir` is where the screen went, in degrees anticlockwise from the player's right. */
   tip(dir: number): void
   /** And back again. */
@@ -18,14 +17,12 @@ const STEADY = 25 // degrees per second, for a grip that slowly changes
 const SETTLE_S = 0.6
 const LEFT_THERE_S = 2 // Held like this for so long, it is just how they hold it now
 
-const DEG = 180 / Math.PI
-
 /**
  * Follows a phone that is held like a sheet of paper. Turning it like a steering
  * wheel leaves its screen facing the player, and tipping it doesn't, which is how
  * the two are told apart.
  */
-export class PaperReader {
+export class TurnReader {
   /** Degrees clockwise, from anywhere. It stands still while the phone is tipped. */
   angle = 0
   tipped = false
@@ -39,7 +36,7 @@ export class PaperReader {
   private faceUp = 0
   private past: { t: number; angle: number }[] = []
 
-  constructor(private readonly on: PaperListener) {}
+  constructor(private readonly on: TurnListener) {}
 
   /** Whatever way the phone is held now is how the player looks at it. */
   calibrate() {
@@ -143,43 +140,5 @@ export class PaperReader {
   /** The same as `angle`, from upright. */
   trueAngle() {
     return this.angle + (this.faceUp < 0 ? 180 : 0)
-  }
-}
-
-const TAP = 0.07 // Of the screen's short side
-const TAP_MS = 350
-const SWIPE = 0.13
-const SWIPE_MS = 200
-
-/**
- * Tells a quick tap from a swipe. Fingers that only rest on the screen, because
- * they are holding the phone, do neither, but they may still swipe from there.
- */
-export class FingerReader {
-  private readonly fingers = new Map<number, Touch[]>()
-
-  /** A swipe goes right by `dx` and down by `dy`, as seen on the page. */
-  constructor(private readonly on: { tap(downAt: number): void; swipe(dx: number, dy: number): void }) {}
-
-  touch(e: Touch) {
-    if (e.kind === 'down') return void this.fingers.set(e.id, [e])
-    const path = this.fingers.get(e.id)
-    if (!path) return
-    path.push(e)
-    const from = path.findLast((p) => e.t - p.t >= SWIPE_MS) ?? path[0]
-    const dx = e.x - from.x
-    const dy = e.y - from.y
-    if (Math.hypot(dx, dy) > SWIPE) {
-      this.fingers.delete(e.id)
-      return this.on.swipe(dx, dy)
-    }
-    if (e.kind !== 'up') return
-    this.fingers.delete(e.id)
-    const far = Math.max(...path.map((p) => Math.hypot(p.x - path[0].x, p.y - path[0].y)))
-    if (e.t - path[0].t < TAP_MS && far < TAP) this.on.tap(path[0].t)
-  }
-
-  clear() {
-    this.fingers.clear()
   }
 }

@@ -1,11 +1,12 @@
 import { el } from '../../shared/dom'
 import { lookUp, type PhoneGame, type PhoneScreen } from '../../phone/game'
+import { ForceMeter } from '../../phone/moves/force'
+import { gestureFor, isDone, leaning, type Gesture } from '../../phone/moves/gestures'
+import type { Motion, Touch } from '../../phone/moves/input'
 import type { Synth } from '../../shared/synth'
 import { guide, lesson, picture, WORDS } from './art'
 import { progressOf, type Progress } from './progress'
-import { gestureFor, isDone, leaning, type Gesture, type Motion, type Touch } from '../../phone/gestures'
-import type { Action } from '../../phone/gestures'
-import { ingredient, type IngredientId } from './ingredients'
+import { MOVEMENTS, type Action, ingredient, type IngredientId } from './ingredients'
 import type { LoHeiPhoneMsg, LoHeiTvMsg } from './messages'
 import { GUIDE_MS, LAST_MS, LOCKOUT_MS, prepList, TOO_SOON_MS } from './rules'
 
@@ -35,7 +36,7 @@ class Station {
     const { name, action } = ingredient(id)
     if (!action) return
     this.action = action
-    this.gesture = gestureFor(action, this.host.canMove())
+    this.gesture = gestureFor(MOVEMENTS[action], this.host.canMove())
     this.shown = 0
     this.guide = guide(action, this.host.canMove())
     this.guide.append(el('b', {}, WORDS[action]))
@@ -153,9 +154,8 @@ export class LoHeiPhone implements PhoneGame {
   private prompt?: { n: number; item: IngredientId; next: IngredientId; at: number; until: number; hit: boolean }
   private lockedUntil = 0
 
-  private force = 0
+  private readonly force = new ForceMeter()
   private sentAt = 0
-  private lastTouch?: Touch
 
   constructor(private readonly host: PhoneScreen<LoHeiPhoneMsg>) {
     this.station = new Station(host, () => this.finished())
@@ -222,7 +222,7 @@ export class LoHeiPhone implements PhoneGame {
         return
       case 'mix':
         this.mode = 'mix'
-        this.force = 0
+        this.force.clear()
         this.stopAt = performance.now() + m.ms
         return this.host.show('mix', el('p', { class: 'big' }, this.host.canMove() ? 'Shake!' : 'Rub the screen!'))
     }
@@ -232,20 +232,12 @@ export class LoHeiPhone implements PhoneGame {
 
   motion(m: Motion) {
     if (this.mode === 'practice' || this.mode === 'prep') this.station.motion(m)
-    else if (this.mode === 'mix') this.push(Math.hypot(...m.move) / 22)
+    else if (this.mode === 'mix') this.force.motion(m)
   }
 
   touch(t: Touch) {
     if (this.mode === 'practice' || this.mode === 'prep') this.station.touch(t)
-    else if (this.mode === 'mix' && !this.host.canMove() && t.kind === 'move' && this.lastTouch) {
-      const d = Math.hypot(t.x - this.lastTouch.x, t.y - this.lastTouch.y)
-      this.push(d / Math.max(4, t.t - this.lastTouch.t) / 0.004)
-    }
-    this.lastTouch = t
-  }
-
-  private push(force: number) {
-    this.force += (Math.min(1, force) - this.force) * 0.25
+    if (!this.host.canMove()) this.force.touch(t)
   }
 
   private finished() {
@@ -278,8 +270,7 @@ export class LoHeiPhone implements PhoneGame {
         this.mode = 'idle'
         return this.host.show('look', lookUp())
       }
-      this.host.send({ t: 'mix', force: Math.round(this.force * 100) / 100 })
-      this.force *= 0.8
+      this.host.send({ t: 'mix', force: Math.round(this.force.read() * 100) / 100 })
     }
   }
 

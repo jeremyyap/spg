@@ -1,4 +1,12 @@
-import type { Action } from '../../phone/gestures'
+import type { Movement } from '../../phone/moves/gestures'
+
+/** What the ingredients need, and the movement that does it. */
+export const MOVEMENTS = {
+  grate: 'shake-sideways', pound: 'shake-up-down', pour: 'tip', slice: 'cut-across',
+  squeeze: 'pinch', open: 'spread', peel: 'circle', chop: 'cut-down',
+} as const satisfies Record<string, Movement>
+export type Action = keyof typeof MOVEMENTS
+export const ACTIONS = Object.keys(MOVEMENTS) as Action[]
 
 export interface Ingredient {
   name: string

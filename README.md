@@ -170,7 +170,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/tv/split.ts`, `src/tv/labels.ts` | A part of the TV for every player, and the names and scores over it. |
 | `src/tv/minute.ts` | The minute of play, from the first gong to the results. |
 | `src/tv/pop.ts` | Words that jump up, such as "Perfect! +3". |
-| `src/phone/gestures.ts` | The moves a phone can feel: shaking, tipping, swiping, pinching and circles. |
+| `src/phone/moves/` | Everything a phone can feel: shaking, tipping, raising, turning, flipping, tapping, swiping, pinching and circles. |
 | `src/games/bak-kwa/` | Bak Flip. |
 | `src/games/hu/` | Waiting for Hu |
 | `src/games/fu/` | What the Fu. |
@@ -178,15 +178,15 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/games/paint-the-stop/` | Whose Line Is It. |
 | `src/shared/` | Messages, ranking, party points, and small helpers such as `shuffle`, used by every game. |
 
-To tune Lo-Prep, change the times in `rules.ts`, the effort each action takes at the top of `src/phone/gestures.ts` (Soup Opera uses some of them too), and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
+To tune Lo-Prep, change the times in `rules.ts`, the effort each action takes at the top of `src/phone/moves/gestures.ts` (Soup Opera uses some of them too), and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
 
-To tune Bak Flip, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
+To tune Bak Flip, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `src/phone/moves/flips.ts`.
 
 To tune Waiting for Hu, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
 
-To tune What the Fu, change the stages, the points and how often each twist comes up in `rules.ts`, and what counts as a tip, a tap or a swipe at the top of each part of `reader.ts`. How good the bots are is in `planBot` in `game.ts`.
+To tune What the Fu, change the stages, the points and how often each twist comes up in `rules.ts`, what counts as a tip at the top of `src/phone/moves/turning.ts`, and what counts as a tap or a swipe at the top of `fingers.ts` next to it. How good the bots are is in `planBot` in `game.ts`.
 
-To tune Soup Opera, change the times, points and team sizes at the top of `rules.ts`, how long each food cooks in `foods.ts`, what counts as each move at the top of `reader.ts`, and how good the bots are in `bot.ts`.
+To tune Soup Opera, change the times, points and team sizes at the top of `rules.ts`, how long each food cooks in `foods.ts`, what counts as each move at the top of `src/phone/moves/gestures.ts`, and how good the bots are in `bot.ts`.
 
 To tune Whose Line Is It, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
@@ -294,13 +294,38 @@ round.open('Turn 1 of 10', { elapsed: 0, ms: 2000 })
 
 A pad takes one press a turn, or with `true` at the end, one on each button. On the TV, `TimeBar` and `TurnCount` show the same turn.
 
-For moves with the phone or a finger, `gestureFor` in `src/phone/gestures.ts` watches for one action and says how far along it is. Lo-Prep and Soup Opera use it:
+Everything that detects a move of the phone or a finger is in `src/phone/moves/`, never in a game, even when only one game uses it so far. Each file starts with the numbers that decide what counts.
+
+| The player | Use |
+| --- | --- |
+| Shakes (sideways or up and down), tips, raises, taps fast, swipes, cuts, pinches, spreads or draws circles | `gestureFor` in `gestures.ts` |
+| Flips the phone over in one of four directions, or lifts it | `FlipReader` in `flips.ts`, and `FlipSwipeReader` without motion |
+| Turns the phone like a steering wheel, or tips it away | `TurnReader` in `turning.ts`, and `DialReader` in `fingers.ts` without motion |
+| Taps once or swipes, while holding the phone | `FingerReader` in `fingers.ts` |
+| Shakes as hard as they can | `ForceMeter` in `force.ts`, with a touch version |
+
+All of them take what the game's `motion()` and `touch()` get. The tests next to them show how to try one without a phone. `FlipReader` needs phones that report how fast they turn, so ask `host.canFlip()` for it, and `host.canMove()` for the others.
+
+`gestureFor` watches for one move and says how far along it is:
 
 ```ts
-const gesture = gestureFor('pour', host.canMove())
+const gesture = gestureFor('tip', host.canMove())   // for strokes, cuts, pinches, turns and taps, a number at the end says how many
 gesture.motion?.(m)                        // from the game's motion(), and touch?.(t) from its touch()
 gesture.tick?.(performance.now())          // every frame
 if (isDone(gesture)) next()
+```
+
+`FlipReader`, `TurnReader` and `FingerReader` call you when something happens:
+
+```ts
+const flips = new FlipReader({
+  start: () => {},                          // it has begun to move
+  cancel: () => {},                         // but went back
+  move: (move, firstSign, clear) => {},     // 'away', 'towards', 'left', 'right' or 'lift', and when it began
+})
+flips.calibrate()                           // when the player holds it the way they will play
+flips.arm(true)                             // before every move. With true it may be a lift too
+flips.motion(m)                             // from the game's motion()
 ```
 
 ## Check it

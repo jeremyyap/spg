@@ -1,7 +1,7 @@
-/** Which way the slice, and so the phone, turns over. */
-export type Flip = 'away' | 'towards' | 'left' | 'right'
-/** A lift takes a finished slice off the grill. */
-export type Move = Flip | 'lift'
+import type { Flip, FlipOrLift } from '../../phone/moves/flips'
+
+/** The slice turns over the way the phone does. A lift takes a finished one off the grill. */
+export type Move = FlipOrLift
 export const OPPOSITE: Partial<Record<Move, Move>> = { away: 'towards', towards: 'away', left: 'right', right: 'left' }
 export type Kind = 'plain' | 'thin' | 'thick' | 'sugary'
 

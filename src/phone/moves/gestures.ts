@@ -1,27 +1,23 @@
-/** One reading of the phone's sensors, in m/s². */
-export interface Motion {
-  t: number
-  /** Movement without gravity. */
-  move: Vec
-  /** Gravity. Its sign differs between phones, so only its axis is used. */
-  gravity: Vec
-  /** How fast it turns around its x, y and z, in degrees per second. Not every phone can tell. */
-  turn?: Vec
-}
-export type Vec = [number, number, number]
+import { dot, size, type Motion, type Touch, type Vec } from './input'
 
-/** One finger event. Positions are in fractions of the shorter screen side. */
-export interface Touch {
-  t: number
-  kind: 'down' | 'move' | 'up'
-  id: number
-  x: number
-  y: number
-}
-
-/** The actions that `gestureFor` can tell. They have the names of what they do in Lo-Prep, but any game can use them. */
-export const ACTIONS = ['grate', 'pound', 'pour', 'slice', 'squeeze', 'open', 'peel', 'chop'] as const
-export type Action = (typeof ACTIONS)[number]
+/** What `gestureFor` can watch for. */
+export type Movement =
+  /** Shaking the phone sideways, or up and down. Without motion: rubbing the screen the same way. */
+  | 'shake-sideways' | 'shake-up-down'
+  /** Tipping the phone over to either side, as if to pour, and keeping it there. Without motion: holding a finger down. */
+  | 'tip'
+  /** Raising the phone, like a glass. Without motion: swiping up. */
+  | 'raise'
+  /** Several swipes across or down the screen, like cutting. Back again counts too. */
+  | 'cut-across' | 'cut-down'
+  /** One swipe, to either side. */
+  | 'swipe-sideways'
+  /** Two fingers together, or apart. */
+  | 'pinch' | 'spread'
+  /** Drawing circles, either way round. */
+  | 'circle'
+  /** Tapping fast, anywhere. */
+  | 'tap'
 
 /** Watches for one action and says how far along it is, from 0 to 1. */
 export interface Gesture {
@@ -32,9 +28,6 @@ export interface Gesture {
   tick?(t: number): void
 }
 
-const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const size = (a: Vec) => Math.hypot(...a)
-
 // Everything that decides how hard or long an action feels.
 const STROKES = 6 // Three times there and back
 const STROKE_FORCE = 5 // m/s²
@@ -44,10 +37,13 @@ const POUR_ANGLE = 55 // degrees from where the phone was
 const POUR_MS = 500
 const HOLD_MS = 900
 const RUB = 0.16
-const CUTS = 3 // For fish and coriander alike
+const CUTS = 3
 const SWIPE = 0.22
 const PINCHES = 3
-const PEEL_TURNS = 1.5
+const TURNS = 1.5
+const TAPS = 8
+const ONE_SWIPE = 0.25
+const RAISE = 0.5 // m/s, up or down
 
 /** Counts changes of direction, whichever way the phone is held. */
 class Strokes implements Gesture {
@@ -58,7 +54,7 @@ class Strokes implements Gesture {
   /** How much of the recent movement went up and down, and how much there was in all. */
   private upDown = 0
   private all = 0
-  constructor(private readonly upright: boolean) {}
+  constructor(private readonly upright: boolean, private readonly strokes = STROKES) {}
 
   motion({ t, move, gravity }: Motion) {
     const g = size(gravity)
@@ -84,7 +80,7 @@ class Strokes implements Gesture {
     }
     this.last = way
     this.at = t
-    this.progress = Math.min(1, this.progress + 1 / STROKES)
+    this.progress = Math.min(1, this.progress + 1 / this.strokes)
   }
 }
 
@@ -98,7 +94,7 @@ export function leaning(from: Vec, now: Vec): number | undefined {
   return (Math.atan2(Math.sin(turn), Math.cos(turn)) * 180) / Math.PI
 }
 
-class Pour implements Gesture {
+class Tip implements Gesture {
   progress = 0
   private from?: Vec
   private last = 0
@@ -116,13 +112,13 @@ class Pour implements Gesture {
   }
 }
 
-/** Touch version of grating and pounding: rub without lifting. */
+/** Touch version of shaking: rub without lifting. */
 class Rub implements Gesture {
   progress = 0
   private turn = 0
   private way = 0
   private finger?: number
-  constructor(private readonly axis: 'x' | 'y') {}
+  constructor(private readonly axis: 'x' | 'y', private readonly strokes = STROKES) {}
 
   touch(e: Touch) {
     const p = e[this.axis]
@@ -139,13 +135,13 @@ class Rub implements Gesture {
       else if (Math.abs(d) >= RUB) {
         this.way = Math.sign(d)
         this.turn = p
-        this.progress = Math.min(1, this.progress + 1 / STROKES)
+        this.progress = Math.min(1, this.progress + 1 / this.strokes)
       }
     }
   }
 }
 
-/** Touch version of pouring. */
+/** Touch version of tipping. */
 class Hold implements Gesture {
   progress = 0
   private readonly fingers = new Set<number>()
@@ -167,7 +163,7 @@ class Hold implements Gesture {
 class Swipes implements Gesture {
   progress = 0
   private readonly from = new Map<number, { at: number; way: number }>()
-  constructor(private readonly axis: 'x' | 'y') {}
+  constructor(private readonly axis: 'x' | 'y', private readonly cuts = CUTS) {}
 
   touch(e: Touch) {
     const p = e[this.axis]
@@ -179,7 +175,7 @@ class Swipes implements Gesture {
     else if (Math.abs(d) >= SWIPE) {
       f.way = Math.sign(d)
       f.at = p
-      this.progress = Math.min(1, this.progress + 1 / CUTS)
+      this.progress = Math.min(1, this.progress + 1 / this.cuts)
     }
     if (e.kind === 'up') this.from.delete(e.id)
   }
@@ -192,7 +188,7 @@ class Pinch implements Gesture {
   private from = 0
   /** After each pinch, the fingers have to go back or lift before the next one. */
   private spent = false
-  constructor(private readonly apart: boolean) {}
+  constructor(private readonly apart: boolean, private readonly pinches = PINCHES) {}
 
   touch(e: Touch) {
     if (e.kind === 'up') {
@@ -217,7 +213,7 @@ class Pinch implements Gesture {
     }
     const done = this.apart ? gap > this.from * 1.4 && gap > this.from + 0.14 : gap < this.from * 0.72
     if (done) {
-      this.progress = Math.min(1, this.progress + 1 / PINCHES)
+      this.progress = Math.min(1, this.progress + 1 / this.pinches)
       this.from = gap
       this.spent = true
     } else this.from = this.apart ? Math.min(this.from, gap) : Math.max(this.from, gap)
@@ -230,9 +226,10 @@ class Circle implements Gesture {
   private at?: { x: number; y: number }
   private heading?: number
   private finger?: number
+  constructor(private readonly turns = TURNS) {}
 
   get progress() {
-    return Math.min(1, Math.abs(this.turned) / (2 * Math.PI * PEEL_TURNS))
+    return Math.min(1, Math.abs(this.turned) / (2 * Math.PI * this.turns))
   }
 
   touch(e: Touch) {
@@ -259,21 +256,64 @@ class Circle implements Gesture {
   }
 }
 
+/** One swipe, sideways or up. */
+class Swipe implements Gesture {
+  progress = 0
+  private readonly from = new Map<number, Touch>()
+  constructor(private readonly up: boolean) {}
+  touch(e: Touch) {
+    if (e.kind === 'down') this.from.set(e.id, e)
+    const f = this.from.get(e.id)
+    if (!f) return
+    const [x, y] = [Math.abs(e.x - f.x), f.y - e.y]
+    if (this.up ? y > ONE_SWIPE && y > x : x > ONE_SWIPE && x > Math.abs(y)) this.progress = 1
+    if (e.kind === 'up') this.from.delete(e.id)
+  }
+}
+
+class Taps implements Gesture {
+  progress = 0
+  constructor(private readonly taps = TAPS) {}
+  touch(e: Touch) {
+    if (e.kind === 'down') this.progress = Math.min(1, this.progress + 1 / this.taps + 1e-6)
+  }
+}
+
+/** A push up or down. Which of the two can't be told on every phone, but nobody raises a glass downwards. */
+class Raise implements Gesture {
+  progress = 0
+  private speed = 0
+  private last?: number
+  motion({ t, move, gravity }: Motion) {
+    const g = Math.hypot(...gravity)
+    const dt = this.last === undefined ? 0 : Math.min(0.05, Math.max(0, (t - this.last) / 1000))
+    this.last = t
+    if (g < 1) return
+    const along = (move[0] * gravity[0] + move[1] * gravity[1] + move[2] * gravity[2]) / g
+    // It leaks away, so that small errors don't add up to one.
+    this.speed = this.speed * Math.exp(-dt / 0.5) + along * dt
+    this.progress = Math.max(this.progress, Math.min(1, Math.abs(this.speed) / RAISE))
+  }
+}
+
 /**
- * Makes a new gesture to watch: shaking sideways (grate) or up and down (pound), tipping
- * (pour), swiping across (slice) or down (chop), two fingers together (squeeze) or
- * apart (open), and circles (peel). Without motion, a finger stands in.
+ * Makes a new gesture to watch. `canMove` says whether this phone shares its motion.
+ * `times` is how many strokes, cuts, pinches, turns or taps it takes, for a game that
+ * wants more or fewer than usual.
  */
-export function gestureFor(action: Action, canMove: boolean): Gesture {
-  switch (action) {
-    case 'grate': return canMove ? new Strokes(false) : new Rub('x')
-    case 'pound': return canMove ? new Strokes(true) : new Rub('y')
-    case 'pour': return canMove ? new Pour() : new Hold()
-    case 'slice': return new Swipes('x')
-    case 'squeeze': return new Pinch(false)
-    case 'open': return new Pinch(true)
-    case 'peel': return new Circle()
-    case 'chop': return new Swipes('y')
+export function gestureFor(movement: Movement, canMove: boolean, times?: number): Gesture {
+  switch (movement) {
+    case 'shake-sideways': return canMove ? new Strokes(false, times) : new Rub('x', times)
+    case 'shake-up-down': return canMove ? new Strokes(true, times) : new Rub('y', times)
+    case 'tip': return canMove ? new Tip() : new Hold()
+    case 'raise': return canMove ? new Raise() : new Swipe(true)
+    case 'cut-across': return new Swipes('x', times)
+    case 'cut-down': return new Swipes('y', times)
+    case 'swipe-sideways': return new Swipe(false)
+    case 'pinch': return new Pinch(false, times)
+    case 'spread': return new Pinch(true, times)
+    case 'circle': return new Circle(times)
+    case 'tap': return new Taps(times)
   }
 }
 

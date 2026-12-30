@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { FIRST_MIRROR, judgeStick, judgeSwipe, MISPRINTS, paperList, SINGLE_UNTIL, wrap, type Paper } from './rules'
+import { FIRST_MIRROR, judgeStick, judgeSwipe, MISPRINTS, paperList, SINGLE_UNTIL, type Paper } from './rules'
+import { wrap } from '../../shared/maths'
 
 const twists = (p: Paper) => [p.lantern, p.back, p.misprint, p.mirror].filter(Boolean).length
 const lists = Array.from({ length: 300 }, () => paperList())

@@ -4,6 +4,7 @@ Read "Add a minigame" and "Shared parts" in README.md before you build or change
 
 - Build a new minigame from the shared parts below. Write your own version of one only if the game really needs something else, and say why in a comment.
 - A game never imports from another game's folder (`src/games/games.test.ts` checks this). When a second game needs something, move it to `src/tv`, `src/phone` or `src/shared`, use it in both, and add it to "Shared parts" in README.md and to the table below.
+- Code that detects a move of the phone or a finger always goes in `src/phone/moves`, with a test, even if only one game uses it.
 - Several games use each shared part. After changing one, play all of them, not only yours.
 - Before you push: `npm test` and `npm run build`.
 
@@ -18,7 +19,11 @@ Read "Add a minigame" and "Shared parts" in README.md before you build or change
 | Something next to the ranking, or "Show on TV" | `Review` in `src/tv/minigame.ts` |
 | Teams | `team` in `Result` and `tableFor`, in `src/tv/minigame.ts` |
 | Buttons to press in time on the phone | `ButtonPad` and `TimedRound` in `src/phone/round.ts` |
-| Shake, tip, swipe, chop, pinch, circle | `gestureFor` in `src/phone/gestures.ts` |
+| Shake, tip, raise, tap fast, swipe, cut, pinch, circle | `gestureFor` in `src/phone/moves/gestures.ts` |
+| Flip the phone over, or lift it | `FlipReader` in `src/phone/moves/flips.ts` |
+| Turn the phone like a steering wheel, or tip it away | `TurnReader` in `src/phone/moves/turning.ts` |
+| Tap or swipe while holding the phone, or drag a dial | `FingerReader`, `DialReader` in `src/phone/moves/fingers.ts` |
+| How hard someone shakes | `ForceMeter` in `src/phone/moves/force.ts` |
 | "Look up" on the phones | Send `{ t: 'look-up' }`. `Minute` does this at the end |
 | Painted textures, moving values, splitting the screen | `paint`, `damp`, `cell` in `src/tv/stage.ts` |
 | Shuffle, clamp, smooth, random numbers | `src/shared/maths.ts` |

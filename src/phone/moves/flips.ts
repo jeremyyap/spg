@@ -1,5 +1,10 @@
-import type { Motion, Touch, Vec } from '../../phone/gestures'
-import type { Flip, Move } from './rules'
+import { pageSides } from '../sensors'
+import { dot, size, type Motion, type Touch, type Vec } from './input'
+
+/** Which way the phone turns over, seen by the player who holds it flat. */
+export type Flip = 'away' | 'towards' | 'left' | 'right'
+/** Or it goes straight up. */
+export type FlipOrLift = Flip | 'lift'
 
 export interface MoveListener {
   /** The phone has clearly left its resting place. The times are the same as for `move`. */
@@ -10,7 +15,7 @@ export interface MoveListener {
    * Two times say when a move began: the first sign of it, and when it was plain
    * to see. Hands that wait often tip a little early, so the first can be wrong.
    */
-  move(move: Move, firstSign: number, clear: number): void
+  move(move: FlipOrLift, firstSign: number, clear: number): void
   /** The words should turn round, because `over` has changed. */
   turnWords?(): void
 }
@@ -28,8 +33,6 @@ const TRUST_MS = 120_000 // How long following the phone's turns stays exact eno
 const LANDED_MS = 1500 // By now a flip that was under way is over
 const FLAT = 0.6 // how much of "up" goes through the screen, from 0 to 1
 
-const dot = (a: Vec, b: Vec) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-const size = (a: Vec) => Math.hypot(...a)
 const times = (a: Vec, k: number): Vec => [a[0] * k, a[1] * k, a[2] * k]
 const plus = (a: Vec, b: Vec): Vec => [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 const cross = (a: Vec, b: Vec): Vec => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
@@ -89,7 +92,7 @@ export class FlipReader {
    * `screenRight` gives the right-hand side of the page, seen from the phone, which
    * is only the first guess. `text` is the same for the words that say how to hold it.
    */
-  constructor(private readonly on: MoveListener, private readonly screenRight: () => { right: Vec; long: Vec; text: Vec }) {}
+  constructor(private readonly on: MoveListener, private readonly screenRight = pageSides) {}
 
   /**
    * The player may look at the screen and change grip again, so follow that until the
@@ -170,7 +173,7 @@ export class FlipReader {
     return this.aroundForward > 0 ? 'right' : 'left'
   }
 
-  private finish(move: Move, from: number, clear: number) {
+  private finish(move: FlipOrLift, from: number, clear: number) {
     this.disarm()
     this.fresh = false
     this.proven = true
@@ -268,8 +271,8 @@ const SWIPE = 0.16
 const TAP = 0.05
 const TAP_MS = 450
 
-/** The touch version: swipe the way the slice should turn, and tap to lift. */
-export class SwipeReader {
+/** The touch version of `FlipReader`: swipe the way the phone would turn, and tap to lift. */
+export class FlipSwipeReader {
   private armed = false
   private finger?: Touch
   constructor(private readonly on: Pick<MoveListener, 'move'>) {}
@@ -299,7 +302,7 @@ export class SwipeReader {
     }
   }
 
-  private finish(move: Move, at: number, clear: number) {
+  private finish(move: FlipOrLift, at: number, clear: number) {
     // Without a finger, the rest of this swipe does nothing.
     this.finger = undefined
     if (!this.armed) return

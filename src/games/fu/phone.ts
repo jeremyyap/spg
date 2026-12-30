@@ -2,12 +2,12 @@ import './fu.css'
 import { el } from '../../shared/dom'
 import type { PhoneGame, PhoneScreen } from '../../phone/game'
 import { pageRight } from '../../phone/sensors'
-import type { Motion, Touch } from '../../phone/gestures'
+import { DialReader, FingerReader } from '../../phone/moves/fingers'
+import { DEG, type Motion, type Touch } from '../../phone/moves/input'
+import { TurnReader } from '../../phone/moves/turning'
+import { wrap } from '../../shared/maths'
 import type { FuPhoneMsg, FuTvMsg } from './messages'
-import { FingerReader, PaperReader } from './reader'
-import { wrap } from './rules'
 
-const DEG = 180 / Math.PI
 /** The TV hears how far the phone is turned at most this often. */
 const TELL_MS = 33
 /** A tap jolts the phone just before the screen feels it. */
@@ -25,15 +25,14 @@ export class FuPhone implements PhoneGame {
   private playing = false
   private timer = 0
   private told = { at: 0, a: NaN }
-  private readonly paper: PaperReader
+  private readonly paper: TurnReader
   private readonly fingers: FingerReader
   /** The touch version: a dial that a finger drags round. */
-  private dial = 0
-  private drag?: { id: number; from: number }
+  private readonly dial = new DialReader()
   private practice?: HTMLElement
 
   constructor(private readonly host: PhoneScreen<FuPhoneMsg>) {
-    this.paper = new PaperReader({
+    this.paper = new TurnReader({
       tip: (dir) => this.armed && host.send({ t: 'fu-tip', n: this.n, on: true, dir: Math.round(dir) }),
       back: () => {
         if (!this.armed) return
@@ -99,12 +98,12 @@ export class FuPhone implements PhoneGame {
   private rest() {
     window.clearTimeout(this.timer)
     this.playing = this.armed = false
-    this.drag = undefined
+    this.dial.clear()
     this.fingers.clear()
   }
 
   private get angle() {
-    return this.host.canMove() ? this.paper.angle : this.dial
+    return this.host.canMove() ? this.paper.angle : this.dial.angle
   }
 
   private tell() {
@@ -119,7 +118,7 @@ export class FuPhone implements PhoneGame {
   private stick(downAt: number) {
     if (!this.armed || this.paper.tipped) return
     this.armed = false
-    const a = this.host.canMove() ? this.paper.at(downAt - JOLT_MS) : this.dial
+    const a = this.host.canMove() ? this.paper.at(downAt - JOLT_MS) : this.dial.angle
     this.host.send({ t: 'fu-stick', n: this.n, a: Math.round(a * 10) / 10 })
     this.host.sound.tone(170, 80, 0.1, 0.5)
     this.host.sound.hiss(3200, 1500, 0.12, 0.35)
@@ -145,19 +144,9 @@ export class FuPhone implements PhoneGame {
   // ---- Without motion ----
 
   private turnDial(t: Touch) {
-    const unit = Math.min(innerWidth, innerHeight)
-    const box = document.querySelector('.fu-dial')?.getBoundingClientRect()
-    if (!box) return
-    const x = t.x - (box.left + box.width / 2) / unit
-    const y = t.y - (box.top + box.height / 2) / unit
-    const at = Math.atan2(x, -y) * DEG
-    if (t.kind === 'down') this.drag ??= { id: t.id, from: at }
-    if (this.drag?.id !== t.id) return
-    if (t.kind === 'up') return void (this.drag = undefined)
-    // Close to the middle, a small move would be a big turn.
-    if (Math.hypot(x, y) > 0.08) this.dial += wrap(at - this.drag.from)
-    this.drag.from = at
-    document.querySelector<HTMLElement>('.fu-dial')!.style.rotate = `${this.dial}deg`
+    const face = document.querySelector<HTMLElement>('.fu-dial')
+    if (!face || !this.dial.touch(t, face.getBoundingClientRect())) return
+    face.style.rotate = `${this.dial.angle}deg`
     this.tell()
   }
 
@@ -180,11 +169,11 @@ export class FuPhone implements PhoneGame {
     }
     const over = button('Turn over', () => this.turnOver())
     if (this.host.canMove()) return [el('div', { class: 'fu-buttons' }, over)]
-    return [el('div', { class: 'fu-buttons' }, over, button('Throw away', () => this.toss(this.dial % 2 ? 20 : 160)))]
+    return [el('div', { class: 'fu-buttons' }, over, button('Throw away', () => this.toss(this.dial.angle % 2 ? 20 : 160)))]
   }
 
   private dialFace() {
-    return el('div', { class: 'fu-dial', style: `rotate:${this.dial}deg` }, el('i'))
+    return el('div', { class: 'fu-dial', style: `rotate:${this.dial.angle}deg` }, el('i'))
   }
 
   private controls(): HTMLElement {

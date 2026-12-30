@@ -7,6 +7,9 @@ export const smooth = (t: number) => t * t * (3 - 2 * t)
 /** Anything between two numbers. */
 export const rand = (a: number, b: number) => a + Math.random() * (b - a)
 
+/** The same direction, from -180 up to 180 degrees. */
+export const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180
+
 /** The same things in another order. The list itself stays as it is. */
 export function shuffle<T>(list: readonly T[], random = Math.random): T[] {
   const a = [...list]

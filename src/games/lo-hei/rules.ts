@@ -1,6 +1,5 @@
 import { shuffle } from '../../shared/maths'
-import { ACTIONS, type Action } from '../../phone/gestures'
-import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
+import { ACTIONS, type Action, ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
 
 /** These add up to the minute that every minigame gets. */
 export const PREP_SECONDS = 30

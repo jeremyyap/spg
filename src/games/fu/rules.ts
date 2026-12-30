@@ -1,4 +1,4 @@
-import { shuffle } from '../../shared/maths'
+import { shuffle, wrap } from '../../shared/maths'
 
 /** The ways a paper can be printed wrong. */
 export const MISPRINTS = ['mirrored', 'crossed', 'dotless', 'half'] as const
@@ -75,9 +75,6 @@ export function paperList(random = Math.random): Paper[] {
     return { ...twists, target }
   })
 }
-
-/** The same angle, from -180 up to 180. */
-export const wrap = (a: number) => ((((a + 180) % 360) + 360) % 360) - 180
 
 /** How far off a paper may be for each number of points, in degrees. */
 export const STRAIGHT = 5
