@@ -1,15 +1,24 @@
 import './steamboat.css'
+import { avatarCanvas, drawAvatar } from '../../shared/avatar'
 import { el } from '../../shared/dom'
 import type { PhoneGame, PhoneScreen } from '../../phone/game'
 import { isDone, type Motion, type Touch } from '../lo-hei/gestures'
 import { how, picture, sign } from './art'
 import { foodName, type FoodId } from './foods'
-import type { SteamPhoneMsg, SteamTvMsg } from './messages'
+import type { Ask, SteamPhoneMsg, SteamTvMsg } from './messages'
 import { MOVES, type Move } from './moves'
 import { readerFor } from './reader'
 import { COOK_GAP_MS } from './rules'
 
-interface Table { want: FoodId; plate: FoodId[]; pot: ({ n: number; food: FoodId } | null)[] }
+interface Table { want: FoodId; plate: FoodId[]; pot: ({ n: number; food: FoodId } | null)[]; asks?: Ask[] }
+
+/** A thought bubble with a bot's face. */
+function thought(a: Ask) {
+  const face = avatarCanvas(96)
+  drawAvatar(face, { ...a, bot: true, avatar: [] })
+  face.style.borderColor = a.color
+  return el('div', { class: 'thought' }, face)
+}
 
 /** What someone wants, what is in the pot and what is on their plate. */
 class Grid {
@@ -29,9 +38,9 @@ class Grid {
 
   constructor(private readonly onCook: (food: FoodId) => void, private readonly onScoop: (n: number) => void) {}
 
-  show({ want, plate, pot }: Table) {
+  show({ want, plate, pot, asks = [] }: Table) {
     // Nothing is drawn again without a reason, so that a tap never lands on a square that has just been replaced.
-    const now = JSON.stringify([want, plate, pot])
+    const now = JSON.stringify([want, plate, pot, asks])
     if (now === this.last) return
     this.last = now
     if (want !== this.want) {
@@ -41,10 +50,10 @@ class Grid {
     }
     this.root.style.setProperty('--cols', String(plate.length))
     this.fill(this.pot, pot.map((p) => p && { key: `p${p.n}`, food: p.food, tap: () => this.onScoop(p.n) }))
-    this.fill(this.plate, plate.map((food) => ({ key: food, food, tap: () => performance.now() < this.restUntil || this.cook(food), off: pot.some((p) => p?.food === food) })))
+    this.fill(this.plate, plate.map((food) => ({ key: food, food, tap: () => performance.now() < this.restUntil || this.cook(food), off: pot.some((p) => p?.food === food), asks: asks.filter((a) => a.food === food) })))
   }
 
-  private fill(box: HTMLElement, squares: ({ key: string; food: FoodId; tap: () => void; off?: boolean } | null)[]) {
+  private fill(box: HTMLElement, squares: ({ key: string; food: FoodId; tap: () => void; off?: boolean; asks?: Ask[] } | null)[]) {
     squares.forEach((s, i) => {
       const old = box.children[i] as HTMLElement | undefined
       const key = s?.key ?? ''
@@ -57,6 +66,16 @@ class Grid {
         else box.append(b)
       }
       b!.classList.toggle('off', Boolean(s?.off))
+      const who = (s?.asks ?? []).map((a) => a.color).join()
+      if ((b!.dataset.asks ?? '') !== who) {
+        b!.dataset.asks = who
+        b!.querySelectorAll('.thought').forEach((t) => t.remove())
+        for (const a of s!.asks!) {
+          const t = thought(a)
+          b!.append(t)
+          t.animate([{ scale: 0 }, { scale: 1.15, offset: 0.6 }, { scale: 1 }], { duration: 260 })
+        }
+      }
     })
     while (box.children.length > squares.length) box.lastElementChild!.remove()
   }

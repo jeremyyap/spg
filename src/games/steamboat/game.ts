@@ -196,7 +196,11 @@ export class SoupOpera implements Minigame {
     const i = this.seats.findIndex((s) => s.id === id)
     if (i < 0) return
     // A bot keeps their team going until they come back.
-    if (m.t === 'bye') return void this.away.add(i)
+    if (m.t === 'bye') {
+      this.away.add(i)
+      this.stale = true
+      return
+    }
     if (this.phase !== 'play' && !(this.phase === 'last' && performance.now() - this.endedAt < LATE_MS)) return
     const now = this.now
     if (m.t === 'steam-cook') this.table.cook(i, m.food, now)
@@ -208,17 +212,27 @@ export class SoupOpera implements Minigame {
     const i = this.seats.findIndex((s) => s.id === id)
     if (i < 0) return
     this.away.delete(i)
+    this.stale = true
     if (this.phase !== 'play') return this.send(id, { t: 'steam-rest' })
     this.tell(i)
     const m = this.table.move
     if (m && !m.did.has(i) && m.result[this.teams[i]] === undefined) this.send(id, { t: 'steam-move', n: m.n, move: m.move, ms: Math.max(0, m.endsAt - this.now) })
   }
 
+  /** Whether a bot plays this seat, for now or for the whole game. */
+  private played(i: number) {
+    return this.seats[i].bot || this.away.has(i)
+  }
+
   private tell(i: number) {
     const { want, plate, team } = this.table.players[i]
+    const asks = this.seats.flatMap(({ color, ink }, j) => {
+      const food = this.table.players[j].want
+      return j !== i && this.teams[j] === team && this.played(j) && plate.includes(food) && !this.table.find(food) ? [{ food, color, ink }] : []
+    })
     this.send(this.seats[i].id, {
       t: 'steam', team: TEAMS[team].name, color: TEAMS[team].color, want, plate,
-      pot: this.table.pot.map((p) => (p ? { n: p.n, food: p.food } : null)),
+      pot: this.table.pot.map((p) => (p ? { n: p.n, food: p.food } : null)), asks,
     })
   }
 
@@ -229,7 +243,7 @@ export class SoupOpera implements Minigame {
     if (this.phase === 'play') {
       this.bar.count(PLAY_SECONDS - now / 1000)
       this.table.update(now)
-      this.seats.forEach((s, i) => (s.bot || this.away.has(i)) && this.bots[i]!.update(this.table, now))
+      this.seats.forEach((_, i) => this.played(i) && this.bots[i]!.update(this.table, now))
       if (now > PLAY_SECONDS * 1000) {
         this.phase = 'last'
         this.endedAt = performance.now()
@@ -271,7 +285,7 @@ export class SoupOpera implements Minigame {
     this.cards.forEach((c, i) => {
       const { want } = this.table.players[i]
       // Bots can't shout, so everyone can see what they want.
-      const show = this.phase === 'play' && !this.table.find(want) && (this.seats[i].bot || this.away.has(i) || this.table.needsHelp(i, now)) ? want : undefined
+      const show = this.phase === 'play' && !this.table.find(want) && (this.played(i) || this.table.needsHelp(i, now)) ? want : undefined
       if (show === c.shown) return
       c.shown = show
       c.wish.replaceChildren(...(show ? [picture(show)] : []))

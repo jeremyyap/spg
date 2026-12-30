@@ -123,11 +123,15 @@ describe('the pot', () => {
   })
 
   it('keeps food until someone takes it, however soggy', () => {
-    const { game } = setUp()
+    const { game, news } = setUp()
     const { piece } = cookFor(game, 0, 0)
-    for (let t = 0; t < 19_000; t += 50) game.update(t)
-    if (game.find(piece.food)) game.scoop(0, piece.n, 19_000)
-    expect(game.scores[0]).toBe(1)
+    for (let t = 0; t < 19_000; t += 50) {
+      game.update(t)
+      // Otherwise it may be lost when the pot boils over.
+      for (let i = 0; i < 8; i++) if (game.move) game.did(i, game.move.n, t)
+    }
+    game.scoop(0, piece.n, 19_000)
+    expect(news.filter((n) => n.t === 'eat')).toMatchObject([{ i: 0, points: 1 }])
   })
 })
 
