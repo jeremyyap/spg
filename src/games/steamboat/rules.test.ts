@@ -109,17 +109,20 @@ describe('the pot', () => {
     expect(game.find(b)).toBeDefined()
   })
 
-  it('costs nothing to tap raw food, but a second for food that is protected', () => {
+  it('locks you out for tapping your own food while it is raw, or theirs while it is protected', () => {
     const { game, news } = setUp()
     const { piece } = cookFor(game, 0, 0)
     game.scoop(0, piece.n, piece.floatsAt - 100)
     expect(news.at(-1)).toMatchObject({ t: 'no', why: 'raw' })
     game.scoop(5, piece.n, piece.floatsAt - 100)
-    expect(game.players.map((p) => p.busyUntil)).toEqual(Array(8).fill(0))
+    expect(game.players[0].busyUntil).toBe(piece.floatsAt - 100 + LOCK_MS)
+    expect(game.players[5].busyUntil).toBe(0)
     game.scoop(5, piece.n, piece.floatsAt + 100)
     expect(news.at(-1)).toMatchObject({ t: 'no', why: 'guarded' })
     expect(game.players[5].busyUntil).toBe(piece.floatsAt + 100 + LOCK_MS)
     game.scoop(0, piece.n, piece.floatsAt + 100)
+    expect(game.scores[0]).toBe(0)
+    game.scoop(0, piece.n, piece.floatsAt - 100 + LOCK_MS)
     expect(game.scores[0]).toBe(2)
   })
 

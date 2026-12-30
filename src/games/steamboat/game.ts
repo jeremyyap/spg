@@ -12,7 +12,7 @@ import { ALL_BOTS_SLOW, Bot } from './bot'
 import { foodName, type FoodId } from './foods'
 import type { SteamTvMsg } from './messages'
 import { MOVES } from './moves'
-import { CHEW_MS, LOCK_MS, MOVE_MS, pickTeams, Steamboat, TEAMS, type News } from './rules'
+import { CHEW_MS, MOVE_MS, pickTeams, Steamboat, TEAMS, type News } from './rules'
 import type { SteamScene } from './scene'
 
 /** A tap just before the end may arrive a little later. */
@@ -54,7 +54,7 @@ export class SteamTutorial implements TutorialInfo {
       el('ol', {},
         step(bubble, 'Shout', 'Your phone shows what you want. A teammate has it, so shout.'),
         step(picture('prawn'), 'Cook', 'Hear a food that you have? Tap it to drop it in the pot.'),
-        step(ringed, 'Scoop', 'Tap yours when it floats up. Quick is 2 points, soggy is 1.'),
+        step(ringed, 'Scoop', 'Tap yours when it floats up here. Quick is 2 points, soggy is 1.'),
         step(picture('mushroom'), 'Sabotage', 'When the bubbles pop, anyone can throw it out.'),
         step(sign('turn'), 'Move together', 'If your whole team does it in time, everyone earns a point.')),
       teamList(seats, this.teams, 1, () => []))
@@ -90,8 +90,6 @@ export class SoupOpera implements Minigame {
   private readonly cards: Card[]
   /** Phones hear about the table once a frame, if anything has changed. */
   private stale = true
-  /** Every piece that has floated up. */
-  private readonly risen = new Set<number>()
 
   constructor(
     private readonly seats: Seat[], private readonly scene: SteamScene, private readonly sound: Sound, root: HTMLElement,
@@ -138,8 +136,7 @@ export class SoupOpera implements Minigame {
         return
       case 'no':
         return n.why === 'full' ? this.say(n.i, 'The pot is full!', false, 300)
-          : n.why === 'raw' ? this.say(n.i, 'Not floating yet!', false)
-          : this.say(n.i, 'Wait for the bubbles to pop!', false, LOCK_MS)
+          : this.say(n.i, n.why === 'raw' ? 'Not floating yet!' : 'Wait for the bubbles to pop!', false, n.lock)
       case 'move': {
         const { n: number, move } = n.move
         this.call.replaceChildren(el('b', {}, MOVES[move].title), el('span', {}, MOVES[move].how))
@@ -235,7 +232,7 @@ export class SoupOpera implements Minigame {
     })
     this.send(this.seats[i].id, {
       t: 'steam', team: TEAMS[team].name, color: TEAMS[team].color, want, plate,
-      pot: this.table.pot.map((p) => (p ? { n: p.n, food: p.food, up: this.now >= p.floatsAt } : null)), asks,
+      pot: this.table.pot.map((p) => (p ? { n: p.n, food: p.food } : null)), asks,
     })
   }
 
@@ -276,13 +273,8 @@ export class SoupOpera implements Minigame {
     if (this.phase === 'play')
       for (const p of this.table.pot) {
         if (!p) continue
-        const up = now >= p.floatsAt
-        // The phones light up, too.
-        if (up && !this.risen.has(p.n)) {
-          this.risen.add(p.n)
-          this.stale = true
-        }
-        this.scene.look(p.n, up, up && now < p.guardedUntil, Math.max(0, Math.min(1, (now - p.soggyAt) / TURN_SOGGY_MS)))
+        const ms = now - p.floatsAt
+        this.scene.look(p.n, ms >= 0, ms >= 0 && now < p.guardedUntil, Math.max(0, Math.min(1, (now - p.soggyAt) / TURN_SOGGY_MS)))
       }
     if (!this.table.move && this.hud.classList.contains('moving')) {
       this.hud.classList.remove('moving')
