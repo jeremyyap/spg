@@ -33,8 +33,8 @@ describe('teams', () => {
       }
   })
 
-  it('deals 3 foods each, or 4 in pairs, and one of everything to each team', () => {
-    for (const [teams, each, spaces] of [[four, 3, 9], [[0, 1, 0, 1, 0, 1], 3, 9], [[0, 1, 1, 0], 4, 8]] as const) {
+  it('deals 4 foods each, or 3 in teams of four, and one of everything to each team', () => {
+    for (const [teams, each, spaces] of [[four, 3, 9], [[0, 1, 0, 1, 0, 1], 4, 8], [[0, 1, 1, 0], 4, 8]] as const) {
       const { game } = setUp([...teams])
       expect(game.pot.length).toBe(spaces)
       const plates = [0, 1].map((t) => game.players.filter((p) => p.team === t).flatMap((p) => p.plate).sort())

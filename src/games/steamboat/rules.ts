@@ -26,9 +26,9 @@ const YAMSENG_AT = PLAY_SECONDS * 1000 - 4000
 
 export const TEAMS = [{ name: 'Team Chilli', color: '#d7232b' }, { name: 'Team Lime', color: '#4c8a22' }] as const
 
-/** Raw foods for each player. A pair gets more, because they only ever ask each other. */
-export const plateSize = (teamSize: number) => (teamSize === 2 ? 4 : 3)
-export const potSpaces = (teamSize: number) => (teamSize === 2 ? 8 : 9)
+/** Raw foods for each player. There are more foods than spaces, so that cooking everything clogs the pot. */
+export const plateSize = (teamSize: number) => (teamSize === 4 ? 3 : 4)
+export const potSpaces = (teamSize: number) => (teamSize === 4 ? 9 : 8)
 
 /** How many sit down, with bots, when this many people play: two even teams, or one family against the bots. */
 export function tableFor(people: number, atLeast = 0): number {

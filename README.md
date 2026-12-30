@@ -101,7 +101,7 @@ Two teams share one steamboat pot. Your phone shows a food that you want, and on
 
 - The phone is a grid: what is in the pot on top, and your own raw food in the bottom row. Tap raw food to cook it (a second between one and the next, also after pressing something that is already in the pot), and tap food in the pot to scoop it out. Only the TV shows what is cooked.
 - Food sinks, and floats up after 1.5, 2, 2.5 or 3 seconds, thin things first. Scoop it fresh for 2 points. After three times its cooking time in the pot it is soggy and worth 1, so quick foods spoil quickly too. It stays until someone takes it, so a pot full of food that nobody wants has to be cleared.
-- There are 16 foods, four for each cooking time. There are 8, 9 or 12 of them on the table at a time, depending on the size of the teams, with a fair share of quick and slow ones.
+- There are 16 foods, four for each cooking time. In 2 v 2 there are 8 of them on the table at a time, and in bigger games 12, with a fair share of quick and slow ones.
 - The pot has at most one of each food. No two players want the same food at the same time.
 - Food that has just floated up has a ring of bubbles until twice its cooking time, and only someone who wants it can take it. After that, anyone can throw it out, which costs them 1.5 seconds of chewing. Tapping food too early locks your taps for a second.
 - The whole team moves together six times. The table turns at 20 and 40 seconds (swipe), topping up the soup (tip the phone), stirring (draw circles) and boiling over (tap fast) are surprises, and yam seng (raise the phone) ends the game. If the whole team does it in about 3 seconds, it earns a point for each teammate. The move takes the place of the raw food on the phone, so everyone can keep scooping. Turning the table gives everyone new raw food, starting with what wasn't on the table yet, even if they miss the move. A team that lets the pot boil over loses the food it put in.
@@ -110,9 +110,9 @@ Two teams share one steamboat pot. Your phone shows a food that you want, and on
 | People | Teams | Raw food each | Spaces in the pot |
 | --- | --- | --- | --- |
 | 1 or 2 | Together against 2 bots, with a bot for someone alone | 4 | 8 |
-| 3 | Together against 3 bots | 3 | 9 |
+| 3 | Together against 3 bots | 4 | 8 |
 | 4 | 2 v 2 | 4 | 8 |
-| 5 or 6 | 3 v 3, with a bot if needed | 3 | 9 |
+| 5 or 6 | 3 v 3, with a bot if needed | 4 | 8 |
 | 7 or 8 | 4 v 4, with a bot if needed | 3 | 9 |
 
 Teams change every game. The higher total wins, everyone in a team gets the same party points, and a tie goes to the team with more fresh scoops. A bot stands in for anyone whose phone drops off. A team of only bots is a little slower than a bot that plays with people.
