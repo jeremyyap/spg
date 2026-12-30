@@ -8,7 +8,7 @@ export const POINTS = [0, 1, 3, 6, 10, 15]
 /** More than anyone can get through. */
 const ORDERS = 120
 
-/** Which rows an order says something about, besides kopi or teh. */
+/** Which rows an order says something about, besides kopi, teh or Milo. */
 type Shape = Extra[]
 const LATER: Shape[] = [
   ['milk', 'strength'], ['sugar', 'strength'], ['strength', 'ice'],

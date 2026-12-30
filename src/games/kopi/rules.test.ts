@@ -11,7 +11,7 @@ const games = Array.from({ length: 100 }, () => {
 
 describe('drinks', () => {
   it('survive being turned into a number', () => {
-    expect(CODES).toBe(144)
+    expect(CODES).toBe(216)
     for (const c of all) expect(encode(decode(c))).toBe(c)
     expect([-1, CODES, 1.5, '3', null, undefined, NaN].some(isCode)).toBe(false)
   })

@@ -9,8 +9,8 @@ import { Minute } from '../../tv/minute'
 import { PopUp } from '../../tv/pop'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
-import { bubble, customer, madeRow, meaning, named, tick } from './art'
-import { type Code, type Drink, decode, encode, isCode, PLAIN, wordsOf } from './drinks'
+import { bubble, BUTTONS, customer, madeRow, meaning, named, tick } from './art'
+import { type Code, decode, encode, isCode, wordsOf } from './drinks'
 import type { KopiTvMsg, TrayMade } from './messages'
 import { botDrink, botMakes, botReads, botTraySize, judge, MOST, orderList, POINTS, REVEAL_MS, type Served, shapes } from './rules'
 import type { KopiScene } from './scene'
@@ -172,6 +172,7 @@ export class KopiOrder implements Minigame {
     p.making = true
     p.revealUntil = 0
     this.counters[i].clear()
+    this.counters[i].pop.hide()
     this.scene.place(i).lay(p.held)
   }
 
@@ -277,13 +278,6 @@ export class KopiOrder implements Minigame {
   }
 }
 
-/** Every word there is, for the tutorial. */
-const VOCABULARY = [
-  ...wordsOf(PLAIN), ...wordsOf({ ...PLAIN, base: 'teh' }),
-  ...[{ milk: 'none' }, { milk: 'evaporated' }, { sugar: 'none' }, { sugar: 'less' }, { sugar: 'more' }, { ice: 'yes' }, { strength: 'thin' }, { strength: 'thick' }]
-    .flatMap((d) => wordsOf({ ...PLAIN, ...d } as Drink).slice(1)),
-]
-
 export function kopiTutorial(): TutorialInfo {
   const rows = POINTS.slice(1).map((points, i) =>
     el('tr', {}, el('td', {}, i ? `${i + 1} right` : '1 right'), el('td', {}, `+${points}`)))
@@ -292,12 +286,12 @@ export function kopiTutorial(): TutorialInfo {
     goal: 'Take as many orders as you dare, then make them from memory.',
     steps: [
       {
-        title: 'Take orders', text: 'Each one is gone when you take the next, and all of them once you start making.',
+        title: 'Take orders', text: 'Remember them. Each one is gone at the next tap.',
         art: el('div', { class: 'ko-lesson' }, bubble(encode({ base: 'teh', milk: 'evaporated', sugar: 'less', strength: 'normal', ice: 'yes' })), customer(0)),
       },
       {
-        title: 'The lingo', text: 'A plain kopi or teh has condensed milk.',
-        art: el('ul', { class: 'ko-words' }, ...VOCABULARY.map(meaning)),
+        title: 'The lingo', text: 'No O or C in the order? Leave the milk on “-”.',
+        art: el('ul', { class: 'ko-key' }, ...BUTTONS.map(meaning)),
       },
       {
         title: 'Fill the tray', text: 'Any order will do. A wrong drink just doesn’t count.',

@@ -1,7 +1,7 @@
 import './kopi.css'
 import { el } from '../../shared/dom'
 import { svg } from '../../shared/svg'
-import { decode, nameOf, PLAIN, wordsOf, type Code, type Row, type Word } from './drinks'
+import { decode, nameOf, PLAIN, wordFor, wordsOf, type Code, type Row } from './drinks'
 
 const cup = (color: string) =>
   `<path d="M14 20h56l-8 58H22z" fill="${color}"/><path d="M68 32c22-3 22 28-2 28" fill="none" stroke-width="6"/>`
@@ -16,26 +16,29 @@ const mix = (y: number) => {
   return `<path d="M14 10h72L74 92H26z" fill="#bfe3f5"/><path d="M${14 + slant} ${y}H${86 - slant}L74 92H26z" fill="#4a2412" stroke="none"/><path d="M14 10h72L74 92H26z" fill="none"/>`
 }
 
-/** One button for every choice, in rows of three. */
-export const BUTTONS: { row: Row; value: string; label: string; art: string }[] = [
-  { row: 'base', value: 'kopi', label: 'Coffee', art: cup('#5a3018') },
-  { row: 'base', value: 'teh', label: 'Tea', art: cup('#c9702c') },
-  { row: 'ice', value: 'yes', label: 'Ice', art: '<rect x="12" y="38" width="42" height="42" rx="7" fill="#a9dcf5"/><rect x="46" y="18" width="42" height="42" rx="7" fill="#d9f2fd"/>' },
-  { row: 'milk', value: 'none', label: 'No milk', art: can('#b9b9b9', no) },
-  { row: 'milk', value: 'evaporated', label: 'Evaporated', art: can('#d7232b') },
-  { row: 'milk', value: 'condensed', label: 'Condensed', art: can('#2c5fd1') },
-  { row: 'sugar', value: 'none', label: 'No sugar', art: cubes(1, no) },
-  { row: 'sugar', value: 'less', label: 'Less sweet', art: cubes(1) },
-  { row: 'sugar', value: 'more', label: 'Sweeter', art: cubes(3) },
-  { row: 'strength', value: 'thin', label: 'Thinner', art: mix(72) },
-  { row: 'strength', value: 'normal', label: 'Normal', art: mix(46) },
-  { row: 'strength', value: 'thick', label: 'Thicker', art: mix(17) },
+/** One button for every choice, in rows of three. Another tap takes off anything that a plain drink doesn't have. */
+export const BUTTONS: { row: Row; value: string; art: string }[] = [
+  { row: 'base', value: 'kopi', art: cup('#5a3018') },
+  { row: 'base', value: 'teh', art: cup('#c9702c') },
+  { row: 'base', value: 'milo', art: `${cup('#1f8a4c')}<path d="M14 20h56l-2 14H16z" fill="#8a5a44"/>` },
+  { row: 'milk', value: 'none', art: can('#b9b9b9', no) },
+  { row: 'milk', value: 'evaporated', art: can('#d7232b') },
+  { row: 'milk', value: 'condensed', art: can('#2c5fd1') },
+  { row: 'sugar', value: 'none', art: cubes(1, no) },
+  { row: 'sugar', value: 'less', art: cubes(1) },
+  { row: 'sugar', value: 'more', art: cubes(3) },
+  { row: 'strength', value: 'thin', art: mix(72) },
+  { row: 'strength', value: 'thick', art: mix(17) },
+  { row: 'ice', value: 'yes', art: '<rect x="12" y="38" width="42" height="42" rx="7" fill="#a9dcf5"/><rect x="46" y="18" width="42" height="42" rx="7" fill="#d9f2fd"/>' },
 ]
 
-/** What a word means: its button's picture and label. */
-export function meaning({ row, value, text }: Word): HTMLElement {
+/** What a button says: the word in the order. Nobody says anything for condensed milk. */
+export const labelFor = (row: Row, value: string) => wordFor(row, value) ?? '-'
+
+/** What a word means, as its button's picture. */
+export function meaning({ row, value }: { row: Row; value: string }): HTMLElement {
   const b = BUTTONS.find((x) => x.row === row && x.value === value)!
-  return el('li', {}, el('b', {}, text), svg(b.art), el('span', {}, b.label))
+  return el('li', {}, svg(b.art), el('b', {}, labelFor(row, value)))
 }
 
 /** `behind` and `top` are what goes behind the face and over it. */
@@ -71,7 +74,7 @@ export function bust(n: number): SVGElement {
   return svg(`<path d="M-34 190C-34 118 0 108 30 104H70C100 108 134 118 134 190z" fill="${shirt}"/><path d="M34 80v26q16 16 32 0V80z" fill="${skin}"/>${head(n)}`, `-40 -14 ${BUST.w} ${BUST.h}`)
 }
 
-/** An order in the customer's words. The first line is always kopi or teh, and its milk. */
+/** An order in the customer's words. The first line is always the drink and its milk. */
 export function bubble(code: Code): HTMLElement {
   const [first, ...rest] = nameOf(decode(code)).split(' ')
   return el('p', { class: 'ko-bubble' }, first, ...(rest.length ? [el('br'), rest.join(' ')] : []))

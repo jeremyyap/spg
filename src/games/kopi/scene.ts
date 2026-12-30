@@ -30,6 +30,7 @@ function spotOf(k: number, count: number, kind: Kind): { x: number; z: number } 
 const LIQUID = {
   kopi: { none: '#1f0d06', evaporated: '#a8703f', condensed: '#8a5228' },
   teh: { none: '#a23f0a', evaporated: '#e0a468', condensed: '#cf7f3c' },
+  milo: { none: '#5a2f22', evaporated: '#b98a72', condensed: '#96604a' },
 }
 
 /** Thick drinks are darker, and thin ones look watered down. */
@@ -214,6 +215,7 @@ function build() {
     cube: new THREE.BoxGeometry(0.24, 0.24, 0.24),
     ice: new THREE.MeshPhongMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.82, shininess: 200, specular: 0xffffff }),
     straw: new THREE.CylinderGeometry(0.035, 0.035, 1.35, 12).rotateZ(-0.26).translate(0.1, 0.86, -0.08),
+    green: new THREE.MeshPhongMaterial({ color: 0x1f8a4c, shininess: 110, specular: 0x666666 }),
     red: new THREE.MeshPhongMaterial({ color: 0xd7232b, shininess: 60 }),
   }
 }
@@ -238,7 +240,7 @@ class Mug {
     }
     if (drink.ice === 'yes') {
       add(s.filling, this.liquid)
-      add(s.straw, s.red)
+      add(s.straw, drink.base === 'milo' ? s.green : s.red)
       ;[[-0.14, 0.9, 0.12, 0.4], [0.16, 0.87, 0.1, 1.1], [-0.02, 0.92, -0.16, 0.8]].forEach(([x, y, z, a]) => {
         const cube = add(s.cube, s.ice, false)
         cube.position.set(x, y, z)
@@ -247,7 +249,7 @@ class Mug {
       for (const g of [s.mug, s.mugHandle]) add(g, s.glass, false).renderOrder = 2
     } else {
       add(s.saucer, s.china)
-      add(s.outside, s.printed)
+      add(s.outside, drink.base === 'milo' ? s.green : s.printed)
       add(s.inside, s.china)
       add(s.lip, s.china)
       add(s.handle, s.china)

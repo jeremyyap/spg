@@ -123,22 +123,21 @@ Run a kopitiam counter from memory. The phone and the TV show a customer's order
 
 - On the TV, the camera looks up at the customer while a player takes orders, and down at the tray while they make them.
 - Take up to 5 orders, then make all the drinks, in any order. The phone doesn't show what you have made, but the TV does. A finished drink can't be changed.
-- Every word of an order is one tap. Each new drink starts as a plain one, with condensed milk and normal thickness, so a kopi peng is Coffee, Ice, Drink done.
+- Every word of an order is one tap. Each new drink starts as a plain one, with condensed milk, so a kopi peng is Kopi, peng, Drink done. Tapping a word again takes it off.
 - A tray pays 1, 3, 6, 10 or 15 points for 1 to 5 right drinks. Wrong ones just don't count. The TV shows ticks and crosses for about 1.5 seconds, while the phone already has the next order.
 - Everyone's orders are equally long, but the drinks are different, so nobody can copy. The same drink never comes twice on one tray.
 - The words come in a few at a time: milk and ice first, sugar from order 5, thickness from order 10, and longer orders after that. The phone explains each word the first time it comes up.
 - Whatever is on the tray when time runs out still counts.
 - Afterwards each phone lists every drink, and what the wrong ones should have been. "Show on TV" puts the list next to the ranking.
 
-| Word | Tap |
-| --- | --- |
-| Kopi, teh | Coffee, Tea |
-| O | No milk |
-| C | Evaporated |
-| kosong | No sugar |
-| siew dai, ga dai | Less sweet, Sweeter |
-| poh, gau | Thinner, Thicker |
-| peng | Ice |
+The buttons, on the phone, are the words themselves with a picture:
+
+| | | |
+| --- | --- | --- |
+| Kopi (coffee) | Teh (tea) | Milo |
+| O (no milk) | C (evaporated milk) | - (condensed milk, which nobody says) |
+| kosong (no sugar) | siew dai (less sweet) | ga dai (sweeter) |
+| poh (thinner) | gau (thicker) | peng (ice) |
 
 People disagree about whether a plain "kopi kosong" has milk, so kosong only comes with O or C.
 

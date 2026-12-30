@@ -1,6 +1,6 @@
-/** What can be in a cup. The first one of each row is what a plain kopi or teh has. */
+/** What can be in a cup. The first one of each row is what a plain drink has. */
 export const ROWS = {
-  base: ['kopi', 'teh'],
+  base: ['kopi', 'teh', 'milo'],
   milk: ['condensed', 'none', 'evaporated'],
   sugar: ['normal', 'none', 'less', 'more'],
   strength: ['normal', 'thin', 'thick'],
@@ -35,7 +35,7 @@ export const isCode = (x: unknown): x is Code => Number.isInteger(x) && (x as nu
 
 /** What people call each choice. A plain kopi needs only the first word. */
 const WORDS: { [R in Row]: Partial<Record<Drink[R], string>> } = {
-  base: { kopi: 'Kopi', teh: 'Teh' },
+  base: { kopi: 'Kopi', teh: 'Teh', milo: 'Milo' },
   milk: { none: 'O', evaporated: 'C' },
   sugar: { none: 'kosong', less: 'siew dai', more: 'ga dai' },
   strength: { thin: 'poh', thick: 'gau' },

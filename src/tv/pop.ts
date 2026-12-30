@@ -13,6 +13,12 @@ export class PopUp {
     this.root = el('div', { class: look })
   }
 
+  /** Takes it away early, when something else needs the space. */
+  hide() {
+    this.root.getAnimations().forEach((a) => a.cancel())
+    this.root.textContent = ''
+  }
+
   show(text: string, kind: string) {
     this.root.textContent = text
     this.root.className = `${this.look} ${kind}`

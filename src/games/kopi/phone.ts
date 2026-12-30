@@ -4,7 +4,7 @@ import { TOO_SOON_MS } from '../../phone/round'
 import { el } from '../../shared/dom'
 import { svg } from '../../shared/svg'
 import type { Synth } from '../../shared/synth'
-import { bubble, BUTTONS, customer, madeRow, meaning, newWords } from './art'
+import { bubble, BUTTONS, customer, labelFor, madeRow, meaning, newWords } from './art'
 import { type Code, decode, type Drink, encode, nameOf, PLAIN, type Row, wordsOf } from './drinks'
 import type { KopiPhoneMsg, KopiTvMsg, TrayMade } from './messages'
 import { judge, MOST, orderList, POINTS, shapes } from './rules'
@@ -25,11 +25,12 @@ function press(look: string, text: string, onPress: () => void) {
  */
 class DrinkPad {
   private drink = { ...PLAIN }
-  /** Kopi or teh has to be chosen. Everything else starts as in a plain one. */
+  /** The drink itself has to be chosen. Everything else starts as in a plain one. */
   private begun = false
   private readonly done: HTMLButtonElement
   private readonly buttons = BUTTONS.map((b) => {
-    const button = el('button', {}, svg(b.art), el('span', {}, b.label))
+    const button = el('button', {}, svg(b.art), el('span', {}, labelFor(b.row, b.value)))
+    if (b.value === 'condensed') button.setAttribute('aria-label', 'Condensed milk')
     button.addEventListener('pointerdown', () => this.choose(b.row, b.value))
     return { ...b, button }
   })
@@ -53,8 +54,8 @@ class DrinkPad {
 
   private choose(row: Row, value: string) {
     if (row === 'base') this.begun = true
-    // Ice and sugar have no button for a plain one, so another tap takes them off.
-    const off = (row === 'ice' || row === 'sugar') && this.drink[row] === value
+    // Another tap takes something off again. A plain drink has nothing to take off.
+    const off = this.drink[row] === value && value !== PLAIN[row] && row !== 'base'
     this.drink = { ...this.drink, [row]: off ? PLAIN[row] : value } as Drink
     this.sound.tone(off ? 380 : 560, off ? 300 : 420, 0.07, 0.2, 'triangle')
     this.draw()
