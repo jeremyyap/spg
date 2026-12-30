@@ -341,7 +341,7 @@ export class SteamPhone implements PhoneGame {
       },
       (n) => {
         if (n === 1) return grid.tell('That one is for your teammate', false, 0)
-        if (performance.now() < floats) return grid.tell('Still raw!', false, 800)
+        if (performance.now() < floats) return grid.tell('Not floating yet!', false, 0)
         pot[1] = null
         grid.show(table)
         grid.tell('Yum! +2', true, 0)

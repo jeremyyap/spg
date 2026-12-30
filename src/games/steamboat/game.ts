@@ -138,7 +138,8 @@ export class SoupOpera implements Minigame {
         return
       case 'no':
         return n.why === 'full' ? this.say(n.i, 'The pot is full!', false, 300)
-          : this.say(n.i, n.why === 'raw' ? 'Not floating yet!' : 'Wait for the bubbles to pop!', false, LOCK_MS)
+          : n.why === 'raw' ? this.say(n.i, 'Not floating yet!', false)
+          : this.say(n.i, 'Wait for the bubbles to pop!', false, LOCK_MS)
       case 'move': {
         const { n: number, move } = n.move
         this.call.replaceChildren(el('b', {}, MOVES[move].title), el('span', {}, MOVES[move].how))

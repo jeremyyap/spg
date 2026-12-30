@@ -6,7 +6,7 @@ import { SURPRISES, type Move } from './moves'
 
 /** For throwing out something you didn't want. */
 export const CHEW_MS = 1500
-/** For tapping something that can't be taken yet, so that hammering doesn't pay. */
+/** For tapping something that is still protected, so that hammering doesn't pay. Raw food costs nothing. */
 export const LOCK_MS = 1000
 /** Between adding one food and the next, so that nobody just throws in everything they have. */
 export const COOK_GAP_MS = 1000
@@ -196,9 +196,10 @@ export class Steamboat {
     if (now < p.busyUntil || !piece) return
     const wanted = piece.food === p.want
     const raw = now < piece.floatsAt
-    if (raw || (!wanted && now < piece.guardedUntil)) {
+    if (raw) return this.tell({ t: 'no', i, why: 'raw' })
+    if (!wanted && now < piece.guardedUntil) {
       p.busyUntil = now + LOCK_MS
-      return this.tell({ t: 'no', i, why: raw ? 'raw' : 'guarded' })
+      return this.tell({ t: 'no', i, why: 'guarded' })
     }
     this.take(piece)
     if (!wanted) {
