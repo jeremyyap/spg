@@ -19,26 +19,30 @@ export const pointsFor = (right: readonly Code[]) =>
 /** More than anyone can get through. */
 const ORDERS = 120
 
-/** Which rows an order says something about, besides kopi, teh or Milo. */
+/** What there is to remember about an order, besides kopi, teh or Milo. Each one is another square. */
 type Shape = Extra[]
-const LATER: Shape[] = [
-  ['milk', 'strength'], ['sugar', 'strength'], ['strength', 'ice'],
-  ['milk', 'sugar', 'ice'], ['milk', 'sugar', 'strength'], ['milk', 'strength', 'ice'], ['sugar', 'strength', 'ice'],
-]
-const LONG: Shape[] = [
-  ['milk', 'sugar', 'ice'], ['milk', 'sugar', 'strength'], ['milk', 'strength', 'ice'], ['sugar', 'strength', 'ice'],
-  ['milk', 'sugar', 'strength', 'ice'],
-]
+const PAIRS: Shape[] = [['milk', 'sugar'], ['milk', 'ice'], ['milk', 'strength'], ['sugar', 'ice'], ['sugar', 'strength'], ['strength', 'ice']]
+const TRIPLES: Shape[] = [['milk', 'sugar', 'ice'], ['milk', 'sugar', 'strength'], ['milk', 'strength', 'ice'], ['sugar', 'strength', 'ice']]
+const ALL: Shape = ['milk', 'sugar', 'strength', 'ice']
 
-/** How long each order is, the same for everyone. Milk and ice come first, then sugar, then strength, and then longer orders. */
+/**
+ * How long each order is, the same for everyone. It gets harder slowly: sugar and then
+ * strength start on their own, and four squares only come once people know every word.
+ */
 export function shapes(random = Math.random): Shape[] {
+  const some = (list: Shape[], n: number) => shuffle(list, random).slice(0, n)
   const list: Shape[] = [
-    [], ...shuffle<Shape>([['milk'], ['ice'], ['milk', 'ice']], random),
-    ['sugar'], ...shuffle<Shape>([['milk', 'sugar'], ['sugar', 'ice'], ['milk', 'sugar'], ['milk', 'ice']], random),
-    ['strength'],
-    ...shuffle(LATER, random), ...shuffle(LATER, random),
+    // Orders 1 to 5 have one or two squares.
+    [], ...shuffle<Shape>([['milk'], ['ice'], ['milk'], ['ice']], random),
+    // 6 to 10 have two or three.
+    ['sugar'], ...shuffle<Shape>([['sugar'], ['ice'], ['milk', 'sugar'], ['milk', 'ice']], random),
+    // 11 to 16 have three, after the first strong or weak one.
+    ['strength'], ...shuffle(PAIRS.slice(1), random),
+    // 17 to 24 have three or four.
+    ...shuffle([...some(PAIRS, 5), ...some(TRIPLES, 3)], random),
   ]
-  while (list.length < ORDERS) list.push(...shuffle(LONG, random))
+  // After that, one in ten has five.
+  while (list.length < ORDERS) list.push(...shuffle([...some(PAIRS, 4), ...TRIPLES, ...some(TRIPLES, 1), ALL], random))
   return list.slice(0, ORDERS)
 }
 
@@ -60,10 +64,9 @@ export function orderList(list: readonly Shape[], random = Math.random): Code[] 
       const d: Drink = { ...PLAIN, base: pick(ROWS.base, random) }
       // The first one in each row is what an order doesn't mention.
       for (const row of shape) Object.assign(d, { [row]: pick(ROWS[row].slice(1), random) })
-      // Its ice is a surprise, so it can't be in the order.
-      const spoilt = isDinosaur(d) && shape.includes('ice')
-      if (isDinosaur(d)) d.ice = 'yes'
-      code = isClear(d) && !spoilt ? encode(d) : -1
+      // A dinosaur always has ice, which is one more thing to remember.
+      const wrong = isDinosaur(d) && d.ice === 'no'
+      code = isClear(d) && !wrong ? encode(d) : -1
     } while (code < 0 || lately.includes(code))
     orders.push(code)
   }

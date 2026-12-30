@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CODES, decode, encode, isCode, isDinosaur, nameOf, PLAIN, wordsOf } from './drinks'
-import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderList, REVEAL_MS, shapes } from './rules'
+import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderList, REVEAL_MS, shapes, squares } from './rules'
 
 const all = Array.from({ length: CODES }, (_, i) => i)
 const kopi = (d: Partial<typeof PLAIN> = {}) => encode({ ...PLAIN, ...d })
@@ -34,7 +34,7 @@ describe('drinks', () => {
 describe('orders', () => {
   it('are as long for everyone, with other drinks', () => {
     for (const { s, lists } of games) {
-      for (const l of lists) expect(l.map((c) => wordsOf(decode(c)).length - 1)).toEqual(s.map((x) => x.length))
+      for (const l of lists) expect(l.map((c) => squares(c) - 1)).toEqual(s.map((x) => x.length))
       expect(new Set(lists.map((l) => l.join())).size).toBe(8)
     }
   })
@@ -58,9 +58,19 @@ describe('orders', () => {
   it('bring in the words a few at a time', () => {
     for (const { s } of games) {
       expect(s[0]).toEqual([])
-      expect(s.slice(0, 4).flat()).not.toContain('sugar')
-      expect(s.slice(0, 9).flat()).not.toContain('strength')
-      expect(Math.max(...s.slice(0, 10).map((x) => x.length))).toBeLessThanOrEqual(2)
+      expect(s.slice(0, 5).flat()).not.toContain('sugar')
+      expect(s.slice(0, 10).flat()).not.toContain('strength')
+    }
+  })
+
+  it('get longer slowly', () => {
+    const lengths = (s: unknown[][], from: number, to: number) => s.slice(from - 1, to).map((x) => x.length + 1).sort().join('')
+    for (const { s } of games) {
+      expect(lengths(s, 1, 5)).toBe('12222')
+      expect(lengths(s, 6, 10)).toBe('22233')
+      expect(lengths(s, 11, 16)).toBe('233333')
+      expect(lengths(s, 17, 24)).toBe('33333444')
+      expect(lengths(s, 25, 34)).toBe('3333444445')
     }
   })
 
