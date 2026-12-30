@@ -139,7 +139,7 @@ The buttons, on the phone, are the words themselves with a picture:
 | kosong (no sugar) | siew dai (less sweet) | ga dai (sweeter) |
 | poh (thinner) | gau (thicker) | peng (ice) |
 
-When Milo is picked, the O button turns into dinosaur. A Milo dinosaur always has ice, and the order doesn't say so: players have to remember to tap peng.
+When Milo is picked, the O button turns into dinosaur. A Milo dinosaur always has ice, and the customer doesn't say so. Only its picture on the phone shows that it needs peng.
 
 People disagree about whether a plain "kopi kosong" has milk, so kosong only comes with O or C.
 
