@@ -1,4 +1,6 @@
-import { ACTIONS, ALL_INGREDIENTS, ingredient, type Action, type IngredientId } from './ingredients'
+import { shuffle } from '../../shared/maths'
+import { ACTIONS, type Action } from '../../phone/gestures'
+import { ALL_INGREDIENTS, ingredient, type IngredientId } from './ingredients'
 
 /** These add up to the minute that every minigame gets. */
 export const PREP_SECONDS = 30
@@ -28,15 +30,6 @@ export const ZODIAC_SCORE = 20
 export const SPECIAL_SCORE = 30
 
 const BATCHES = 5
-
-export function shuffle<T>(list: readonly T[], random = Math.random): T[] {
-  const a = [...list]
-  for (let i = a.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[a[i], a[j]] = [a[j], a[i]]
-  }
-  return a
-}
 
 const shakes = (a?: Action) => a === 'grate' || a === 'pound'
 /** Side to side straight after up and down is too easy to mix up. */

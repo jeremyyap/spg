@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp, rand, smooth } from '../../shared/maths'
 import { SplitScene, type View } from '../../tv/split'
 import { damp, paint, type Rect } from '../../tv/stage'
 import { FLIP_MS, SERVE_MS, type Cooked, type Kind, type Move } from './rules'
@@ -41,9 +42,6 @@ const BEFORE_GLOW = [RAW, PINK, DEEP]
 const PERFECT_SIDE: Cooked = { stage: 2, changes: 0 }
 const RAW_SIDE: Cooked = { stage: 0, changes: 0 }
 
-const rand = (a: number, b: number) => a + Math.random() * (b - a)
-const clamp = (x: number) => Math.max(0, Math.min(1, x))
-const smooth = (t: number) => t * t * (3 - 2 * t)
 
 function cookedColor({ stage, changes }: Cooked, out = new THREE.Color()) {
   if (stage < 2) return out.copy(BEFORE_GLOW[changes])

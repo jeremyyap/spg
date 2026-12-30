@@ -1,5 +1,3 @@
-import type { Action } from './ingredients'
-
 /** One reading of the phone's sensors, in m/s². */
 export interface Motion {
   t: number
@@ -20,6 +18,10 @@ export interface Touch {
   x: number
   y: number
 }
+
+/** The actions that `gestureFor` can tell. They have the names of what they do in Lo-Prep, but any game can use them. */
+export const ACTIONS = ['grate', 'pound', 'pour', 'slice', 'squeeze', 'open', 'peel', 'chop'] as const
+export type Action = (typeof ACTIONS)[number]
 
 /** Watches for one action and says how far along it is, from 0 to 1. */
 export interface Gesture {
@@ -257,6 +259,11 @@ class Circle implements Gesture {
   }
 }
 
+/**
+ * Makes a new gesture to watch: shaking sideways (grate) or up and down (pound), tipping
+ * (pour), swiping across (slice) or down (chop), two fingers together (squeeze) or
+ * apart (open), and circles (peel). Without motion, a finger stands in.
+ */
 export function gestureFor(action: Action, canMove: boolean): Gesture {
   switch (action) {
     case 'grate': return canMove ? new Strokes(false) : new Rub('x')

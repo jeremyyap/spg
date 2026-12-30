@@ -1,7 +1,7 @@
 import { el } from '../../shared/dom'
 import type { PhoneGame, PhoneScreen } from '../../phone/game'
 import { pageRight } from '../../phone/sensors'
-import type { Motion, Touch, Vec } from '../lo-hei/gestures'
+import type { Motion, Touch, Vec } from '../../phone/gestures'
 import { FlipReader, SwipeReader } from './flips'
 import type { BakKwaPhoneMsg, BakKwaTvMsg } from './messages'
 import type { Move } from './rules'

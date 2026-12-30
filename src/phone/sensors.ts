@@ -1,4 +1,4 @@
-import type { Motion, Vec } from '../games/lo-hei/gestures'
+import type { Motion, Vec } from './gestures'
 
 type AskForMotion = { requestPermission?: () => Promise<'granted' | 'denied'> }
 

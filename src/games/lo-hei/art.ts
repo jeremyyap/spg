@@ -1,5 +1,7 @@
 import './art.css'
-import { ingredient, type Action, type IngredientId } from './ingredients'
+import type { Action } from '../../phone/gestures'
+import { svg } from '../../shared/svg'
+import { ingredient, type IngredientId } from './ingredients'
 
 const INK = '#1c1a1f'
 const leaf = (d: string, fill = '#4fa53d') => `<path d="${d}" fill="${fill}"/>`
@@ -45,12 +47,6 @@ export const ART: Record<IngredientId, string> = {
     <path d="M8 58h84" fill="none"/>`,
   sesame: `<path d="M8 50h84c0 26-18 42-42 42S8 76 8 50z" fill="#2e6fae"/><path d="M12 50C20 30 36 22 50 22s30 8 38 28z" fill="#ffeec0"/>
     <path d="M30 42l4-3M44 34l5 1M60 32l3 4M70 42l5 1M50 44l4-3M38 46h.1M62 45h.1" fill="none" stroke="#b98f3e" stroke-width="4"/>`,
-}
-
-export const svg = (body: string, box = '0 0 100 100') => {
-  const holder = document.createElement('div')
-  holder.innerHTML = `<svg viewBox="${box}" aria-hidden="true" stroke="${INK}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round">${body}</svg>`
-  return holder.firstElementChild as SVGElement
 }
 
 export const picture = (id: IngredientId) => svg(ART[id])

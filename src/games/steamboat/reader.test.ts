@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Motion, Vec } from '../lo-hei/gestures'
+import type { Motion, Vec } from '../../phone/gestures'
 import { readerFor } from './reader'
 
 const DOWN: Vec = [0, -9.8, 0]

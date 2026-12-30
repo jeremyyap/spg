@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp } from '../../shared/maths'
 import { beginFrame, damp, paint, type PartyScene, type Rect } from '../../tv/stage'
 import { type FoodId } from './foods'
 import { disposeCopy, model, tint } from './models'
@@ -15,7 +16,6 @@ const FLY = 0.55
 const SAMPLE: FoodId[] = ['prawn', 'fishball', 'tofu', 'mushroom', 'corn', 'cabbage', 'crabstick', 'dumpling', 'luncheon']
 const TABLE = '#8c2f25'
 
-const clamp = (x: number) => Math.max(0, Math.min(1, x))
 
 type Leaving = { how: 'eat' | 'toss' | 'gone'; to: THREE.Vector3; since: number }
 

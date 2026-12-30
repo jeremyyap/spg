@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Motion, Touch, Vec } from '../lo-hei/gestures'
+import type { Motion, Touch, Vec } from '../../phone/gestures'
 import { FingerReader, PaperReader } from './reader'
 import { wrap } from './rules'
 

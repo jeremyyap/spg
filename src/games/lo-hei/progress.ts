@@ -1,4 +1,6 @@
-import { ART, svg } from './art'
+import { clamp } from '../../shared/maths'
+import { svg } from '../../shared/svg'
+import { ART } from './art'
 import { ingredient, INGREDIENTS, type IngredientId } from './ingredients'
 
 /** A picture of an ingredient that changes while it is prepared. */
@@ -8,7 +10,6 @@ export interface Progress {
   draw(p: number, lean?: number): void
 }
 
-const clamp = (x: number) => Math.min(1, Math.max(0, x))
 const ease = (x: number) => 1 - (1 - clamp(x)) ** 3
 /** The same scatter every time, from 0 to 1. */
 const scatter = (n: number) => Math.abs(Math.sin(n * 127.1 + 3.7) * 43758.5) % 1

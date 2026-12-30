@@ -1,3 +1,5 @@
+import { shuffle } from '../../shared/maths'
+
 /** The ways a paper can be printed wrong. */
 export const MISPRINTS = ['mirrored', 'crossed', 'dotless', 'half'] as const
 export type Misprint = (typeof MISPRINTS)[number]
@@ -39,29 +41,22 @@ const PLAIN: Twists = { lantern: false, back: false, mirror: false }
 /** What everyone gets, in the same order. */
 export function paperList(random = Math.random): Paper[] {
   const below = (n: number) => Math.floor(random() * n)
-  const shuffle = <T>(list: T[]) => {
-    for (let i = list.length - 1; i > 0; i--) {
-      const j = below(i + 1)
-      ;[list[i], list[j]] = [list[j], list[i]]
-    }
-    return list
-  }
   let bag: Misprint[] = []
   const misprint = () => {
-    if (!bag.length) bag = shuffle([...MISPRINTS])
+    if (!bag.length) bag = shuffle(MISPRINTS, random)
     return bag.pop()!
   }
   const mix = (mirrors: number): Twists => ({ lantern: random() < LANTERNS, back: random() < BACKS, mirror: random() < mirrors })
 
   const lantern = { ...PLAIN, lantern: true }
   const back = { ...PLAIN, back: true }
-  const list: Twists[] = [PLAIN, ...shuffle([PLAIN, lantern, back, below(2) ? lantern : back, { ...PLAIN, misprint: misprint() }])]
+  const list: Twists[] = [PLAIN, ...shuffle([PLAIN, lantern, back, below(2) ? lantern : back, { ...PLAIN, misprint: misprint() }], random)]
 
   // Two of these have two twists for certain, so that this part is always harder than the first.
   const both = { ...PLAIN, lantern: true, back: true }
   const wrong = { ...mix(0), misprint: misprint() }
   if (!wrong.back) wrong.lantern = true
-  list.push(...shuffle([both, wrong, mix(0), mix(0), mix(0), mix(0)]))
+  list.push(...shuffle([both, wrong, mix(0), mix(0), mix(0), mix(0)], random))
 
   list.push({ ...PLAIN, mirror: true })
   while (list.length < PAPERS) {

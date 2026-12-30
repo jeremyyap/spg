@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import type { Vec } from '../lo-hei/gestures'
+import type { Vec } from '../../phone/gestures'
 import { FlipReader, SwipeReader } from './flips'
 import type { Flip, Move } from './rules'
 

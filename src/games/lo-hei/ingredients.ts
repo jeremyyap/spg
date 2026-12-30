@@ -1,5 +1,4 @@
-export const ACTIONS = ['grate', 'pound', 'pour', 'slice', 'squeeze', 'open', 'peel', 'chop'] as const
-export type Action = (typeof ACTIONS)[number]
+import type { Action } from '../../phone/gestures'
 
 export interface Ingredient {
   name: string

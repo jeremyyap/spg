@@ -1,6 +1,7 @@
+import { shuffle } from '../../shared/maths'
 import { around, blob, both, line, mirror, outward, oval, ribbon, waves, type Layer, type Point, type Shape, type Spot } from './arrange'
 import type { IngredientId } from './ingredients'
-import { ROSE_SCORE, shuffle, SPECIAL_SCORE, ZODIAC_SCORE } from './rules'
+import { ROSE_SCORE, SPECIAL_SCORE, ZODIAC_SCORE } from './rules'
 
 const DEG = Math.PI / 180
 

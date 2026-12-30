@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { rand } from '../../shared/maths'
 import { SplitScene, type View } from '../../tv/split'
 import { damp } from '../../tv/stage'
 import { arrange } from './arrange'
@@ -32,7 +33,6 @@ const SPARKLES = 46
 const FLYING = 22
 
 const lambert = (color: THREE.ColorRepresentation) => new THREE.MeshLambertMaterial({ color })
-const rand = (a: number, b: number) => a + Math.random() * (b - a)
 /** Most pieces stay low and a few fly. */
 const randomLeap = () => 0.25 + 0.75 * Math.random() ** 1.8
 

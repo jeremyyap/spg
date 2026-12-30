@@ -1,3 +1,4 @@
+import { shuffle } from '../../shared/maths'
 import { PLAY_SECONDS } from '../../shared/format'
 import { FOOD_IDS, FOODS, type FoodId } from './foods'
 import { SURPRISES, type Move } from './moves'
@@ -34,14 +35,6 @@ export const potSpaces = (teamSize: number) => (teamSize === 4 ? 9 : 8)
 export function tableFor(people: number, atLeast = 0): number {
   const n = people <= 3 ? Math.max(4, people * 2) : people + (people % 2)
   return Math.min(8, Math.max(n, atLeast + (atLeast % 2)))
-}
-
-function shuffle<T>(list: T[], random: () => number): T[] {
-  for (let i = list.length - 1; i > 0; i--) {
-    const j = Math.floor(random() * (i + 1))
-    ;[list[i], list[j]] = [list[j], list[i]]
-  }
-  return list
 }
 
 /** What is on the table, with a fair share of quick and slow foods. Whatever isn't in `old` comes first. */

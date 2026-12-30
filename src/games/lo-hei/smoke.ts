@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp, rand, smooth } from '../../shared/maths'
 
 const PUFFS = 40
 /** The smoke hides the whole plate from here until it starts to clear. */
@@ -6,8 +7,6 @@ export const COVERED_SECONDS = 0.55
 const CLEARING_SECONDS = 0.6
 const SMOKE_SECONDS = 2.2
 
-const rand = (a: number, b: number) => a + Math.random() * (b - a)
-const clamp = (x: number) => Math.max(0, Math.min(1, x))
 const easeOut = (t: number) => 1 - (1 - t) ** 3
 
 interface Puff {
@@ -28,7 +27,6 @@ function cloudTexture() {
   const N = 256
   const grid = Array.from({ length: 64 * 64 }, Math.random)
   const at = (x: number, y: number) => grid[(y & 63) * 64 + (x & 63)]
-  const smooth = (t: number) => t * t * (3 - 2 * t)
   const noise = (x: number, y: number) => {
     const [i, j] = [Math.floor(x), Math.floor(y)]
     const [u, v] = [smooth(x - i), smooth(y - j)]

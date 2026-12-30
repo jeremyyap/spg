@@ -1,4 +1,4 @@
-import { svg } from '../lo-hei/art'
+import { svg } from '../../shared/svg'
 import type { FoodId } from './foods'
 import type { Move } from './moves'
 

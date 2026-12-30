@@ -1,4 +1,5 @@
-import type { Motion, Touch, Vec } from '../lo-hei/gestures'
+import { clamp } from '../../shared/maths'
+import type { Motion, Touch, Vec } from '../../phone/gestures'
 import { wrap } from './rules'
 
 export interface PaperListener {
@@ -18,7 +19,6 @@ const SETTLE_S = 0.6
 const LEFT_THERE_S = 2 // Held like this for so long, it is just how they hold it now
 
 const DEG = 180 / Math.PI
-const clamp = (x: number) => Math.max(0, Math.min(1, x))
 
 /**
  * Follows a phone that is held like a sheet of paper. Turning it like a steering

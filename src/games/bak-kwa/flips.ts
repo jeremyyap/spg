@@ -1,4 +1,4 @@
-import type { Motion, Touch, Vec } from '../lo-hei/gestures'
+import type { Motion, Touch, Vec } from '../../phone/gestures'
 import type { Flip, Move } from './rules'
 
 export interface MoveListener {

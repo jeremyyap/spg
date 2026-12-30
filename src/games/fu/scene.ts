@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { clamp, smooth } from '../../shared/maths'
 import { SplitScene, type View } from '../../tv/split'
 import { damp, fill, paint } from '../../tv/stage'
 import { paintBack, paintFront } from './art'
@@ -20,8 +21,6 @@ const DOORS = ['#8a5532', '#2f6b57', '#e9dcc0', '#35557f', '#5b3a2a', '#a8472f',
 const SAMPLE = '#0f8a84'
 
 const DEG = Math.PI / 180
-const clamp = (x: number) => Math.max(0, Math.min(1, x))
-const smooth = (t: number) => t * t * (3 - 2 * t)
 
 // ---- Shapes and pictures that every door shares ----
 

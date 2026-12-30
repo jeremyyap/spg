@@ -1,4 +1,4 @@
-import { gestureFor, type Gesture, type Motion, type Touch } from '../lo-hei/gestures'
+import { gestureFor, type Gesture, type Motion, type Touch } from '../../phone/gestures'
 import type { Move } from './moves'
 
 const SWIPE = 0.25

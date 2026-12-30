@@ -167,14 +167,18 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/tv/clock.ts` | The bar along the top with the title and the seconds left, a time bar for one turn, and "Hand 1 of 6". |
 | `src/phone/round.ts` | Big buttons on the phone that open and close with each turn. |
 | `src/tv/players.ts` | The row of player cards along the bottom of the TV: names, scores, and labels that jump up. Any minigame can use it. |
+| `src/tv/split.ts`, `src/tv/labels.ts` | A part of the TV for every player, and the names and scores over it. |
+| `src/tv/minute.ts` | The minute of play, from the first gong to the results. |
+| `src/tv/pop.ts` | Words that jump up, such as "Perfect! +3". |
+| `src/phone/gestures.ts` | The moves a phone can feel: shaking, tipping, swiping, pinching and circles. |
 | `src/games/bak-kwa/` | Bak Flip. |
 | `src/games/hu/` | Waiting for Hu |
 | `src/games/fu/` | What the Fu. |
 | `src/games/steamboat/` | Soup Opera. |
 | `src/games/paint-the-stop/` | Whose Line Is It. |
-| `src/shared/` | Messages, ranking and party points, used by every game. |
+| `src/shared/` | Messages, ranking, party points, and small helpers such as `shuffle`, used by every game. |
 
-To tune Lo-Prep, change the times in `rules.ts`, the effort each action takes at the top of `gestures.ts`, and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
+To tune Lo-Prep, change the times in `rules.ts`, the effort each action takes at the top of `src/phone/gestures.ts` (Soup Opera uses some of them too), and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
 
 To tune Bak Flip, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `flips.ts`.
 
@@ -208,7 +212,57 @@ A game of teams gives each `Result` its `team`, and says how many seats it needs
 
 ### Shared parts
 
-Every game shows the minute with `GameBar` from `src/tv/clock.ts`. Call `bar.count(secondsLeft)` in `update()`, and it ticks for the last five.
+Build a game from these, and only write what is new about it. `CLAUDE.md` has the whole list. Games never use each other's files, which `npm test` checks, so when a second game needs something, move it out of the first one's folder and add it here.
+
+Every game shows its title and clock with `GameBar` from `src/tv/clock.ts`. `Minute` from `src/tv/minute.ts` runs the minute with it:
+
+```ts
+this.minute = new Minute(bar, sound, seats, send, {
+  play: () => this.play(),                 // every frame, until time is up
+  rest: () => {},                          // optional: nothing more can count
+  done: () => onDone(this.results()),
+}, { late: 250, results: 2200 })           // ms after the end
+
+// In update(), before drawing. It returns false once the results are on:
+if (!this.minute.update()) return
+// In onPhone():
+if (!this.minute.open) return
+```
+
+It says "Time's up", accepts messages that are a little late, and sends `look-up` to the phones, which any phone understands in any game. Lo-Prep has stages of its own, and the games with turns end with their last one, so those keep their own time.
+
+If every player has their own part of the TV, make the scene a `SplitScene` from `src/tv/split.ts`. It divides the screen for 1 to 8 players, moves the places, and lets the winner's grow over the others. The game says what a place is and how to look at it:
+
+```ts
+class Plate implements Place { /* group, update(dt), dispose() */ }
+
+export class MyScene extends SplitScene<Plate> {
+  constructor(renderer: THREE.WebGLRenderer) {
+    super(renderer)
+    this.addDaylight(5)
+  }
+  protected make(color: string) { return new Plate(color) }
+  showSample() { this.setPlaces(['#d7232b']) }
+  protected draw(plate: Plate, { w, h, won }: View) {
+    this.camera.aspect = w / h
+    this.lookAt(new THREE.Vector3(), { pitch: 0.9, yaw: 0, distance: 9 })
+    this.camera.updateProjectionMatrix()
+    this.renderer.clearDepth()
+    this.renderer.render(this.scene, this.camera)
+  }
+}
+```
+
+`PlayerLabels` from `src/tv/labels.ts` goes over it, and `PopUp` from `src/tv/pop.ts` says how a move went:
+
+```ts
+const labels = new PlayerLabels(seats)
+const pops = seats.map(() => new PopUp('pop'))
+seats.forEach((_, i) => labels.add(i, pops[i].root))
+labels.score(i, 12)
+pops[i].show('Perfect! +3', 'perfect')     // the second word is a class for the CSS
+labels.fit(scene, bar.root.offsetHeight, innerHeight)   // every frame
+```
 
 If everyone looks at the same thing on the TV, show the players with `PlayerCards` from `src/tv/players.ts`:
 
@@ -239,6 +293,15 @@ round.open('Turn 1 of 10', { elapsed: 0, ms: 2000 })
 ```
 
 A pad takes one press a turn, or with `true` at the end, one on each button. On the TV, `TimeBar` and `TurnCount` show the same turn.
+
+For moves with the phone or a finger, `gestureFor` in `src/phone/gestures.ts` watches for one action and says how far along it is. Lo-Prep and Soup Opera use it:
+
+```ts
+const gesture = gestureFor('pour', host.canMove())
+gesture.motion?.(m)                        // from the game's motion(), and touch?.(t) from its touch()
+gesture.tick?.(performance.now())          // every frame
+if (isDone(gesture)) next()
+```
 
 ## Check it
 

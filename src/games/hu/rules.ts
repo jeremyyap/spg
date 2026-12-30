@@ -1,3 +1,4 @@
+import { shuffle } from '../../shared/maths'
 import { PLAY_SECONDS } from '../../shared/format'
 import { button, endsRun, isOpenEnd, isNineGates, LIMIT, MINIMUM, worth, type Worth } from './doubles'
 import {
@@ -85,15 +86,6 @@ export const isHu = (t: Turn) => 'tile' in t && !!t.worth && t.worth.doubles >= 
 type Random = () => number
 const int = (n: number, r: Random) => Math.floor(r() * n)
 const one = <T>(list: readonly T[], r: Random): T => list[int(list.length, r)]
-
-export function shuffle<T>(list: readonly T[], r: Random): T[] {
-  const out = [...list]
-  for (let i = out.length - 1; i > 0; i--) {
-    const j = int(i + 1, r)
-    ;[out[i], out[j]] = [out[j], out[i]]
-  }
-  return out
-}
 
 // ---- Making hands ----
 
