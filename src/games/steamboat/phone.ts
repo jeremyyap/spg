@@ -35,6 +35,7 @@ class Grid {
   private busyTimer = 0
   private sayTimer = 0
   private restUntil = 0
+  /** Nothing on the plate shows this. Checking the pot before you press is part of the game. */
   private inPot: FoodId[] = []
   private restTimer = 0
   private want?: FoodId
@@ -55,10 +56,10 @@ class Grid {
     }
     this.root.style.setProperty('--cols', String(plate.length))
     this.fill(this.pot, pot.map((p) => p && { key: `p${p.n}`, food: p.food, tap: () => this.onScoop(p.n), raw: !p.up, mine: p.up && p.food === want }))
-    this.fill(this.plate, plate.map((food) => ({ key: food, food, tap: () => performance.now() < this.restUntil || this.cook(food), off: this.inPot.includes(food), asks: asks.filter((a) => a.food === food) })))
+    this.fill(this.plate, plate.map((food) => ({ key: food, food, tap: () => performance.now() < this.restUntil || this.cook(food), asks: asks.filter((a) => a.food === food) })))
   }
 
-  private fill(box: HTMLElement, squares: ({ key: string; food: FoodId; tap: () => void; off?: boolean; raw?: boolean; mine?: boolean; asks?: Ask[] } | null)[]) {
+  private fill(box: HTMLElement, squares: ({ key: string; food: FoodId; tap: () => void; raw?: boolean; mine?: boolean; asks?: Ask[] } | null)[]) {
     squares.forEach((s, i) => {
       const old = box.children[i] as HTMLElement | undefined
       const key = s?.key ?? ''
@@ -70,7 +71,6 @@ class Grid {
         if (old) old.replaceWith(b)
         else box.append(b)
       }
-      b!.classList.toggle('off', Boolean(s?.off))
       b!.classList.toggle('raw', Boolean(s?.raw))
       if (s?.mine && !b!.classList.contains('mine')) {
         b!.animate([{ scale: 0.85 }, { scale: 1.12, offset: 0.5 }, { scale: 1 }], { duration: 300 })

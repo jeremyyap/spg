@@ -30,7 +30,6 @@
 .squares button:active { filter: brightness(.88); }
 .squares svg { flex: 1; min-height: 0; max-height: 5rem; pointer-events: none; }
 .squares span { display: grid; align-items: center; min-height: 2.2em; font-size: min(.8rem, 2.8rem / var(--cols)); line-height: 1.1; font-weight: 700; pointer-events: none; }
-.squares .off { opacity: .35; }
 .busy .squares { opacity: .4; }
 .say-back { flex: none; height: 1.9rem; display: grid; place-items: center; font-size: 1.1rem; line-height: 1; font-weight: 800; }
 .say-back:empty::before { content: 'Your raw food'; opacity: .75; font-weight: 700; font-size: 1rem; }
