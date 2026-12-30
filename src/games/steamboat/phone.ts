@@ -5,7 +5,7 @@ import type { PhoneGame, PhoneScreen } from '../../phone/game'
 import { isDone, type Motion, type Touch } from '../lo-hei/gestures'
 import { how, picture, sign } from './art'
 import { foodName, type FoodId } from './foods'
-import type { Ask, SteamPhoneMsg, SteamTvMsg } from './messages'
+import type { Ask, InPot, SteamPhoneMsg, SteamTvMsg } from './messages'
 import { MOVES, type Move } from './moves'
 import { readerFor } from './reader'
 import { COOK_GAP_MS } from './rules'
@@ -13,7 +13,7 @@ import { COOK_GAP_MS } from './rules'
 /** After a move, so that one tap too many doesn't land on the raw food. */
 const AFTER_MOVE_MS = 500
 
-interface Table { want: FoodId; plate: FoodId[]; pot: ({ n: number; food: FoodId } | null)[]; asks?: Ask[] }
+interface Table { want: FoodId; plate: FoodId[]; pot: InPot[]; asks?: Ask[] }
 
 /** A thought bubble with a bot's face. */
 function thought(a: Ask) {
@@ -40,7 +40,7 @@ class Grid {
   private want?: FoodId
   private last = ''
 
-  constructor(private readonly onCook: (food: FoodId) => void, private readonly onScoop: (n: number) => void) {}
+  constructor(private readonly onCook: (food: FoodId) => void, private readonly onScoop: (n: number) => void, private readonly onReady: () => void) {}
 
   show({ want, plate, pot, asks = [] }: Table) {
     // Nothing is drawn again without a reason, so that a tap never lands on a square that has just been replaced.
@@ -54,11 +54,11 @@ class Grid {
       this.wish.animate([{ scale: 0.7 }, { scale: 1.06, offset: 0.6 }, { scale: 1 }], { duration: 260 })
     }
     this.root.style.setProperty('--cols', String(plate.length))
-    this.fill(this.pot, pot.map((p) => p && { key: `p${p.n}`, food: p.food, tap: () => this.onScoop(p.n) }))
+    this.fill(this.pot, pot.map((p) => p && { key: `p${p.n}`, food: p.food, tap: () => this.onScoop(p.n), raw: !p.up, mine: p.up && p.food === want }))
     this.fill(this.plate, plate.map((food) => ({ key: food, food, tap: () => performance.now() < this.restUntil || this.cook(food), off: this.inPot.includes(food), asks: asks.filter((a) => a.food === food) })))
   }
 
-  private fill(box: HTMLElement, squares: ({ key: string; food: FoodId; tap: () => void; off?: boolean; asks?: Ask[] } | null)[]) {
+  private fill(box: HTMLElement, squares: ({ key: string; food: FoodId; tap: () => void; off?: boolean; raw?: boolean; mine?: boolean; asks?: Ask[] } | null)[]) {
     squares.forEach((s, i) => {
       const old = box.children[i] as HTMLElement | undefined
       const key = s?.key ?? ''
@@ -71,6 +71,12 @@ class Grid {
         else box.append(b)
       }
       b!.classList.toggle('off', Boolean(s?.off))
+      b!.classList.toggle('raw', Boolean(s?.raw))
+      if (s?.mine && !b!.classList.contains('mine')) {
+        b!.animate([{ scale: 0.85 }, { scale: 1.12, offset: 0.5 }, { scale: 1 }], { duration: 300 })
+        this.onReady()
+      }
+      b!.classList.toggle('mine', Boolean(s?.mine))
       const who = (s?.asks ?? []).map((a) => a.color).join()
       if ((b!.dataset.asks ?? '') !== who) {
         b!.dataset.asks = who
@@ -162,7 +168,7 @@ const PRACTICE_PLATE: FoodId[] = ['prawn', 'corn', 'tofu']
 const PRACTICE_MATE: FoodId[] = ['mushroom', 'egg', 'dumpling']
 const PRACTICE_COOK_MS = 2200
 
-/** Soup Opera on the phone. It lists what is in the pot, but only the TV shows what is cooked. */
+/** Soup Opera on the phone. It shows what is cooked, but only the TV shows what is protected or soggy. */
 export class SteamPhone implements PhoneGame {
   readonly usesMotion = true
   private mode: 'idle' | 'practice' | 'play' = 'idle'
@@ -191,7 +197,13 @@ export class SteamPhone implements PhoneGame {
         this.host.sound.tone(420, 180, 0.12, 0.3)
         this.host.send({ t: 'steam-cook', food })
       },
-      (n) => this.host.send({ t: 'steam-scoop', n }))
+      (n) => this.host.send({ t: 'steam-scoop', n }),
+      () => this.ting())
+  }
+
+  /** What you want is cooked. */
+  private ting() {
+    this.host.sound.tone(1319, 1760, 0.18, 0.3, 'triangle')
   }
 
   lobby() {
@@ -312,15 +324,19 @@ export class SteamPhone implements PhoneGame {
       (food) => {
         if (food !== theirs || pot[0]) return grid.tell(`They want ${foodName(theirs).toLowerCase()}`, false, 0)
         this.host.sound.tone(420, 180, 0.12, 0.3)
-        pot[0] = { n: 1, food: theirs }
+        pot[0] = { n: 1, food: theirs, up: true }
         grid.show(table)
         ask(`Now shout “${foodName(mine)}!” for yourself`)
         this.practiceTimer = window.setTimeout(() => {
           pot[1] = { n: 2, food: mine }
           grid.show(table)
-          ask('Wait. In the game, the TV shows when it floats up')
+          ask('Wait until it floats up')
           floats = performance.now() + PRACTICE_COOK_MS
-          this.practiceTimer = window.setTimeout(() => ask(`It’s floating! Tap the ${foodName(mine).toLowerCase()} in the pot`), PRACTICE_COOK_MS)
+          this.practiceTimer = window.setTimeout(() => {
+            pot[1] = { n: 2, food: mine, up: true }
+            grid.show(table)
+            ask(`It’s floating! Tap the ${foodName(mine).toLowerCase()} in the pot`)
+          }, PRACTICE_COOK_MS)
         }, 1500)
       },
       (n) => {
@@ -331,7 +347,8 @@ export class SteamPhone implements PhoneGame {
         grid.tell('Yum! +2', true, 0)
         ask('Fresh food is worth 2 points')
         this.lessonDone()
-      })
+      },
+      () => this.ting())
     grid.show(table)
     ask(`A teammate shouts “${foodName(theirs)}!” Tap yours`)
     this.practice!.replaceChildren(this.teamLine, hint, grid.root)

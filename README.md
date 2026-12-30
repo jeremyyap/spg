@@ -99,7 +99,7 @@ The most points wins, and a tie goes to whoever hung more papers straight. A pho
 
 Two teams share one steamboat pot. Your phone shows a food that you want, and only a teammate has it raw, so you have to shout for it.
 
-- The phone is a grid: what is in the pot on top, and your own raw food in the bottom row. Tap raw food to cook it (a second between one and the next, also after pressing something that is already in the pot), and tap food in the pot to scoop it out. Only the TV shows what is cooked.
+- The phone is a grid: what is in the pot on top, and your own raw food in the bottom row. Tap raw food to cook it (a second between one and the next, also after pressing something that is already in the pot), and tap food in the pot to scoop it out. Food looks sunken until it is cooked, and yours lights up with a ting. Only the TV shows what is protected or soggy.
 - Food sinks, and floats up after 1.5, 2, 2.5 or 3 seconds, thin things first. Scoop it fresh for 2 points. After three times its cooking time in the pot it is soggy and worth 1, so quick foods spoil quickly too. It stays until someone takes it, so a pot full of food that nobody wants has to be cleared.
 - There are 16 foods, four for each cooking time. In 2 v 2 there are 8 of them on the table at a time, and in bigger games 12, with a fair share of quick and slow ones.
 - The pot has at most one of each food. No two players want the same food at the same time.
