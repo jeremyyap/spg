@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CODES, decode, encode, isCode, nameOf, PLAIN, wordsOf } from './drinks'
-import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderList, shapes } from './rules'
+import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderList, REVEAL_MS, shapes } from './rules'
 
 const all = Array.from({ length: CODES }, (_, i) => i)
 const kopi = (d: Partial<typeof PLAIN> = {}) => encode({ ...PLAIN, ...d })
@@ -100,6 +100,7 @@ it('has bots that play like a beginner', () => {
       }
       score += judge(made, tray).points
       at += tray.length
+      ms += REVEAL_MS
       if (ms >= 60_000) return score
     }
   })

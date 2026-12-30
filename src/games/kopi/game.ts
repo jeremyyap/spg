@@ -12,11 +12,9 @@ import type { TutorialInfo } from '../../tv/tutorial'
 import { bubble, customer, madeRow, meaning, named, tick } from './art'
 import { type Code, type Drink, decode, encode, isCode, PLAIN, wordsOf } from './drinks'
 import type { KopiTvMsg, TrayMade } from './messages'
-import { botDrink, botMakes, botReads, botTraySize, judge, MOST, orderList, POINTS, type Served, shapes } from './rules'
+import { botDrink, botMakes, botReads, botTraySize, judge, MOST, orderList, POINTS, REVEAL_MS, type Served, shapes } from './rules'
 import type { KopiScene } from './scene'
 
-/** How long the ticks and crosses stay. The phone doesn't wait for them. */
-const REVEAL_MS = 2200
 /** A drink that was done just before the end may arrive a little later. */
 const LATE_MS = 250
 const RESULTS_MS = 3000
@@ -240,7 +238,8 @@ export class KopiOrder implements Minigame {
       if (p.making) bot.next = now + making()
       else {
         bot.size = botTraySize()
-        bot.next = now + botReads()
+        // The next order only comes into view after the ticks and crosses.
+        bot.next = now + REVEAL_MS + botReads()
       }
     }
   }

@@ -99,9 +99,12 @@ export function judge(made: readonly Code[], orders: readonly Code[]): Served {
 /** How many orders a bot takes at a time. */
 export const botTraySize = (random = Math.random) => pick([1, 2, 2, 2, 3, 3], random)
 
+/** How long the TV shows the ticks and crosses. Bots wait for them, but phones don't. */
+export const REVEAL_MS = 1600
+
 /** How long a bot reads an order, and how long it takes over a drink, in ms. */
 export const botReads = (random = Math.random) => 1700 + random() * 1100
-export const botMakes = (words: number, random = Math.random) => 700 + words * (550 + random() * 350)
+export const botMakes = (words: number, random = Math.random) => 600 + words * (400 + random() * 300)
 
 /** What a bot makes when it was asked for this. The more it has to remember, the more often it is wrong. */
 export function botDrink(order: Code, held: number, random = Math.random): Code {

@@ -124,7 +124,7 @@ Run a kopitiam counter from memory. The phone and the TV show a customer's order
 - On the TV, the camera looks up at the customer while a player takes orders, and down at the tray while they make them.
 - Take up to 5 orders, then make all the drinks, in any order. The phone doesn't show what you have made, but the TV does. A finished drink can't be changed.
 - Every word of an order is one tap. Each new drink starts as a plain one, with condensed milk and normal thickness, so a kopi peng is Coffee, Ice, Drink done.
-- A tray pays 1, 3, 6, 10 or 15 points for 1 to 5 right drinks. Wrong ones just don't count. The TV shows ticks and crosses for about 2 seconds, while the phone already has the next order.
+- A tray pays 1, 3, 6, 10 or 15 points for 1 to 5 right drinks. Wrong ones just don't count. The TV shows ticks and crosses for about 1.5 seconds, while the phone already has the next order.
 - Everyone's orders are equally long, but the drinks are different, so nobody can copy. The same drink never comes twice on one tray.
 - The words come in a few at a time: milk and ice first, sugar from order 5, thickness from order 10, and longer orders after that. The phone explains each word the first time it comes up.
 - Whatever is on the tray when time runs out still counts.
