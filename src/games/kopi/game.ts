@@ -43,18 +43,19 @@ class Counter {
   readonly status = el('div', { class: 'ko-status' })
   readonly pop = new PopUp('pop ko-pop', REVEAL_MS - 150)
   private readonly mugs: HTMLElement[]
-  readonly nodes: HTMLElement[]
+  /** Keeps everything inside the player's part of the screen while the camera moves. */
+  readonly root: HTMLElement
   private order = -1
 
   constructor() {
     this.mugs = Array.from({ length: MOST }, () => el('div', { class: 'ko-mug' }))
-    this.nodes = [...this.mugs, this.customer, this.status, this.pop.root]
+    this.root = el('div', { class: 'ko-over' }, ...this.mugs, this.customer, this.status, this.pop.root)
   }
 
   show(n: number, order: Code) {
     if (n === this.order) return
     this.order = n
-    this.customer.replaceChildren(bubble(order), customer(n))
+    this.customer.replaceChildren(bubble(order))
     this.customer.animate([{ transform: 'scale(.7)' }, { transform: 'none' }], { duration: 160, easing: 'ease-out' })
   }
 
@@ -78,11 +79,14 @@ class Counter {
     for (const m of this.mugs) m.replaceChildren()
   }
 
-  place(table: { spots: { x: number; y: number }[]; size: number; count: number; roomy(k: number): boolean }, big: number) {
-    const { style } = this.customer.parentElement!
+  place(table: { spots: { x: number; y: number }[]; size: number; count: number; hat: { x: number; y: number }; up: number; roomy(k: number): boolean }, big: number) {
+    const { style } = this.root
     style.setProperty('--big', String(big))
     // The names grow and shrink with the drinks.
     style.setProperty('--px', `${table.size}px`)
+    // The words come up with the customer.
+    this.customer.style.translate = `${table.hat.x}px ${table.hat.y}px`
+    this.customer.style.opacity = String(Math.max(0, Math.min(1, (table.up - 0.55) * 3)))
     this.mugs.forEach((m, k) => {
       const at = table.spots[k]
       if (!at || k >= table.count) return
@@ -115,7 +119,7 @@ export class KopiOrder implements Minigame {
     this.labels = new PlayerLabels(seats)
     this.counters = seats.map((_, i) => {
       const c = new Counter()
-      this.labels.add(i, ...c.nodes)
+      this.labels.add(i, c.root)
       this.labels.score(i, 0)
       return c
     })
@@ -132,6 +136,7 @@ export class KopiOrder implements Minigame {
       rest: () => this.players.forEach((p, i) => {
         if (p.made.length) this.serve(i)
         this.counters[i].hide()
+        this.scene.place(i).meet()
         this.counters[i].status.textContent = ''
       }),
       done: () => onDone(this.players.map((p) => ({ score: p.score, tieBreak: p.right })), this.review()),
@@ -140,7 +145,7 @@ export class KopiOrder implements Minigame {
 
   private tell(i: number) {
     const { orders, at, held, making, made } = this.players[i]
-    this.send(this.seats[i].id, { t: 'ko-orders', orders, at, held, making, done: made.length })
+    this.send(this.seats[i].id, { t: 'ko-orders', orders, at, held, making, done: made.length, first: i })
   }
 
   resume(id: string) {
@@ -210,8 +215,10 @@ export class KopiOrder implements Minigame {
         c.clear()
         this.scene.place(i).clear()
       }
+      const n = p.at + p.held - 1
       if (p.making || looking) c.hide()
-      else c.show(p.at + p.held - 1, p.orders[p.at + p.held - 1])
+      else c.show(n, p.orders[n])
+      this.scene.place(i).meet(p.making || looking ? undefined : n + i)
       // The rings on the tray say how many drinks there are to make.
       c.status.textContent = looking || p.making ? '' : `Order ${p.held}`
     })

@@ -111,7 +111,7 @@ class Counter {
     const more = press('ko-more', 'One more order', () => this.more())
     this.root.replaceChildren(
       el('div', { class: 'ko-top' }, el('span', {}, `Order ${held}`), el('span', {}, `${POINTS[held]} ${held > 1 ? 'points' : 'point'} if right`)),
-      el('div', { class: 'ko-order' }, say, customer(n), el('ul', { class: 'ko-words' }, ...newWords(order, known).map(meaning))),
+      el('div', { class: 'ko-order' }, say, customer(n + this.orders.first), el('ul', { class: 'ko-words' }, ...newWords(order, known).map(meaning))),
       ...(this.note ? [this.note] : []),
       el('div', { class: 'pad ko-go' }, ...(held < MOST ? [more] : []), press('main', held > 2 ? `Make all ${held}` : held > 1 ? 'Make both' : 'Make it', () => this.make())))
     say.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.04)', offset: 0.6 }, { transform: 'none' }], { duration: 200 })
@@ -172,7 +172,7 @@ class Counter {
   }
 }
 
-/** Kopi Order on the phone. Orders are only here until the next tap. */
+/** Kopi That on the phone. Orders are only here until the next tap. */
 export class KopiPhone implements PhoneGame {
   constructor(private readonly host: PhoneScreen<KopiPhoneMsg | { t: 'show-mine'; on: boolean }>) {}
 
@@ -185,7 +185,7 @@ export class KopiPhone implements PhoneGame {
     // Every word turns up early on, instead of a few at a time.
     lessons.splice(2, 0, ['sugar'], ['strength'])
     const again = Array.from({ length: 5 }, () => lessons).flat()
-    return new Counter(this.host.sound, { orders: orderList(again), at: 0, held: 1, making: false, done: 0 }, () => {}, true).root
+    return new Counter(this.host.sound, { orders: orderList(again), at: 0, held: 1, making: false, done: 0, first: 0 }, () => {}, true).root
   }
 
   on(m: KopiTvMsg) {

@@ -1,7 +1,8 @@
 import * as THREE from 'three'
-import { clamp, rand } from '../../shared/maths'
+import { clamp, rand, smooth } from '../../shared/maths'
 import { SplitScene, type Place, type View } from '../../tv/split'
-import { paint } from '../../tv/stage'
+import { BUST, bust, CUSTOMERS } from './art'
+import { damp, paint } from '../../tv/stage'
 import { type Code, decode, encode, type Drink, PLAIN } from './drinks'
 
 /** How far apart the drinks stand, from side to side and from front to back. */
@@ -112,15 +113,87 @@ function roundedTray(size: { w: number; d: number }) {
   }
 }
 
+/** Old square tiles. The player's colour tints them. */
+const tiles = () => paint(512, (c, n) => {
+  c.fillStyle = '#d9d2c4'
+  c.fillRect(0, 0, n, n)
+  const s = n / 4
+  for (let i = 0; i < 16; i++) {
+    c.fillStyle = ['#ffffff', '#f6f3ec', '#faf8f3'][(i * 7) % 3]
+    c.fillRect((i % 4) * s + 3, Math.floor(i / 4) * s + 3, s - 6, s - 6)
+  }
+})
+
+/** A drawing of a customer, for the scene. */
+function portrait(n: number) {
+  const drawing = bust(n)
+  const [w, h] = [BUST.w * 4, BUST.h * 4]
+  drawing.setAttribute('width', String(w))
+  drawing.setAttribute('height', String(h))
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const t = new THREE.CanvasTexture(canvas)
+  t.colorSpace = THREE.SRGBColorSpace
+  const image = new Image()
+  image.onload = () => {
+    canvas.getContext('2d')!.drawImage(image, 0, 0, w, h)
+    t.needsUpdate = true
+  }
+  image.src = `data:image/svg+xml,${encodeURIComponent(new XMLSerializer().serializeToString(drawing))}`
+  return new THREE.MeshBasicMaterial({ map: t, transparent: true })
+}
+
+/** Where the customer's face is, across the table, and how big one unit of the drawing is. */
+const FACE = new THREE.Vector3(0, 1.35, -3.5)
+const DRAWN = 0.0208
+/** The far edge of the table. */
+const EDGE = -3
+const WALL = -6.5
+
+/** A shelf on the wall behind the customer, with tins of milk and jars. */
+function shelf(s: { box: THREE.BufferGeometry; tin: THREE.BufferGeometry; label: THREE.BufferGeometry; dark: THREE.Material; steel: THREE.Material; labels: THREE.Material[] }) {
+  const g = new THREE.Group()
+  const board = new THREE.Mesh(s.box, s.dark)
+  board.scale.set(22, 0.14, 0.9)
+  g.add(board)
+  for (let i = 0; i < 26; i++) {
+    // Little groups, with a gap where the customer's head is anyway.
+    if (i % 7 === 6) continue
+    const x = -10 + i * 0.8
+    const tin = new THREE.Mesh(s.tin, s.steel)
+    const label = new THREE.Mesh(s.label, s.labels[Math.floor(i / 7) % s.labels.length])
+    for (const o of [tin, label]) {
+      o.position.set(x, 0.42, 0)
+      g.add(o)
+    }
+  }
+  g.position.set(0, 2.5, WALL + 0.45)
+  return g
+}
+
 function build() {
   const woodMap = wood()
   woodMap.wrapS = woodMap.wrapT = THREE.RepeatWrapping
   woodMap.repeat.set(0.2, 0.2)
+  const tileMap = tiles()
+  tileMap.wrapS = tileMap.wrapT = THREE.RepeatWrapping
+  tileMap.repeat.set(12, 2.7)
   const marbleMap = marble()
   marbleMap.anisotropy = 8
   return {
     trays: { square: roundedTray(TRAYS.square), long: roundedTray(TRAYS.long) },
-    table: new THREE.PlaneGeometry(26, 26).rotateX(-Math.PI / 2),
+    table: new THREE.BoxGeometry(26, 0.3, 14).translate(0, -0.15, 7 + EDGE),
+    room: new THREE.PlaneGeometry(40, 9),
+    ground: new THREE.PlaneGeometry(40, 8).rotateX(-Math.PI / 2).translate(0, -1.45, WALL + 4),
+    tiles: tileMap,
+    person: new THREE.PlaneGeometry(BUST.w * DRAWN, BUST.h * DRAWN).translate(0, (BUST.face - BUST.h / 2) * DRAWN, 0),
+    people: Array.from({ length: CUSTOMERS }, (_, n) => portrait(n)),
+    box: new THREE.BoxGeometry(1, 1, 1),
+    tin: new THREE.CylinderGeometry(0.3, 0.3, 0.7, 28),
+    label: new THREE.CylinderGeometry(0.306, 0.306, 0.4, 28),
+    steel: new THREE.MeshPhongMaterial({ color: 0xdfe6ea, shininess: 90, specular: 0x888888 }),
+    labels: [0xd7232b, 0x2c5fd1, 0xf0b429].map((color) => new THREE.MeshPhongMaterial({ color, shininess: 50 })),
     marble: marbleMap,
     wood: new THREE.MeshPhongMaterial({ map: woodMap, shininess: 40, specular: 0x443322 }),
     dark: new THREE.MeshPhongMaterial({ color: 0x7d4f27, shininess: 50, specular: 0x553322 }),
@@ -203,6 +276,14 @@ class Table implements Place {
   private readonly mugs: (Mug | undefined)[] = []
   private readonly rings: THREE.Mesh[] = []
   private readonly cloth: THREE.MeshPhongMaterial
+  private readonly wall: THREE.MeshLambertMaterial
+  private readonly ground: THREE.MeshLambertMaterial
+  private readonly person: THREE.Mesh
+  private customer = -1
+  /** How far the camera has moved, from the tray, at 0, to the customer, at 1. */
+  up = 0
+  /** Where the top of the customer's head is, in this part of the screen. */
+  readonly hat = { x: 0, y: 0 }
   private readonly floor: THREE.Mesh
   private readonly rim: THREE.Mesh
   private kind: Kind = 'square'
@@ -215,11 +296,19 @@ class Table implements Place {
     const s = shared()
     this.cloth = new THREE.MeshPhongMaterial({ map: s.marble, color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.12), shininess: 50, specular: 0x333333 })
     const table = new THREE.Mesh(s.table, this.cloth)
-    table.position.y = -0.03
     this.floor = new THREE.Mesh(s.trays.square.floor, s.wood)
     this.rim = new THREE.Mesh(s.trays.square.rim, s.dark)
     this.floor.castShadow = this.rim.castShadow = true
-    for (const o of [table, this.floor, this.rim]) {
+    this.wall = new THREE.MeshLambertMaterial({ map: s.tiles, color: new THREE.Color(color).lerp(new THREE.Color('#ffffff'), 0.35) })
+    const wall = new THREE.Mesh(s.room, this.wall)
+    wall.position.set(0, 3, WALL)
+    this.person = new THREE.Mesh(s.person, s.people[0])
+    this.person.position.copy(FACE)
+    this.person.visible = false
+    this.ground = new THREE.MeshLambertMaterial({ color: this.wall.color.clone().multiplyScalar(0.55) })
+    const ground = new THREE.Mesh(s.ground, this.ground)
+    this.group.add(shelf(s), this.person, ground)
+    for (const o of [wall, table, this.floor, this.rim]) {
       o.receiveShadow = true
       this.group.add(o)
     }
@@ -277,18 +366,37 @@ class Table implements Place {
     this.mugs.length = this.rings.length = this.count = 0
   }
 
+  /** Someone steps up to the table, and the camera looks at them. Without a number, it looks at the tray. */
+  meet(n?: number) {
+    if (n === undefined) this.customer = -1
+    else if (n !== this.customer) {
+      this.customer = n
+      const { people } = shared()
+      this.person.material = people[n % people.length]
+      this.person.position.x = 1.6
+    }
+  }
+
   update(dt: number) {
+    this.up = damp(this.up, this.customer < 0 ? 0 : 1, 7, dt)
+    this.person.visible = this.up > 0.04
+    this.person.position.x = damp(this.person.position.x, 0, 14, dt)
     for (const m of this.mugs) m?.update(dt)
   }
 
   dispose() {
     this.clear()
     this.cloth.dispose()
+    this.wall.dispose()
+    this.ground.dispose()
   }
 }
 
 const probe = new THREE.Vector3()
 const PITCH = 0.98
+/** The view of the customer: how high it is in table units, how far down the face is, and how far from above it looks. */
+const MEET = { height: 5.8, face: 0.735, pitch: 0.16 }
+const TRAY_AT = new THREE.Vector3(0, 0.25, -0.1)
 
 /** Everyone's table, each in its own part of the screen. */
 export class KopiScene extends SplitScene<Table> {
@@ -328,12 +436,14 @@ export class KopiScene extends SplitScene<Table> {
     const kind = !won && fits('long') > fits('square') ? 'long' : 'square'
     table.use(kind)
     const px = fits(kind) * (won ? 0.72 : 1)
-    const distance = h / (2 * tan * px)
+    const up = won ? 0 : smooth(clamp(table.up * 1.02))
+    const between = THREE.MathUtils.lerp
+    const distance = between(h / (2 * tan * px), MEET.height / (2 * tan), up)
     this.camera.aspect = aspect
-    this.lookAt(probe.set(0, 0.25, -0.1), { pitch: won ? 0.72 : PITCH, yaw: won ? Math.sin(this.wonFor * 0.35) * 0.4 : 0, distance })
+    this.lookAt(probe.lerpVectors(TRAY_AT, FACE, up), { pitch: won ? 0.72 : between(PITCH, MEET.pitch, up), yaw: won ? Math.sin(this.wonFor * 0.35) * 0.4 : 0, distance })
     // The results are on the left half of the screen.
     if (won) this.camera.setViewOffset(w, h, -w * 0.18, 0, w, h)
-    else this.camera.setViewOffset(w, h, 0, (bottom - top) / 2, w, h)
+    else this.camera.setViewOffset(w, h, 0, between((bottom - top) / 2, (0.5 - MEET.face) * h, up), w, h)
     this.camera.updateProjectionMatrix()
     this.camera.updateMatrixWorld()
     table.size = px
@@ -342,6 +452,10 @@ export class KopiScene extends SplitScene<Table> {
       probe.set(x, TRAY_H / 2, z + 0.66).project(this.camera)
       table.spots[k] = { x: ((probe.x + 1) / 2) * w, y: ((1 - probe.y) / 2) * h }
     }
+    probe.copy(FACE)
+    probe.y += BUST.face * DRAWN * 0.95
+    probe.project(this.camera)
+    Object.assign(table.hat, { x: ((probe.x + 1) / 2) * w, y: ((1 - probe.y) / 2) * h })
     this.renderer.clearDepth()
     this.renderer.render(this.scene, this.camera)
   }

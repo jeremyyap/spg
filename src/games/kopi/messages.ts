@@ -9,8 +9,11 @@ export type KopiPhoneMsg =
   /** Drink number `k` of the tray is done, counting from 0. The last one serves the tray. */
   | { t: 'ko-drink'; at: number; k: number; drink: Code }
 
-/** All the orders this player will get, and where they are, for a phone that starts or comes back. */
-export type KopiTvMsg = { t: 'ko-orders'; orders: Code[]; at: number; held: number; making: boolean; done: number }
+/**
+ * All the orders this player will get, and where they are, for a phone that starts or comes
+ * back. `first` is who the first customer is, so that the phone and the TV show the same people.
+ */
+export type KopiTvMsg = { t: 'ko-orders'; orders: Code[]; at: number; held: number; making: boolean; done: number; first: number }
 
 /** For the results: each tray, as what was made and what was wanted. */
 export type TrayMade = [made: Code[], wanted: Code[]]

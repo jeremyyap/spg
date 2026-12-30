@@ -39,25 +39,36 @@ export function meaning({ row, value, text }: Word): HTMLElement {
 }
 
 /** `behind` and `top` are what goes behind the face and over it. */
-interface Look { skin: string; behind?: string; top?: string; extra?: string }
+interface Look { skin: string; shirt: string; behind?: string; top?: string; extra?: string }
 const glasses = '<g fill="none"><circle cx="37" cy="51" r="9"/><circle cx="63" cy="51" r="9"/><path d="M46 51h8"/></g>'
 const short = (color: string) => `<path d="M14 48C10 6 90 6 86 48 80 30 62 26 50 27 38 26 20 30 14 48z" fill="${color}"/>`
-const long = (color: string) => `<path d="M12 88C2 4 98 4 88 88 78 84 82 48 76 38 58 36 40 34 28 24 26 44 22 84 12 88z" fill="${color}"/>`
 /** The people who come for a drink. */
 const LOOKS: Look[] = [
-  { skin: '#f3c79c', top: '<path d="M13 52c-2-10 0-18 6-24M87 52c2-10 0-18-6-24" fill="none" stroke="#9b9b9b" stroke-width="8"/>', extra: glasses },
-  { skin: '#c98a5a', top: long('#2a1c18') },
-  { skin: '#f0bd8d', top: `<circle cx="50" cy="9" r="11" fill="#c9c4c4"/>${short('#c9c4c4')}` },
-  { skin: '#8a5636', top: short('#1f1614'), extra: '<path d="M34 65q16-10 32 0-16 5-32 0z" fill="#1f1614" stroke="none"/>' },
-  { skin: '#dca577', behind: '<path d="M8 96C-6 0 106 0 92 96z" fill="#2f8f7c"/>' },
-  { skin: '#f5cfa8', top: '<path d="M12 42C14 4 86 4 88 42z" fill="#d7232b"/><path d="M50 42h50" stroke-width="8"/>' },
+  { skin: '#f3c79c', shirt: '#ffffff', top: '<path d="M13 52c-2-10 0-18 6-24M87 52c2-10 0-18-6-24" fill="none" stroke="#9b9b9b" stroke-width="8"/>', extra: glasses },
+  { skin: '#c98a5a', shirt: '#d7457f', behind: '<path d="M8 96C-4 -4 104 -4 92 96z" fill="#2a1c18"/>', top: '<path d="M14 47C10 4 90 4 86 47 78 34 62 32 44 22 38 34 26 40 14 47z" fill="#2a1c18"/>' },
+  { skin: '#f0bd8d', shirt: '#7447bd', top: `<circle cx="50" cy="9" r="11" fill="#c9c4c4"/>${short('#c9c4c4')}` },
+  { skin: '#8a5636', shirt: '#f0b429', top: short('#1f1614'), extra: '<path d="M34 65q16-10 32 0-16 5-32 0z" fill="#1f1614" stroke="none"/>' },
+  { skin: '#dca577', shirt: '#2f8f7c', behind: '<path d="M8 96C-6 0 106 0 92 96z" fill="#2f8f7c"/>', top: '<path d="M14 50C10 2 90 2 86 50 78 24 22 24 14 50z" fill="#2f8f7c"/>' },
+  { skin: '#f5cfa8', shirt: '#2c5fd1', top: '<path d="M12 42C14 4 86 4 88 42z" fill="#d7232b"/><path d="M50 42h50" stroke-width="8"/>' },
 ]
 
-/** Whoever is ordering. The same number is the same person on the phone and on the TV. */
-export function customer(n: number): SVGElement {
+const head = (n: number) => {
   const { skin, behind = '', top = '', extra = '' } = LOOKS[n % LOOKS.length]
-  return svg(`${behind}<ellipse cx="50" cy="52" rx="36" ry="40" fill="${skin}"/>${top}
-    <g fill="#1c1a1f" stroke="none"><circle cx="37" cy="51" r="4"/><circle cx="63" cy="51" r="4"/></g>${extra}<path d="M37 73q13 10 26 0" fill="none"/>`, '-4 -6 108 106')
+  return `${behind}<ellipse cx="50" cy="52" rx="36" ry="40" fill="${skin}"/>${top}
+    <g fill="#1c1a1f" stroke="none"><circle cx="37" cy="51" r="4"/><circle cx="63" cy="51" r="4"/></g>${extra}<path d="M37 73q13 10 26 0" fill="none"/>`
+}
+
+/** How many different people there are. */
+export const CUSTOMERS = LOOKS.length
+
+/** Whoever is ordering. The same number is the same person on the phone and on the TV. */
+export const customer = (n: number) => svg(head(n), '-4 -6 108 106')
+
+/** The same person down to the table, for the TV. The face is in the middle, 72 wide and with its centre 66 from the top. */
+export const BUST = { w: 180, h: 200, face: 66 }
+export function bust(n: number): SVGElement {
+  const { skin, shirt } = LOOKS[n % LOOKS.length]
+  return svg(`<path d="M-34 190C-34 118 0 108 30 104H70C100 108 134 118 134 190z" fill="${shirt}"/><path d="M34 80v26q16 16 32 0V80z" fill="${skin}"/>${head(n)}`, `-40 -14 ${BUST.w} ${BUST.h}`)
 }
 
 /** An order in the customer's words. The first line is always kopi or teh, and its milk. */
