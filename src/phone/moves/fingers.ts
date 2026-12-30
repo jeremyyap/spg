@@ -71,3 +71,44 @@ export class DialReader {
     this.drag = undefined
   }
 }
+
+/**
+ * One finger drags, and two fingers pinch or spread. While two are down nothing is
+ * dragged, and after a pinch the finger that is lifted last does nothing.
+ */
+export class PinchReader {
+  private readonly fingers = new Map<number, Touch>()
+  private pinched = false
+
+  /** A drag goes right by `dx` and down by `dy`. A `ratio` over 1 is spreading. */
+  constructor(private readonly on: { drag(dx: number, dy: number): void; pinch(ratio: number): void }) {}
+
+  touch(e: Touch) {
+    const before = this.fingers.get(e.id)
+    if (e.kind === 'up') {
+      this.fingers.delete(e.id)
+      if (!this.fingers.size) this.pinched = false
+      return
+    }
+    if (e.kind === 'move' && !before) return
+    // A third finger, such as a resting palm, changes nothing.
+    if (!before && this.fingers.size === 2) return
+    const gap = this.gap()
+    this.fingers.set(e.id, e)
+    if (this.fingers.size === 2) this.pinched = true
+    if (!before) return
+    if (this.fingers.size === 2) this.on.pinch(this.gap() / gap)
+    else if (!this.pinched) this.on.drag(e.x - before.x, e.y - before.y)
+  }
+
+  /** Never quite zero, so that two fingers on one spot don't zoom without end. */
+  private gap() {
+    const [a, b] = [...this.fingers.values()]
+    return a && b ? Math.max(0.05, Math.hypot(a.x - b.x, a.y - b.y)) : 1
+  }
+
+  clear() {
+    this.fingers.clear()
+    this.pinched = false
+  }
+}

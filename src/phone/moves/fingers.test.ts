@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { DialReader, FingerReader } from './fingers'
+import { DialReader, FingerReader, PinchReader } from './fingers'
 import { ForceMeter } from './force'
 import type { Touch } from './input'
 
@@ -64,5 +64,28 @@ describe('force', () => {
     const f = new ForceMeter()
     for (let i = 0; i < 30; i++) f.touch({ t: i * 16, kind: i ? 'move' : 'down', id: 1, x: i % 2 ? 0.4 : 0.6, y: 0.5 })
     expect(f.read()).toBeGreaterThan(0.9)
+  })
+})
+
+describe('pinch', () => {
+  const run = (...events: [Touch['kind'], number, number, number][]) => {
+    const sum = { x: 0, y: 0, zoom: 1 }
+    const r = new PinchReader({ drag: (x, y) => { sum.x += x; sum.y += y }, pinch: (k) => { sum.zoom *= k } })
+    for (const [kind, id, x, y] of events) r.touch({ t: 0, kind, id, x, y })
+    return sum
+  }
+  it('drags with one finger', () => {
+    const s = run(['down', 1, 0.2, 0.2], ['move', 1, 0.3, 0.2], ['move', 1, 0.5, 0.1], ['up', 1, 0.5, 0.1])
+    expect(s.x).toBeCloseTo(0.3)
+    expect(s.y).toBeCloseTo(-0.1)
+    expect(s.zoom).toBe(1)
+  })
+  it('zooms with two, and drags nothing until both are gone', () => {
+    const s = run(['down', 1, 0.4, 0.5], ['down', 2, 0.6, 0.5], ['move', 1, 0.3, 0.5], ['move', 2, 0.7, 0.5], ['up', 2, 0.7, 0.5], ['move', 1, 0.1, 0.9])
+    expect(s.zoom).toBeCloseTo(2)
+    expect([s.x, s.y]).toEqual([0, 0])
+  })
+  it('ignores a third finger', () => {
+    expect(run(['down', 1, 0.4, 0.5], ['down', 2, 0.6, 0.5], ['down', 3, 0.9, 0.9], ['move', 3, 0.1, 0.9]).zoom).toBe(1)
   })
 })

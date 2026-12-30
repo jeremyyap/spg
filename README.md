@@ -159,6 +159,17 @@ The TV shows an MRT station without its codes or colours, and everyone paints it
 
 The most points wins, and a tie goes to whoever tapped the right lines faster.
 
+## Snap To It
+
+Not a minigame yet, only a page to try its controls on a phone: `/snap.html`. The phone is a camera, and the photo is a forced perspective shot with a landmark, such as drinking from the Merlion.
+
+- Swipe to move the landmark, pinch to change its size, and turn the phone like a steering wheel to focus. Over plain http, or with the second button, a strip on the screen focuses instead.
+- The friend stays the same size and in the middle, because the camera moves around them and zooms as it steps back. Only what is far away moves and grows, as in a real photo.
+- The yellow frame is on the landmark and the white one is where it belongs. Both turn green when they match.
+- Changing the size also moves the angle that is sharp: bigger is always clockwise.
+
+The controls and the scoring are at the top of `src/games/snap/rules.ts`, the shots in `scene.ts` and the models in `models.ts`.
+
 ## Run it at home
 
 Needs Node 22.19 or later.
@@ -335,6 +346,7 @@ Everything that detects a move of the phone or a finger is in `src/phone/moves/`
 | Flips the phone over in one of four directions, or lifts it | `FlipReader` in `flips.ts`, and `FlipSwipeReader` without motion |
 | Turns the phone like a steering wheel, or tips it away | `TurnReader` in `turning.ts`, and `DialReader` in `fingers.ts` without motion |
 | Taps once or swipes, while holding the phone | `FingerReader` in `fingers.ts` |
+| Drags something with one finger and changes its size with two | `PinchReader` in `fingers.ts` |
 | Shakes as hard as they can | `ForceMeter` in `force.ts`, with a touch version |
 
 All of them take what the game's `motion()` and `touch()` get. The tests next to them show how to try one without a phone. `FlipReader` needs phones that report how fast they turn, so ask `host.canFlip()` for it, and `host.canMove()` for the others.

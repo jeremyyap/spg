@@ -24,6 +24,7 @@ Read "Add a minigame" and "Shared parts" in README.md before you build or change
 | Flip the phone over, or lift it | `FlipReader` in `src/phone/moves/flips.ts` |
 | Turn the phone like a steering wheel, or tip it away | `TurnReader` in `src/phone/moves/turning.ts` |
 | Tap or swipe while holding the phone, or drag a dial | `FingerReader`, `DialReader` in `src/phone/moves/fingers.ts` |
+| Drag with one finger and pinch with two, for as long as they like | `PinchReader` in `src/phone/moves/fingers.ts` |
 | How hard someone shakes | `ForceMeter` in `src/phone/moves/force.ts` |
 | "Look up" on the phones | Send `{ t: 'look-up' }`. `Minute` does this at the end |
 | Painted textures, moving values, splitting the screen | `paint`, `damp`, `cell` in `src/tv/stage.ts` |
