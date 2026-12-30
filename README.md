@@ -135,9 +135,11 @@ The buttons, on the phone, are the words themselves with a picture:
 | | | |
 | --- | --- | --- |
 | Kopi (coffee) | Teh (tea) | Milo |
-| O (no milk) | C (evaporated milk) | - (condensed milk, which nobody says) |
+| O (no milk), or dinosaur (a heap of Milo powder) with Milo | C (evaporated milk) | - (condensed milk, which nobody says) |
 | kosong (no sugar) | siew dai (less sweet) | ga dai (sweeter) |
 | poh (thinner) | gau (thicker) | peng (ice) |
+
+When Milo is picked, the O button turns into dinosaur. A Milo dinosaur always has ice, and the order doesn't say so: players have to remember to tap peng.
 
 People disagree about whether a plain "kopi kosong" has milk, so kosong only comes with O or C.
 

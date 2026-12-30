@@ -3,7 +3,7 @@ import { clamp, rand, smooth } from '../../shared/maths'
 import { SplitScene, type Place, type View } from '../../tv/split'
 import { BUST, bust, CUSTOMERS } from './art'
 import { damp, paint } from '../../tv/stage'
-import { type Code, decode, encode, type Drink, PLAIN } from './drinks'
+import { type Code, decode, encode, type Drink, isDinosaur, PLAIN } from './drinks'
 
 /** How far apart the drinks stand, from side to side and from front to back. */
 const APART = { x: 1.72, pair: 2.3, six: 1.36, z: 1.8 }
@@ -28,7 +28,7 @@ function spotOf(k: number, count: number, kind: Kind): { x: number; z: number } 
 const LIQUID = {
   kopi: { none: '#1f0d06', evaporated: '#a8703f', condensed: '#8a5228' },
   teh: { none: '#a23f0a', evaporated: '#e0a468', condensed: '#cf7f3c' },
-  milo: { none: '#5a2f22', evaporated: '#b98a72', condensed: '#96604a' },
+  milo: { none: '#96604a', evaporated: '#b98a72', condensed: '#96604a' },
 }
 
 /** Thick drinks are darker, and thin ones look watered down. */
@@ -171,6 +171,18 @@ function shelf(s: { box: THREE.BufferGeometry; tin: THREE.BufferGeometry; label:
   return g
 }
 
+/** Milo powder, in a heap with little lumps. */
+function heap() {
+  const g = turned([[0.37, 0], [0.33, 0.07], [0.22, 0.22], [0.1, 0.35], [0, 0.4]])
+  const p = g.getAttribute('position')
+  for (let i = 0; i < p.count; i++) {
+    const wobble = 1 + 0.07 * Math.sin(p.getX(i) * 41 + p.getY(i) * 23) * Math.cos(p.getZ(i) * 37)
+    p.setXYZ(i, p.getX(i) * wobble, p.getY(i) * wobble, p.getZ(i) * wobble)
+  }
+  g.computeVertexNormals()
+  return g
+}
+
 function build() {
   const woodMap = wood()
   woodMap.wrapS = woodMap.wrapT = THREE.RepeatWrapping
@@ -213,6 +225,8 @@ function build() {
     cube: new THREE.BoxGeometry(0.24, 0.24, 0.24),
     ice: new THREE.MeshPhongMaterial({ color: 0xf2fbff, transparent: true, opacity: 0.82, shininess: 200, specular: 0xffffff }),
     straw: new THREE.CylinderGeometry(0.035, 0.035, 1.35, 12).rotateZ(-0.26).translate(0.1, 0.86, -0.08),
+    heap: heap(),
+    powder: new THREE.MeshLambertMaterial({ color: 0x8a4f2a, flatShading: true }),
     green: new THREE.MeshPhongMaterial({ color: 0x1f8a4c, shininess: 110, specular: 0x666666 }),
     red: new THREE.MeshPhongMaterial({ color: 0xd7232b, shininess: 60 }),
   }
@@ -253,6 +267,7 @@ class Mug {
       add(s.handle, s.china)
       add(s.surface, this.liquid, false)
     }
+    if (isDinosaur(drink)) add(s.heap, s.powder).position.y = drink.ice === 'yes' ? 0.93 : 0.53
     // Everything looks a bit different when the handles point their own way.
     this.group.rotation.y = rand(-0.75, -0.15)
   }

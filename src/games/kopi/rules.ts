@@ -1,5 +1,5 @@
 import { shuffle } from '../../shared/maths'
-import { type Code, decode, encode, type Drink, type Extra, PLAIN, ROW_NAMES, ROWS } from './drinks'
+import { type Code, decode, encode, type Drink, type Extra, isDinosaur, PLAIN, ROW_NAMES, ROWS } from './drinks'
 
 /** The most orders that anyone can take at once. */
 export const MOST = 6
@@ -33,8 +33,8 @@ export function shapes(random = Math.random): Shape[] {
 
 const pick = <T>(list: readonly T[], random: () => number) => list[Math.floor(random() * list.length)]
 
-/** Whether people agree on what it means. Some say that "kopi kosong" has milk, and some that it hasn't. */
-export const isClear = (d: Drink) => d.milk !== 'condensed' || d.sugar !== 'none'
+/** Whether people agree on what it means. Some say that "kopi kosong" has milk, and some that it hasn't. A dinosaur is never kosong. */
+export const isClear = (d: Drink) => d.sugar !== 'none' || (d.milk !== 'condensed' && !isDinosaur(d))
 
 /**
  * One player's customers. Everyone's orders have the same shapes, with other drinks, so
@@ -46,10 +46,13 @@ export function orderList(list: readonly Shape[], random = Math.random): Code[] 
     const lately = orders.slice(-(MOST - 1))
     let code
     do {
-      const d = { ...PLAIN, base: pick(ROWS.base, random) }
+      const d: Drink = { ...PLAIN, base: pick(ROWS.base, random) }
       // The first one in each row is what an order doesn't mention.
       for (const row of shape) Object.assign(d, { [row]: pick(ROWS[row].slice(1), random) })
-      code = isClear(d) ? encode(d) : -1
+      // Its ice is a surprise, so it can't be in the order.
+      const spoilt = isDinosaur(d) && shape.includes('ice')
+      if (isDinosaur(d)) d.ice = 'yes'
+      code = isClear(d) && !spoilt ? encode(d) : -1
     } while (code < 0 || lately.includes(code))
     orders.push(code)
   }

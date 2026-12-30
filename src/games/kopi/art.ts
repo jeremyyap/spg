@@ -1,7 +1,7 @@
 import './kopi.css'
 import { el } from '../../shared/dom'
 import { svg } from '../../shared/svg'
-import { decode, nameOf, PLAIN, wordFor, wordsOf, type Code, type Row } from './drinks'
+import { decode, nameOf, partsOf, wordFor, wordsOf, type Code, type Row, type Word } from './drinks'
 
 const cup = (color: string) =>
   `<path d="M14 20h56l-8 58H22z" fill="${color}"/><path d="M68 32c22-3 22 28-2 28" fill="none" stroke-width="6"/>`
@@ -35,10 +35,17 @@ export const BUTTONS: { row: Row; value: string; art: string }[] = [
 /** What a button says: the word in the order. Nobody says anything for condensed milk. */
 export const labelFor = (row: Row, value: string) => wordFor(row, value) ?? '-'
 
+/** What "O" turns into with Milo: a heap of powder. */
+export const DINOSAUR = {
+  label: 'dinosaur',
+  art: `<path d="M4 84C14 78 22 60 33 42 40 30 45 18 52 18S66 32 71 44C79 62 86 78 96 84z" fill="#8a4f2a"/>
+    <g fill="#c98a55" stroke="none"><circle cx="50" cy="34" r="4"/><circle cx="41" cy="52" r="4"/><circle cx="60" cy="50" r="4"/><circle cx="30" cy="70" r="4"/><circle cx="50" cy="68" r="4"/><circle cx="71" cy="71" r="4"/></g>`,
+}
+
 /** What a word means, as its button's picture. */
-export function meaning({ row, value }: { row: Row; value: string }): HTMLElement {
-  const b = BUTTONS.find((x) => x.row === row && x.value === value)!
-  return el('li', {}, svg(b.art), el('b', {}, labelFor(row, value)))
+export function meaning({ row, value, text = labelFor(row, value) }: Omit<Word, 'text'> & { text?: string }): HTMLElement {
+  const { art } = text === DINOSAUR.label ? DINOSAUR : BUTTONS.find((x) => x.row === row && x.value === value)!
+  return el('li', {}, svg(art), el('b', {}, text))
 }
 
 /** `behind` and `top` are what goes behind the face and over it. */
@@ -76,16 +83,13 @@ export function bust(n: number): SVGElement {
 
 /** An order in the customer's words. The first line is always the drink and its milk. */
 export function bubble(code: Code): HTMLElement {
-  const [first, ...rest] = nameOf(decode(code)).split(' ')
+  const [first, ...rest] = partsOf(decode(code))
   return el('p', { class: 'ko-bubble' }, first, ...(rest.length ? [el('br'), rest.join(' ')] : []))
 }
 
 /** A drink's name, which never breaks in the middle of a word such as "Kopi-O" or "siew dai". */
-export function named(code: Code): Node[] {
-  const { base, milk, ...rest } = decode(code)
-  const parts = [nameOf({ ...PLAIN, base, milk }), ...wordsOf({ base, milk, ...rest }).filter((w) => w.row !== 'base' && w.row !== 'milk').map((w) => w.text)]
-  return parts.flatMap((p, i) => [...(i ? [document.createTextNode(' ')] : []), el('span', { class: 'ko-word' }, p)])
-}
+export const named = (code: Code): Node[] =>
+  partsOf(decode(code)).flatMap((p, i) => [...(i ? [document.createTextNode(' ')] : []), el('span', { class: 'ko-word' }, p)])
 
 /** The words of an order that aren't in `known` yet. */
 export const newWords = (code: Code, known: ReadonlySet<string>) => wordsOf(decode(code)).filter((w) => !known.has(w.text))

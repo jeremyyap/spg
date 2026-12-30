@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CODES, decode, encode, isCode, nameOf, PLAIN, wordsOf } from './drinks'
+import { CODES, decode, encode, isCode, isDinosaur, nameOf, PLAIN, wordsOf } from './drinks'
 import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderList, REVEAL_MS, shapes } from './rules'
 
 const all = Array.from({ length: CODES }, (_, i) => i)
@@ -14,6 +14,13 @@ describe('drinks', () => {
     expect(CODES).toBe(216)
     for (const c of all) expect(encode(decode(c))).toBe(c)
     expect([-1, CODES, 1.5, '3', null, undefined, NaN].some(isCode)).toBe(false)
+  })
+
+  it('come as a dinosaur, with ice that nobody mentions', () => {
+    const dinosaur = { ...PLAIN, base: 'milo', milk: 'none', ice: 'yes' } as const
+    expect(nameOf(dinosaur)).toBe('Milo dinosaur')
+    expect(nameOf({ ...dinosaur, sugar: 'less' })).toBe('Milo dinosaur siew dai')
+    expect(nameOf({ ...dinosaur, ice: 'no' })).toBe('Milo dinosaur without ice')
   })
 
   it('have the names people use, each a different one', () => {
@@ -40,6 +47,12 @@ describe('orders', () => {
       })
       expect(l.every((c) => isClear(decode(c)))).toBe(true)
     }
+  })
+
+  it('always want ice in a dinosaur, and never kosong', () => {
+    const dinosaurs = games.flatMap((g) => g.lists).flat().map(decode).filter(isDinosaur)
+    expect(dinosaurs.length).toBeGreaterThan(100)
+    expect(dinosaurs.every((d) => d.ice === 'yes' && d.sugar !== 'none')).toBe(true)
   })
 
   it('bring in the words a few at a time', () => {

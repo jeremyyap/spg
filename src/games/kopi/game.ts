@@ -284,7 +284,7 @@ export function kopiTutorial(): TutorialInfo {
         art: el('div', { class: 'ko-lesson' }, bubble(encode({ base: 'teh', milk: 'evaporated', sugar: 'less', strength: 'normal', ice: 'yes' })), customer(0)),
       },
       {
-        title: 'The lingo', text: 'No O or C in the order? Leave the milk on “-”.',
+        title: 'The lingo', text: 'No O or C? Leave the milk on “-”. A Milo dinosaur always needs peng.',
         art: el('ul', { class: 'ko-key' }, ...BUTTONS.map(meaning)),
       },
       {

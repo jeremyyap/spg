@@ -4,8 +4,8 @@ import { TOO_SOON_MS } from '../../phone/round'
 import { el } from '../../shared/dom'
 import { svg } from '../../shared/svg'
 import type { Synth } from '../../shared/synth'
-import { bubble, BUTTONS, customer, labelFor, madeRow, meaning, newWords } from './art'
-import { type Code, decode, type Drink, encode, nameOf, PLAIN, type Row, wordsOf } from './drinks'
+import { bubble, BUTTONS, customer, DINOSAUR, labelFor, madeRow, meaning, newWords } from './art'
+import { type Code, decode, type Drink, encode, isDinosaur, nameOf, PLAIN, type Row, wordsOf } from './drinks'
 import type { KopiPhoneMsg, KopiTvMsg, TrayMade } from './messages'
 import { judge, MOST, orderList, POINTS, shapes } from './rules'
 
@@ -29,11 +29,14 @@ class DrinkPad {
   private begun = false
   private readonly done: HTMLButtonElement
   private readonly buttons = BUTTONS.map((b) => {
-    const button = el('button', {}, svg(b.art), el('span', {}, labelFor(b.row, b.value)))
+    const face = [svg(b.art), el('span', {}, labelFor(b.row, b.value))]
+    const button = el('button', {}, ...face)
     if (b.value === 'condensed') button.setAttribute('aria-label', 'Condensed milk')
     button.addEventListener('pointerdown', () => this.choose(b.row, b.value))
-    return { ...b, button }
+    return { ...b, button, face }
   })
+  /** With Milo, this takes the place of O. */
+  private readonly dinosaur = [svg(DINOSAUR.art), el('span', {}, DINOSAUR.label)]
   readonly nodes: HTMLElement[]
 
   constructor(private readonly sound: Synth, private readonly onDone: (drink: Code) => void) {
@@ -53,7 +56,11 @@ class DrinkPad {
   }
 
   private choose(row: Row, value: string) {
-    if (row === 'base') this.begun = true
+    if (row === 'base') {
+      this.begun = true
+      // O and a dinosaur are different things, so one doesn't turn into the other.
+      if (this.drink.milk === 'none' && (value === 'milo') !== (this.drink.base === 'milo')) this.drink.milk = PLAIN.milk
+    }
     // Another tap takes something off again. A plain drink has nothing to take off.
     const off = this.drink[row] === value && value !== PLAIN[row] && row !== 'base'
     this.drink = { ...this.drink, [row]: off ? PLAIN[row] : value } as Drink
@@ -62,8 +69,10 @@ class DrinkPad {
   }
 
   private draw() {
-    for (const { row, value, button } of this.buttons)
+    for (const { row, value, button, face } of this.buttons) {
       button.classList.toggle('picked', this.drink[row] === value && (row !== 'base' || this.begun))
+      if (row === 'milk' && value === 'none') button.replaceChildren(...(this.drink.base === 'milo' ? this.dinosaur : face))
+    }
     this.done.disabled = !this.begun
   }
 }
@@ -112,7 +121,9 @@ class Counter {
     const more = press('ko-more', 'One more order', () => this.more())
     this.root.replaceChildren(
       el('div', { class: 'ko-top' }, el('span', {}, `Order ${held}`), el('span', {}, `${POINTS[held]} ${held > 1 ? 'points' : 'point'} if right`)),
-      el('div', { class: 'ko-order' }, say, customer(n + this.orders.first), el('ul', { class: 'ko-words' }, ...newWords(order, known).map(meaning))),
+      el('div', { class: 'ko-order' }, say, customer(n + this.orders.first), el('ul', { class: 'ko-words' }, ...newWords(order, known).map(meaning),
+        // The practice gives the dinosaur's ice away. In the game, everyone has to remember it.
+        ...(this.practice && isDinosaur(decode(order)) ? [meaning({ row: 'ice', value: 'yes' })] : []))),
       ...(this.note ? [this.note] : []),
       el('div', { class: 'pad ko-go' }, ...(held < MOST ? [more] : []), press('main', held > 2 ? `Make all ${held}` : held > 1 ? 'Make both' : 'Make it', () => this.make())))
     say.animate([{ transform: 'scale(.7)' }, { transform: 'scale(1.04)', offset: 0.6 }, { transform: 'none' }], { duration: 200 })
@@ -186,7 +197,11 @@ export class KopiPhone implements PhoneGame {
     // Every word turns up early on, instead of a few at a time.
     lessons.splice(2, 0, ['sugar'], ['strength'])
     const again = Array.from({ length: 5 }, () => lessons).flat()
-    return new Counter(this.host.sound, { orders: orderList(again), at: 0, held: 1, making: false, done: 0, first: 0 }, () => {}, true).root
+    const orders = orderList(again)
+    // Everyone meets a dinosaur, because an order doesn't say that it needs ice.
+    const dinosaur = encode({ ...PLAIN, base: 'milo', milk: 'none', ice: 'yes' })
+    orders.splice(1, MOST, dinosaur, ...orders.slice(1, 1 + MOST).filter((c) => c !== dinosaur))
+    return new Counter(this.host.sound, { orders, at: 0, held: 1, making: false, done: 0, first: 0 }, () => {}, true).root
   }
 
   on(m: KopiTvMsg) {
