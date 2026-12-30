@@ -1,6 +1,6 @@
 import type { WebGLRenderer } from 'three'
 import type { Stroke } from '../shared/avatar'
-import type { PhoneMsg, TvMsg } from '../shared/protocol'
+import type { LookUp, PhoneMsg, TvMsg } from '../shared/protocol'
 import type { Sound } from './sound'
 import type { PartyScene } from './stage'
 import type { TutorialInfo } from './tutorial'
@@ -41,6 +41,9 @@ export interface Minigame {
   update(): void
   destroy(): void
 }
+
+/** Sends to one phone: this game's own messages, or that it should look up. */
+export type Send<M> = (id: string, m: M | LookUp) => void
 
 /** What a minigame gets to work with. `S` is its own scene. */
 export interface Table<S extends PartyScene> {

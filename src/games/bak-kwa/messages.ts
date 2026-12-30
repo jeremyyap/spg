@@ -21,4 +21,3 @@ export type BakKwaTvMsg =
   | { t: 'bk-side'; step: number; first: boolean; elapsed: number; lock: number; perfect: number; late: number; burnt: number }
   /** This phone's moves keep coming out the wrong way round. */
   | { t: 'bk-swap' }
-  | { t: 'bk-rest' }

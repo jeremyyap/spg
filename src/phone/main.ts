@@ -9,7 +9,7 @@ import { isRoomCode, randomId, type TvMsg } from '../shared/protocol'
 import { ordinal } from '../shared/ranking'
 import { Synth } from '../shared/synth'
 import { Easel, savedAvatar } from './draw'
-import type { Final } from './game'
+import { lookUp, type Final } from './game'
 import { phoneGames } from './games'
 import { Sensors, watchFingers } from './sensors'
 import { PhoneTutorial } from './tutorial'
@@ -149,6 +149,9 @@ function onTv(m: TvMsg) {
       return showTutorial(m.ready, m.game)
     case 'starting':
       return showStarting(m.ms)
+    case 'look-up':
+      stopGames()
+      return show('look', lookUp())
   }
   games[now].on(m)
 }

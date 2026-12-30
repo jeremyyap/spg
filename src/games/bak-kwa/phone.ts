@@ -100,9 +100,6 @@ export class BakKwaPhone implements PhoneGame {
       }
       case 'bk-swap':
         return this.flips.swapSides()
-      case 'bk-rest':
-        this.rest()
-        return this.host.show('look', el('p', { class: 'big' }, 'Look up'))
     }
   }
 

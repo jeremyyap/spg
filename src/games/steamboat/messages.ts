@@ -19,4 +19,3 @@ export type SteamTvMsg =
   /** What came of a tap. Taps do nothing for `ms`. */
   | { t: 'steam-say'; text: string; good: boolean; ms: number }
   | { t: 'steam-move'; n: number; move: Move; ms: number }
-  | { t: 'steam-rest' }

@@ -230,9 +230,6 @@ export class SteamPhone implements PhoneGame {
         return
       case 'steam-move':
         return this.startMove(m.n, m.move, m.ms)
-      case 'steam-rest':
-        this.stop()
-        return this.host.show('look', el('p', { class: 'big' }, 'Look up'))
     }
   }
 

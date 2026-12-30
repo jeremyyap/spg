@@ -1,9 +1,10 @@
 import { el } from '../../shared/dom'
-import { PLAY_SECONDS } from '../../shared/format'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
-import type { Minigame, Result, Seat } from '../../tv/minigame'
+import type { Minigame, Result, Seat, Send } from '../../tv/minigame'
 import { PlayerLabels } from '../../tv/labels'
+import { Minute } from '../../tv/minute'
+import { PopUp } from '../../tv/pop'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { arrows, cue, WORDS } from './cue'
@@ -14,9 +15,9 @@ import { cardScale, isNarrow, type BakKwaScene } from './scene'
 /** Time to read the screen and get a grip before the practice slice starts to cook. */
 const READ_MS = 5000
 /** How long after the end a move that began in time may still arrive. */
-const LATE_SECONDS = 1
+const LATE_MS = 1000
 /** The end, with a moment to look at the plates. */
-const LAST_SECONDS = 2.4
+const RESULTS_MS = 2400
 const MOVES: Move[] = [...PRACTICE.flips, 'lift']
 
 const SAYS: Record<Verdict, string> = {
@@ -41,7 +42,7 @@ interface Cook {
 }
 
 /** What to do and how it went, over one grill. */
-interface Hints { arrow: HTMLElement; cue: HTMLElement; pop: HTMLElement }
+interface Hints { arrow: HTMLElement; cue: HTMLElement; pop: PopUp }
 
 /** What practice and the real thing share: a grill for everyone, cooking at its own pace. */
 abstract class Grilling {
@@ -58,15 +59,15 @@ abstract class Grilling {
     protected readonly seats: Seat[],
     protected readonly scene: BakKwaScene,
     protected readonly sound: Sound,
-    protected readonly send: (id: string, msg: BakKwaTvMsg) => void,
+    protected readonly send: Send<BakKwaTvMsg>,
   ) {
     this.cooks = seats.map(() => ({ step: 0, sideAt: Infinity, told: false, plan: { move: 'lift', at: Infinity }, burnt: false, opposites: 0 }))
     this.at = seats.map(() => ({ slice: 0, flip: 0 }))
     this.labels = new PlayerLabels(seats)
     this.live = this.labels.root
     this.hints = seats.map((_, i) => {
-      const hints = { arrow: el('div', { class: 'arrow' }), cue: el('div', { class: 'cue-box' }), pop: el('div', { class: 'pop' }) }
-      this.labels.add(i, hints.arrow, hints.cue, hints.pop)
+      const hints = { arrow: el('div', { class: 'arrow' }), cue: el('div', { class: 'cue-box' }), pop: new PopUp('pop', 1300, -0.3) }
+      this.labels.add(i, hints.arrow, hints.cue, hints.pop.root)
       return hints
     })
     this.sizzle = sound.sizzle(0.18)
@@ -231,16 +232,7 @@ abstract class Grilling {
   }
 
   protected pop(i: number, text: string, verdict: Verdict, correct: boolean) {
-    const { pop } = this.hints[i]
-    pop.textContent = text
-    pop.className = `pop ${correct ? verdict : 'wrong'}`
-    pop.getAnimations().forEach((a) => a.cancel())
-    pop.animate([
-      { transform: 'scale(.6)', opacity: 0 },
-      { transform: 'scale(1.08)', opacity: 1, offset: 0.12 },
-      { transform: 'none', opacity: 1, offset: 0.78 },
-      { transform: 'translateY(-30%)', opacity: 0 },
-    ], { duration: 1300, fill: 'forwards' })
+    this.hints[i].pop.show(text, correct ? verdict : 'wrong')
     if (verdict === 'perfect' && correct) this.sound.perfect(i)
     this.sound.slap(i)
   }
@@ -253,9 +245,9 @@ abstract class Grilling {
       const r = this.scene.rect(i)
       const { x, y, size } = this.scene.place(i).spot
       arrow.style.transform = `translate(${x}px, ${y}px) scale(${size / 100})`
-      cue.style.scale = pop.style.scale = String(cardScale(r, u))
+      cue.style.scale = pop.root.style.scale = String(cardScale(r, u))
       // Next to the name if there is room, and otherwise below it.
-      pop.classList.toggle('below', isNarrow(r, u))
+      pop.root.classList.toggle('below', isNarrow(r, u))
     })
   }
 }
@@ -308,9 +300,7 @@ export class BakKwaPractice extends Grilling implements TutorialInfo {
 /** A minute of grilling. Everyone gets the same slices in the same order. */
 export class BakKwa extends Grilling implements Minigame {
   protected readonly patience = 3
-  private phase: 'cook' | 'last' | 'done' = 'cook'
-  private since = performance.now()
-  private rested = false
+  private readonly minute: Minute
   protected readonly slices = sliceList()
   private readonly turns: { score: number; perfects: number }[]
   private readonly bar: GameBar
@@ -318,8 +308,8 @@ export class BakKwa extends Grilling implements Minigame {
 
   constructor(
     seats: Seat[], scene: BakKwaScene, sound: Sound, root: HTMLElement,
-    send: (id: string, msg: BakKwaTvMsg) => void,
-    private readonly onDone: (results: Result[]) => void,
+    send: Send<BakKwaTvMsg>,
+    onDone: (results: Result[]) => void,
   ) {
     super(seats, scene, sound, send)
     this.turns = seats.map(() => ({ score: 0, perfects: 0 }))
@@ -331,11 +321,18 @@ export class BakKwa extends Grilling implements Minigame {
       this.labels.score(i, 0)
       this.nextSide(i, 0)
     })
-    sound.gong()
+    this.minute = new Minute(this.bar, sound, seats, send, {
+      play: () => this.cook(false),
+      end: () => {
+        this.endsAt = this.minute.endedAt
+        this.stopCooking()
+      },
+      done: () => onDone(this.turns.map((t) => ({ score: t.score, tieBreak: t.perfects }))),
+    }, { late: LATE_MS, results: RESULTS_MS })
   }
 
   protected moved(i: number, move: Move, ms: number) {
-    if (this.phase === 'done' || (this.phase === 'last' && this.cooks[i].sideAt + ms > this.since)) return
+    if (this.cooks[i].sideAt + ms > this.minute.endedAt) return
     const turn = this.turns[i]
     const correct = move === this.wanted(i)
     const { verdict, points } = judge(this.timing(i), ms, correct)
@@ -349,35 +346,12 @@ export class BakKwa extends Grilling implements Minigame {
   }
 
   override resume(id: string) {
-    this.send(id, { t: this.phase === 'cook' ? 'bk-hold' : 'bk-rest' })
-    if (this.phase === 'cook') super.resume(id)
+    this.send(id, { t: this.minute.playing ? 'bk-hold' : 'look-up' })
+    if (this.minute.playing) super.resume(id)
   }
 
   update() {
-    const s = (performance.now() - this.since) / 1000
-    if (this.phase === 'cook') {
-      this.bar.count(PLAY_SECONDS - s)
-      if (s > PLAY_SECONDS) this.end()
-      else this.cook(false)
-    } else if (this.phase === 'last') {
-      if (s > LATE_SECONDS && !this.rested) {
-        this.rested = true
-        this.seats.forEach((p) => p.bot || this.send(p.id, { t: 'bk-rest' }))
-      }
-      if (s > LAST_SECONDS) {
-        this.phase = 'done'
-        return this.onDone(this.turns.map((t) => ({ score: t.score, tieBreak: t.perfects })))
-      }
-    }
-    this.layout(this.bar.root.offsetHeight, innerHeight)
-  }
-
-  private end() {
-    this.phase = 'last'
-    this.since = this.endsAt = performance.now()
-    this.bar.title('Time’s up')
-    this.stopCooking()
-    this.sound.gong()
+    if (this.minute.update()) this.layout(this.bar.root.offsetHeight, innerHeight)
   }
 
   destroy() {

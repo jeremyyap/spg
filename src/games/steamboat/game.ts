@@ -1,10 +1,11 @@
 import './steamboat.css'
 import { el } from '../../shared/dom'
-import { PLAY_SECONDS } from '../../shared/format'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
-import type { Minigame, Result, Seat } from '../../tv/minigame'
+import type { Minigame, Result, Seat, Send } from '../../tv/minigame'
 import { face } from '../../tv/players'
+import { Minute } from '../../tv/minute'
+import { PopUp } from '../../tv/pop'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { picture, sign } from './art'
@@ -17,7 +18,8 @@ import type { SteamScene } from './scene'
 
 /** A tap just before the end may arrive a little later. */
 const LATE_MS = 250
-const LAST_MS = 2400
+/** When the results come, after a look at the pot. */
+const RESULTS_MS = 2400
 /** How long the change to soggy takes on the TV. */
 const TURN_SOGGY_MS = 500
 
@@ -44,7 +46,7 @@ export class SteamTutorial implements TutorialInfo {
   readonly live: HTMLElement
   private readonly teams: number[]
 
-  constructor(private readonly seats: Seat[], private readonly send: (id: string, m: SteamTvMsg) => void) {
+  constructor(private readonly seats: Seat[], private readonly send: Send<SteamTvMsg>) {
     this.teams = teamsOf(seats)
     const step = (art: Node, title: string, text: string) => el('li', {}, el('div', { class: 'art' }, art), el('div', {}, el('h3', {}, title), el('p', {}, text)))
     const bubble = el('div', { class: 'steam-wish' }, picture('prawn'))
@@ -70,7 +72,7 @@ export class SteamTutorial implements TutorialInfo {
   }
 }
 
-interface Card { root: HTMLElement; wish: HTMLElement; shown?: FoodId; pop: HTMLElement; tick: HTMLElement }
+interface Card { root: HTMLElement; wish: HTMLElement; shown?: FoodId; pop: PopUp; tick: HTMLElement }
 
 /** The minute itself. */
 export class SoupOpera implements Minigame {
@@ -78,10 +80,7 @@ export class SoupOpera implements Minigame {
   private readonly table: Steamboat
   private readonly bots: (Bot | undefined)[]
   private readonly away = new Set<number>()
-  private readonly since = performance.now()
-  private phase: 'play' | 'last' | 'done' = 'play'
-  private endedAt = 0
-  private rested = false
+  private readonly minute: Minute
   private readonly bar: GameBar
   private readonly hud: HTMLElement
   private readonly mid = el('div', { class: 'steam-mid' })
@@ -93,23 +92,31 @@ export class SoupOpera implements Minigame {
 
   constructor(
     private readonly seats: Seat[], private readonly scene: SteamScene, private readonly sound: Sound, root: HTMLElement,
-    private readonly send: (id: string, m: SteamTvMsg) => void,
-    private readonly onDone: (results: Result[]) => void,
+    private readonly send: Send<SteamTvMsg>,
+    onDone: (results: Result[]) => void,
   ) {
     this.teams = teamsOf(seats)
-    this.cards = seats.map(() => ({ root: el('div'), wish: el('div', { class: 'steam-wish' }), pop: el('div', { class: 'steam-pop' }), tick: el('div', { class: 'steam-tick' }, '✓') }))
+    this.cards = seats.map(() => ({ root: el('div'), wish: el('div', { class: 'steam-wish' }), pop: new PopUp('steam-pop', 1400), tick: el('div', { class: 'steam-tick' }, '✓') }))
     this.table = new Steamboat(this.teams, (n) => this.hear(n))
     this.bots = seats.map((_, i) => new Bot(i, seats.every((s, j) => s.bot || this.teams[j] !== this.teams[i]) ? ALL_BOTS_SLOW : 1))
     this.bar = new GameBar(sound, 'Shout for what you want')
-    const lists = [0, 1].map((t) => teamList(seats, this.teams, t, (i) => [this.cards[i].wish, this.cards[i].tick, this.cards[i].pop], this.scores[t]))
+    const lists = [0, 1].map((t) => teamList(seats, this.teams, t, (i) => [this.cards[i].wish, this.cards[i].tick, this.cards[i].pop.root], this.scores[t]))
     this.hud = el('div', { class: 'hud steam' }, lists[0], this.mid, lists[1], this.call, this.bar.root)
     root.append(this.hud)
     scene.clear()
-    sound.gong()
+    this.minute = new Minute(this.bar, sound, seats, send, {
+      play: () => {
+        const now = this.now
+        this.table.update(now)
+        seats.forEach((_, i) => this.played(i) && this.bots[i]!.update(this.table, now))
+      },
+      rest: () => this.score(),
+      done: () => onDone(this.teams.map((t) => ({ score: this.table.scores[t], tieBreak: this.table.fresh[t], team: TEAMS[t] }))),
+    }, { late: LATE_MS, results: RESULTS_MS })
   }
 
   private get now() {
-    return performance.now() - this.since
+    return this.minute.ms
   }
 
   // ---- News from the table ----
@@ -122,13 +129,13 @@ export class SoupOpera implements Minigame {
         return this.sound.drop(n.i)
       case 'eat':
         this.scene.leave(n.piece.n, 'eat', sideOf(this.teams[n.i]))
-        this.pop(n.i, n.points === 2 ? '+2' : 'Soggy +1', n.points === 2 ? 'good' : 'fine')
+        this.cards[n.i].pop.show(n.points === 2 ? '+2' : 'Soggy +1', n.points === 2 ? 'good' : 'fine')
         this.say(n.i, n.points === 2 ? 'Fresh! +2' : 'Soggy, +1', true)
         this.score()
         return n.points === 2 ? this.sound.perfect(n.i) : this.sound.drop(n.i)
       case 'toss':
         this.scene.leave(n.piece.n, 'toss')
-        this.pop(n.i, `Threw out ${foodName(n.piece.food).toLowerCase()}`, 'bad')
+        this.cards[n.i].pop.show(`Threw out ${foodName(n.piece.food).toLowerCase()}`, 'bad')
         this.say(n.i, 'Thrown out! Chewing…', false, CHEW_MS)
         return this.sound.hiss(900, 3800, 0.25, 0.16)
       case 'gone':
@@ -156,8 +163,8 @@ export class SoupOpera implements Minigame {
         if (n.move === 'boil' || (n.ok && (n.move === 'stir' || n.move === 'soup'))) this.scene.stir()
         this.seats.forEach((_, i) => {
           if (this.teams[i] !== n.team) return
-          if (n.ok) this.pop(i, '+1', 'good')
-          else if (!this.table.move?.did.has(i) && !this.cards[i].tick.classList.contains('on')) this.pop(i, 'Too slow!', 'bad')
+          if (n.ok) this.cards[i].pop.show('+1', 'good')
+          else if (!this.table.move?.did.has(i) && !this.cards[i].tick.classList.contains('on')) this.cards[i].pop.show('Too slow!', 'bad')
         })
         this.scores[n.team].animate([{ scale: n.ok ? 1.2 : 1 }, { scale: 1 }], { duration: 400 })
         this.score()
@@ -178,14 +185,6 @@ export class SoupOpera implements Minigame {
     })
   }
 
-  private pop(i: number, text: string, kind: 'good' | 'fine' | 'bad') {
-    const { pop } = this.cards[i]
-    pop.textContent = text
-    pop.className = `steam-pop ${kind}`
-    pop.getAnimations().forEach((a) => a.cancel())
-    pop.animate([{ scale: 0.5, opacity: 0 }, { scale: 1.1, opacity: 1, offset: 0.12 }, { scale: 1, opacity: 1, offset: 0.8 }, { scale: 1, opacity: 0 }], { duration: 1400, fill: 'forwards' })
-  }
-
   private say(i: number, text: string, good: boolean, ms = 0) {
     if (!this.seats[i].bot) this.send(this.seats[i].id, { t: 'steam-say', text, good, ms })
   }
@@ -201,7 +200,7 @@ export class SoupOpera implements Minigame {
       this.stale = true
       return
     }
-    if (this.phase !== 'play' && !(this.phase === 'last' && performance.now() - this.endedAt < LATE_MS)) return
+    if (!this.minute.open) return
     const now = this.now
     if (m.t === 'steam-cook') this.table.cook(i, m.food, now)
     else if (m.t === 'steam-scoop') this.table.scoop(i, m.n, now)
@@ -213,7 +212,7 @@ export class SoupOpera implements Minigame {
     if (i < 0) return
     this.away.delete(i)
     this.stale = true
-    if (this.phase !== 'play') return this.send(id, { t: 'steam-rest' })
+    if (!this.minute.playing) return this.send(id, { t: 'look-up' })
     this.tell(i)
     const m = this.table.move
     if (m && !m.did.has(i) && m.result[this.teams[i]] === undefined) this.send(id, { t: 'steam-move', n: m.n, move: m.move, ms: Math.max(0, m.endsAt - this.now) })
@@ -239,38 +238,16 @@ export class SoupOpera implements Minigame {
   // ---- Every frame, on real time ----
 
   update() {
-    const now = this.now
-    if (this.phase === 'play') {
-      this.bar.count(PLAY_SECONDS - now / 1000)
-      this.table.update(now)
-      this.seats.forEach((_, i) => this.played(i) && this.bots[i]!.update(this.table, now))
-      if (now > PLAY_SECONDS * 1000) {
-        this.phase = 'last'
-        this.endedAt = performance.now()
-        this.bar.title('Time’s up')
-        this.sound.gong()
-      }
-    } else if (this.phase === 'last') {
-      const ms = performance.now() - this.endedAt
-      if (ms > LATE_MS && !this.rested) {
-        this.rested = true
-        this.score()
-        this.seats.forEach((s) => s.bot || this.send(s.id, { t: 'steam-rest' }))
-      }
-      if (ms > LAST_MS) {
-        this.phase = 'done'
-        return this.onDone(this.teams.map((t) => ({ score: this.table.scores[t], tieBreak: this.table.fresh[t], team: TEAMS[t] })))
-      }
-    }
-    this.draw(now)
-    if (this.stale && this.phase === 'play') {
+    if (!this.minute.update()) return
+    this.draw(this.now)
+    if (this.stale && this.minute.playing) {
       this.stale = false
       this.seats.forEach((s, i) => s.bot || this.tell(i))
     }
   }
 
   private draw(now: number) {
-    if (this.phase === 'play')
+    if (this.minute.playing)
       for (const p of this.table.pot) {
         if (!p) continue
         const ms = now - p.floatsAt
@@ -285,7 +262,7 @@ export class SoupOpera implements Minigame {
     this.cards.forEach((c, i) => {
       const { want } = this.table.players[i]
       // Bots can't shout, so everyone can see what they want.
-      const show = this.phase === 'play' && !this.table.find(want) && (this.played(i) || this.table.needsHelp(i, now)) ? want : undefined
+      const show = this.minute.playing && !this.table.find(want) && (this.played(i) || this.table.needsHelp(i, now)) ? want : undefined
       if (show === c.shown) return
       c.shown = show
       c.wish.replaceChildren(...(show ? [picture(show)] : []))

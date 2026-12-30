@@ -27,6 +27,9 @@ export type PhoneMsg =
   | { t: 'show-mine'; on: boolean }
   | GamePhoneMsg
 
+/** There is nothing to do on the phone right now, so it says to look at the TV. */
+export type LookUp = { t: 'look-up' }
+
 /** What the TV sends to a phone. The relay itself sends 'tv-here' and 'tv-gone'. */
 export type TvMsg =
   | { t: 'tv-here' }
@@ -34,6 +37,7 @@ export type TvMsg =
   | { t: 'full' }
   | { t: 'lobby'; name: string; color: string; ink: string; lead: boolean; game: GameId }
   | { t: 'next-game' }
+  | LookUp
   /** The next minigame's tutorial is on, until everyone is ready. */
   | { t: 'tutorial'; ready: boolean; game: GameId }
   /** Everyone is ready, and the game starts in this long. */

@@ -1,4 +1,5 @@
 import type { Motion, Touch } from '../games/lo-hei/gestures'
+import { el } from '../shared/dom'
 import type { GameTvMsg, PhoneMsg, TvMsg } from '../shared/protocol'
 import type { Synth } from '../shared/synth'
 
@@ -40,3 +41,6 @@ export interface PhoneGame {
   /** Its own results, for a game that sends `mine`. `extra` is the buttons for what comes next. */
   results?(m: Final, ...extra: Node[]): void
 }
+
+/** What the phone shows when there is nothing to do on it. The TV can ask for this in any game, with 'look-up'. */
+export const lookUp = () => el('p', { class: 'big' }, 'Look up')

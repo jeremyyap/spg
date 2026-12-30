@@ -1,10 +1,11 @@
 import './fu.css'
 import { el } from '../../shared/dom'
-import { PLAY_SECONDS } from '../../shared/format'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
-import type { Minigame, Result, Seat } from '../../tv/minigame'
+import type { Minigame, Result, Seat, Send } from '../../tv/minigame'
 import { PlayerLabels } from '../../tv/labels'
+import { Minute } from '../../tv/minute'
+import { PopUp } from '../../tv/pop'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { example } from './art'
@@ -21,7 +22,8 @@ const AFTER_SWIPE_MS = 260
 const SWING_MS = 250
 /** A tap just before the end may arrive a little later. */
 const LATE_MS = 250
-const LAST_MS = 2200
+/** When the results come, after a look at the last papers. */
+const RESULTS_MS = 2200
 
 interface Player {
   /** Which paper, counting from 0. */
@@ -49,21 +51,21 @@ abstract class Hanging {
   readonly live: HTMLElement
   /** What to do, in the practice, and how it went. */
   protected readonly cues: HTMLElement[]
-  private readonly pops: HTMLElement[]
+  protected readonly pops: PopUp[]
   protected abstract readonly papers: Paper[]
 
   constructor(
     protected readonly seats: Seat[],
     protected readonly scene: FuScene,
     protected readonly sound: Sound,
-    protected readonly send: (id: string, msg: FuTvMsg) => void,
+    protected readonly send: Send<FuTvMsg>,
   ) {
     this.players = seats.map(() => ({ n: -1, back: false, tipped: false, upAt: Infinity, up: false, walkAt: Infinity }))
     this.labels = new PlayerLabels(seats)
     this.live = this.labels.root
     this.cues = seats.map(() => el('div', { class: 'fu-cue' }))
-    this.pops = seats.map(() => el('div', { class: 'pop fu-pop' }))
-    seats.forEach((_, i) => this.labels.add(i, this.cues[i], this.pops[i]))
+    this.pops = seats.map(() => new PopUp('pop fu-pop', 1150, 0.3))
+    seats.forEach((_, i) => this.labels.add(i, this.cues[i], this.pops[i].root))
   }
 
   /** The player has dealt with their paper. The next one should be dealt from here. */
@@ -222,18 +224,6 @@ abstract class Hanging {
     })
   }
 
-  protected pop(i: number, text: string, kind: 'perfect' | 'late' | 'wrong') {
-    const pop = this.pops[i]
-    pop.textContent = text
-    pop.className = `pop fu-pop ${kind}`
-    pop.getAnimations().forEach((a) => a.cancel())
-    pop.animate([
-      { transform: 'scale(.6)', opacity: 0 },
-      { transform: 'scale(1.08)', opacity: 1, offset: 0.1 },
-      { transform: 'none', opacity: 1, offset: 0.8 },
-      { transform: 'translateY(30%)', opacity: 0 },
-    ], { duration: 1150, fill: 'forwards' })
-  }
 }
 
 const kindOf = ({ points }: Verdict, how: 'stick' | 'swipe') => (points === 3 || (how === 'swipe' && points) ? 'perfect' : points ? 'late' : 'wrong')
@@ -271,7 +261,7 @@ export class FuPractice extends Hanging implements TutorialInfo {
 
   protected done(i: number, verdict: Verdict, how: 'stick' | 'swipe') {
     const { n } = this.players[i]
-    this.pop(i, verdict.says, kindOf(verdict, how))
+    this.pops[i].show(verdict.says, kindOf(verdict, how))
     const lesson = n < LESSONS.length
     if (this.seats[i].bot && n >= LESSONS.length - 1) {
       this.cues[i].replaceChildren(el('b', {}, 'Ready'))
@@ -300,17 +290,15 @@ export class FuPractice extends Hanging implements TutorialInfo {
 /** A minute of paper. Everyone gets the same ones in the same order. */
 export class WhatTheFu extends Hanging implements Minigame {
   protected readonly papers = paperList()
-  private phase: 'play' | 'last' | 'done' = 'play'
-  private since = performance.now()
-  private rested = false
+  private readonly minute: Minute
   private readonly turns: { score: number; straight: number }[]
   private readonly bar: GameBar
   private readonly hud: HTMLElement
 
   constructor(
     seats: Seat[], scene: FuScene, sound: Sound, root: HTMLElement,
-    send: (id: string, msg: FuTvMsg) => void,
-    private readonly onDone: (results: Result[]) => void,
+    send: Send<FuTvMsg>,
+    onDone: (results: Result[]) => void,
   ) {
     super(seats, scene, sound, send)
     this.turns = seats.map(() => ({ score: 0, straight: 0 }))
@@ -323,7 +311,11 @@ export class WhatTheFu extends Hanging implements Minigame {
       this.labels.score(i, 0)
       this.deal(i, 0, 0)
     })
-    sound.gong()
+    this.minute = new Minute(this.bar, sound, seats, send, {
+      play: () => this.play(),
+      rest: () => seats.forEach((_, i) => scene.place(i).clear()),
+      done: () => onDone(this.turns.map((t) => ({ score: t.score, tieBreak: t.straight }))),
+    }, { late: LATE_MS, results: RESULTS_MS })
   }
 
   protected done(i: number, verdict: Verdict, how: 'stick' | 'swipe') {
@@ -331,42 +323,21 @@ export class WhatTheFu extends Hanging implements Minigame {
     turn.score += verdict.points
     if (verdict.points === 3) turn.straight++
     this.labels.score(i, turn.score)
-    this.pop(i, verdict.points ? `${verdict.says} +${verdict.points}` : verdict.says, kindOf(verdict, how))
-    if (this.phase === 'play') this.next(i, this.players[i].n + 1, how)
+    this.pops[i].show(verdict.points ? `${verdict.says} +${verdict.points}` : verdict.says, kindOf(verdict, how))
+    if (this.minute.playing) this.next(i, this.players[i].n + 1, how)
   }
 
   override onPhone(id: string, m: PhoneMsg) {
-    if (this.phase === 'play' || (this.phase === 'last' && performance.now() - this.since < LATE_MS)) super.onPhone(id, m)
+    if (this.minute.open) super.onPhone(id, m)
   }
 
   override resume(id: string) {
-    if (this.phase === 'play') super.resume(id)
-    else this.send(id, { t: 'fu-rest' })
+    if (this.minute.playing) super.resume(id)
+    else this.send(id, { t: 'look-up' })
   }
 
   update() {
-    const ms = performance.now() - this.since
-    if (this.phase === 'play') {
-      this.bar.count(PLAY_SECONDS - ms / 1000)
-      if (ms > PLAY_SECONDS * 1000) {
-        this.phase = 'last'
-        this.since = performance.now()
-        this.bar.title('Time’s up')
-        this.sound.gong()
-      } else this.play()
-    } else if (this.phase === 'last') {
-      if (ms > LATE_MS && !this.rested) {
-        this.rested = true
-        this.seats.forEach((s, i) => {
-          this.scene.place(i).clear()
-          if (!s.bot) this.send(s.id, { t: 'fu-rest' })
-        })
-      }
-      if (ms > LAST_MS) {
-        this.phase = 'done'
-        return this.onDone(this.turns.map((t) => ({ score: t.score, tieBreak: t.straight })))
-      }
-    }
+    if (!this.minute.update()) return
     this.scene.setCovered(this.labels.nameHeight * 0.5, 0)
     this.labels.fit(this.scene, this.bar.root.offsetHeight, innerHeight)
   }

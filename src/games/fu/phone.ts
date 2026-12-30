@@ -82,10 +82,6 @@ export class FuPhone implements PhoneGame {
   }
 
   on(m: FuTvMsg) {
-    if (m.t === 'fu-rest') {
-      this.rest()
-      return this.host.show('look', el('p', { class: 'big' }, 'Look up'))
-    }
     // The first one of a game, or the phone has just come back.
     if (!this.playing) {
       this.paper.calibrate()

@@ -15,4 +15,3 @@ export type FuPhoneMsg =
 export type FuTvMsg =
   /** Paper number `n` is up in `wait` ms. Until then the phone does nothing. */
   | { t: 'fu-paper'; n: number; wait: number }
-  | { t: 'fu-rest' }

@@ -13,5 +13,4 @@ export type LoHeiTvMsg =
   | { t: 'tray'; tray: IngredientId[] }
   /** `next` takes the place of `item` once it has been tapped or missed. */
   | { t: 'prompt'; prompt: number; item: IngredientId; next: IngredientId; ms: number }
-  | { t: 'look-up' }
   | { t: 'mix'; ms: number }

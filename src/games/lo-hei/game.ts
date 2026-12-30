@@ -1,7 +1,7 @@
 import { el } from '../../shared/dom'
 import type { PhoneMsg } from '../../shared/protocol'
 import { GameBar } from '../../tv/clock'
-import type { Minigame, Result, Seat } from '../../tv/minigame'
+import type { Minigame, Result, Seat, Send } from '../../tv/minigame'
 import { PlayerLabels } from '../../tv/labels'
 import type { Sound } from '../../tv/sound'
 import { picture } from './art'
@@ -49,7 +49,7 @@ export class LoHei implements Minigame {
     private readonly scene: LoHeiScene,
     private readonly sound: Sound,
     root: HTMLElement,
-    private readonly send: (id: string, msg: LoHeiTvMsg) => void,
+    private readonly send: Send<LoHeiTvMsg>,
     private readonly onDone: (results: Result[]) => void,
   ) {
     this.bar = new GameBar(sound)

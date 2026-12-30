@@ -1,5 +1,5 @@
 import { el } from '../../shared/dom'
-import type { PhoneGame, PhoneScreen } from '../../phone/game'
+import { lookUp, type PhoneGame, type PhoneScreen } from '../../phone/game'
 import type { Synth } from '../../shared/synth'
 import { guide, lesson, picture, WORDS } from './art'
 import { progressOf, type Progress } from './progress'
@@ -219,9 +219,6 @@ export class LoHeiPhone implements PhoneGame {
         this.prompt = { n: m.prompt, item: m.item, next: m.next, at: performance.now(), until: performance.now() + m.ms, hit: false }
         document.body.dataset.screen = 'plate'
         return
-      case 'look-up':
-        this.mode = 'idle'
-        return this.host.show('look', el('p', { class: 'big' }, 'Look up'))
       case 'mix':
         this.mode = 'mix'
         this.force = 0
@@ -276,7 +273,10 @@ export class LoHeiPhone implements PhoneGame {
       } else this.station.tick(now)
     } else if (this.mode === 'mix' && now - this.sentAt > 200) {
       this.sentAt = now
-      if (now > this.stopAt) return this.on({ t: 'look-up' })
+      if (now > this.stopAt) {
+        this.mode = 'idle'
+        return this.host.show('look', lookUp())
+      }
       this.host.send({ t: 'mix', force: Math.round(this.force * 100) / 100 })
       this.force *= 0.8
     }
