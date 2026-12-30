@@ -267,7 +267,7 @@ To tune Soup Opera, change the times, points and team sizes at the top of `rules
 
 To tune Kopi That, change the points, the most orders at once, how the orders get longer and how good the bots are in `rules.ts`. The words are in `drinks.ts`, and the pictures on the buttons in `art.ts`.
 
-To tune Snap To It, change the points, how exact a photo has to be, the focus and the photobombers in `rules.ts`, and the bots in `bot.ts`. The shots are in `shots.ts`, with how each one looks in `stage.ts`. The models are in `landmarks.ts`, `friend.ts`, `settings.ts` and `bombers.ts`.
+To tune Snap To It, change the points, how exact a photo has to be, the focus and the photobombers in `rules.ts`, and the bots in `bot.ts`. The shots are in `shots.ts`, with how each one looks in `stage.ts`. The models are in `landmarks.ts`, `merlion.ts` (measured from a photo of the statue, with its head sculpted by `sculpt.ts`), `friend.ts`, `settings.ts` and `bombers.ts`.
 
 To tune Check Me Out, change the points, how exact a scan has to be, the order of the items and how good the bots are in `rules.ts`, and how the turning is read at the top of `src/phone/moves/pose.ts`. How long it takes before someone gets help is at the top of `game.ts`. The products are in `products.ts`, and the vegetables in `vegetables.ts`.
 
