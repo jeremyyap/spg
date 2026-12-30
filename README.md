@@ -150,7 +150,7 @@ The most points wins, and a tie goes to whoever got more drinks right.
 A self-checkout for every player. Your phone is the item: hold it sideways with a hand on each end, turn it any way you like, and the item on the TV turns with it.
 
 - The scanner stands behind the item and faces you, so a barcode scans when it points **away from you**, at the TV. Find it first, then turn it round. The scanner's red light gets brighter as it lines up.
-- It has to be within 35 degrees for a quarter of a second, so waving the phone doesn't work. The barcode doesn't have to be the right way up, and how fast you turn is never measured.
+- It has to be within 18 degrees for a quarter of a second, so waving the phone doesn't work. The barcode doesn't have to be the right way up, and how fast you turn is never measured.
 - A barcode can be on any of the six sides. Everyone gets the same items in the same order, with the barcode somewhere else, but equally far to turn: a quarter turn, or half a turn. It is never in front of the scanner already.
 - **From item 6**, some items are leafy vegetables without a barcode. Turn the phone back and tap the right one of four: kang kong, bayam, chye sim, kailan or xiao bai cai. A wrong tap is worth nothing, and the next item comes either way.
 - **From item 11**, some items also have a yellow discount sticker. Scanning that is worth 2 points, and the original barcode still 1.

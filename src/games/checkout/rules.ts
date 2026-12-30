@@ -18,7 +18,7 @@ export const FIRST_STICKER = 11
 const ITEMS = 150
 
 /** How far off a barcode may point, in degrees, and for how long it has to. */
-export const CONE = 35
+export const CONE = 18
 export const DWELL_MS = 250
 
 /** What everyone gets, in the same order. */
@@ -82,11 +82,11 @@ export class Scan {
     return undefined
   }
 
-  /** How bright the scanner's light is, from 0 to 1. */
+  /** How bright the scanner's light is, from 0 to 1. It only gets all the way once a barcode is in line. */
   glow(q: Quat) {
     const { code, sticker } = this.codes
     const off = Math.min(aimOff(q, code), sticker === undefined ? 180 : aimOff(q, sticker))
-    return Math.max(0, Math.min(1, 1 - (off - CONE) / 75))
+    return off <= CONE ? 1 : Math.max(0, 0.75 * (1 - (off - CONE) / 80))
   }
 }
 
@@ -105,8 +105,8 @@ export function planBot(item: Item, codes: { code: number; sticker?: number } | 
   const at = turn(q, SIDES[side])
   const off = between(at, SCANNER)
   // Across, or for something right in front, over the top.
-  const axis: Vec = off > 170 ? [1, 0, 0] : [at[1] * SCANNER[2], -at[0] * SCANNER[2], 0]
-  const wobble = about([Math.random() - 0.5, Math.random() - 0.5, 0], rand(0, 22))
+  const axis: Vec = off > 179.9 ? [1, 0, 0] : [at[1] * SCANNER[2], -at[0] * SCANNER[2], 0]
+  const wobble = about([Math.random() - 0.5, Math.random() - 0.5, 0], rand(0, CONE * 0.7))
   const start = now + rand(1700, 3900)
   return { from: q, to: unit(mul(wobble, mul(about(axis, off), q))), start, end: start + rand(700, 1100) + off * 4 }
 }
