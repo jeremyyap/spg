@@ -10,9 +10,9 @@ import { PopUp } from '../../tv/pop'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { bubble, BUTTONS, customer, madeRow, meaning, tick } from './art'
-import { type Code, decode, encode, isCode, wordsOf } from './drinks'
+import { type Code, type Drink, decode, encode, isCode, PLAIN, wordsOf } from './drinks'
 import type { KopiTvMsg, TrayMade } from './messages'
-import { botDrink, botMakes, botReads, botTraySize, judge, MOST, orderList, POINTS, REVEAL_MS, type Served, shapes } from './rules'
+import { botDrink, botMakes, botReads, botTraySize, EXTRA, judge, MOST, orderList, pointsFor, REVEAL_MS, type Served, shapes, squares } from './rules'
 import type { KopiScene } from './scene'
 
 /** A drink that was done just before the end may arrive a little later. */
@@ -273,8 +273,10 @@ export class KopiOrder implements Minigame {
 }
 
 export function kopiTutorial(): TutorialInfo {
-  const rows = POINTS.slice(1).map((points, i) =>
-    el('tr', {}, el('td', {}, i ? `${i + 1} right` : '1 right'), el('td', {}, `+${points}`)))
+  const row = (what: Node[], points: number, look = '') =>
+    el('tr', { class: look }, el('td', {}, ...what), el('td', {}, `+${points}`))
+  const drinks: Drink[] = [{ ...PLAIN, base: 'teh', milk: 'evaporated', sugar: 'less', ice: 'yes' }, { ...PLAIN, milk: 'none' }]
+  const priced = drinks.map((d) => row([el('ul', { class: 'ko-squares' }, ...wordsOf(d).map(meaning))], squares(encode(d))))
   return {
     title: GAMES.kopi.name,
     goal: 'Take as many orders as you dare, then make them from memory.',
@@ -288,8 +290,9 @@ export function kopiTutorial(): TutorialInfo {
         art: el('ul', { class: 'ko-key' }, ...BUTTONS.map(meaning)),
       },
       {
-        title: 'Fill the tray', text: 'Any order will do. A wrong drink just doesn’t count.',
-        art: el('table', { class: 'ko-prices' }, el('tbody', {}, ...rows)),
+        title: 'Fill the tray', text: 'A point for every square. Wrong drinks don’t count.',
+        art: el('table', { class: 'ko-prices' }, el('tbody', {}, ...priced, row([document.createTextNode('Extra right drink')], EXTRA),
+          row([document.createTextNode('Total')], pointsFor(drinks.map(encode)), 'total'))),
       },
     ],
   }

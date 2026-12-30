@@ -3,7 +3,7 @@ import { KopiOrder, kopiTutorial } from './game'
 import { KopiScene } from './scene'
 
 export const kopi: TvGame<KopiScene> = {
-  rules: ['Take orders on your phone.', 'Make the drinks from memory.', 'Bigger trays are worth more.'],
+  rules: ['Take orders on your phone.', 'Make the drinks from memory.', 'Longer orders pay more.'],
   tie: 'Equal scores go to whoever got more drinks right.',
   scene: (renderer) => new KopiScene(renderer),
   tutorial: kopiTutorial,

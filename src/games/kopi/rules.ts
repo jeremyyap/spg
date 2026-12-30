@@ -1,10 +1,21 @@
 import { shuffle } from '../../shared/maths'
-import { type Code, decode, encode, type Drink, type Extra, isDinosaur, PLAIN, ROW_NAMES, ROWS } from './drinks'
+import { type Code, decode, encode, type Drink, type Extra, isDinosaur, PLAIN, ROW_NAMES, ROWS, wordsOf } from './drinks'
 
 /** The most orders that anyone can take at once. */
 export const MOST = 6
-/** Points for a tray, by how many of its drinks are right. Wrong ones cost nothing. */
-export const POINTS = [0, 1, 3, 6, 10, 15, 21]
+/** What each right drink after the first one on a tray adds. */
+export const EXTRA = 1
+
+/** How much there is to remember in an order: its words, and the ice of a dinosaur, which nobody mentions. */
+export const squares = (code: Code) => {
+  const d = decode(code)
+  return wordsOf(d).length + (isDinosaur(d) ? 1 : 0)
+}
+
+/** Points for the right drinks of one tray: one for every square, and a little more for every extra drink. Wrong ones cost nothing. */
+export const pointsFor = (right: readonly Code[]) =>
+  right.reduce((sum, code) => sum + squares(code), 0) + EXTRA * Math.max(0, right.length - 1)
+
 /** More than anyone can get through. */
 const ORDERS = 120
 
@@ -94,7 +105,7 @@ export function judge(made: readonly Code[], orders: readonly Code[]): Served {
     })
     take(best.i, best.order)
   }
-  return { made: [...made], wanted, right, points: POINTS[right] }
+  return { made: [...made], wanted, right, points: pointsFor(made.filter((m, i) => m === wanted[i])) }
 }
 
 // ---- Bots ----

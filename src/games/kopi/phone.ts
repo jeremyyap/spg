@@ -7,7 +7,7 @@ import type { Synth } from '../../shared/synth'
 import { bubble, BUTTONS, customer, DINOSAUR, labelFor, madeRow, meaning } from './art'
 import { type Code, decode, type Drink, encode, isDinosaur, nameOf, PLAIN, type Row, wordsOf } from './drinks'
 import type { KopiPhoneMsg, KopiTvMsg, TrayMade } from './messages'
-import { judge, MOST, orderList, POINTS, shapes } from './rules'
+import { judge, MOST, orderList, pointsFor, shapes } from './rules'
 
 type Orders = Omit<KopiTvMsg, 't'>
 
@@ -116,10 +116,11 @@ class Counter {
     const { at, held, list } = this
     const n = at + held - 1
     const order = list[n]
+    const points = pointsFor(list.slice(at, n + 1))
     const say = bubble(order)
     const more = press('ko-more', 'One more order', () => this.more())
     this.root.replaceChildren(
-      el('div', { class: 'ko-top' }, el('span', {}, `Order ${held}`), el('span', {}, `${POINTS[held]} ${held > 1 ? 'points' : 'point'} if right`)),
+      el('div', { class: 'ko-top' }, el('span', {}, `Order ${held}`), el('span', {}, `${points} ${points > 1 ? 'points' : 'point'} if right`)),
       el('div', { class: 'ko-order' }, say, customer(n + this.orders.first), el('ul', { class: 'ko-words' }, ...wordsOf(decode(order)).map(meaning),
         // The practice gives the dinosaur's ice away. In the game, everyone has to remember it.
         ...(this.practice && isDinosaur(decode(order)) ? [meaning({ row: 'ice', value: 'yes' })] : []))),

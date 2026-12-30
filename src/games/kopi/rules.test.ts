@@ -73,13 +73,13 @@ describe('a tray', () => {
   const [a, b, c, d, e] = [kopi(), kopi({ milk: 'none' }), kopi({ ice: 'yes' }), kopi({ base: 'teh' }), kopi({ sugar: 'less' })]
 
   it('pays for the right drinks, in any order', () => {
-    expect(judge([c, a, b], [a, b, c])).toMatchObject({ right: 3, points: 6, wanted: [c, a, b] })
-    expect(judge([e, d, c, b, a], [a, b, c, d, e]).points).toBe(15)
+    expect(judge([c, a, b], [a, b, c])).toMatchObject({ right: 3, points: 7, wanted: [c, a, b] })
+    expect(judge([e, d, c, b, a], [a, b, c, d, e]).points).toBe(12)
   })
 
   it('only leaves out the wrong ones', () => {
     const wrong = kopi({ sugar: 'more' })
-    expect(judge([a, b, c, d, wrong], [a, b, c, d, e])).toMatchObject({ right: 4, points: 10, wanted: [a, b, c, d, e] })
+    expect(judge([a, b, c, d, wrong], [a, b, c, d, e])).toMatchObject({ right: 4, points: 9, wanted: [a, b, c, d, e] })
   })
 
   it('counts a drink once when it was made twice', () => {
@@ -93,8 +93,16 @@ describe('a tray', () => {
     expect(differences(nearlyC, c)).toBe(1)
   })
 
+  it('pays more for longer orders', () => {
+    const long = kopi({ milk: 'none', sugar: 'less', strength: 'thick', ice: 'yes' })
+    const dinosaur = kopi({ base: 'milo', milk: 'none', ice: 'yes' })
+    expect(judge([long], [long]).points).toBe(5)
+    expect(judge([long, a], [a, long]).points).toBe(7)
+    expect(judge([dinosaur], [dinosaur]).points).toBe(3)
+  })
+
   it('can be cut short when time is up', () => {
-    expect(judge([b], [a, b, c])).toMatchObject({ right: 1, points: 1 })
+    expect(judge([b], [a, b, c])).toMatchObject({ right: 1, points: 2 })
     expect(judge([], [a, b])).toMatchObject({ right: 0, points: 0 })
   })
 })
@@ -118,6 +126,6 @@ it('has bots that play like a beginner', () => {
     }
   })
   const mean = scores.reduce((x, y) => x + y) / scores.length
-  expect(mean).toBeGreaterThan(12)
-  expect(mean).toBeLessThan(20)
+  expect(mean).toBeGreaterThan(22)
+  expect(mean).toBeLessThan(34)
 })
