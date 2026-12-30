@@ -29,6 +29,8 @@ describe('team moves', () => {
     }
     expect(lift(DOWN, 10, 1)).toBe(1)
     expect(lift([0, 9.8, 0], 10, 1)).toBe(1)
+    // A gentle toast is enough: half a metre a second or so.
+    expect(lift(DOWN, 4, 1)).toBe(1)
     expect(lift(DOWN, 2, 1)).toBeLessThan(1)
     expect(lift(DOWN, 14, 0)).toBeLessThan(1)
   })

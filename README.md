@@ -99,12 +99,12 @@ The most points wins, and a tie goes to whoever hung more papers straight. A pho
 
 Two teams share one steamboat pot. Your phone shows a food that you want, and only a teammate has it raw, so you have to shout for it.
 
-- The phone is a grid: what is in the pot on top, and your own raw food in the bottom row. Tap raw food to cook it, and tap food in the pot to scoop it out. Only the TV shows what is cooked.
-- Food sinks, and floats up after 1.5, 2, 2.5 or 3 seconds, thin things first. Scoop it fresh for 2 points. After twice its cooking time in the pot it is soggy and worth 1, and after three times it falls apart, so quick foods spoil quickly too.
+- The phone is a grid: what is in the pot on top, and your own raw food in the bottom row. Tap raw food to cook it (half a second between one and the next), and tap food in the pot to scoop it out. Only the TV shows what is cooked.
+- Food sinks, and floats up after 1.5, 2, 2.5 or 3 seconds, thin things first. Scoop it fresh for 2 points. After three times its cooking time in the pot it is soggy and worth 1, so quick foods spoil quickly too. It stays until someone takes it, so a pot full of food that nobody wants has to be cleared.
 - There are 16 foods, four for each cooking time. There are 8, 9 or 12 of them on the table at a time, depending on the size of the teams, with a fair share of quick and slow ones.
 - The pot has at most one of each food. The two teams never want the same food at the same time.
-- Food that has just floated up has a ring of bubbles for a second, and only someone who wants it can take it. After that, anyone can throw it out, which costs them 1.5 seconds of chewing. Tapping food too early locks your taps for a second.
-- The whole team moves together six times. The table turns at 20 and 40 seconds (swipe), topping up the soup (tip the phone), stirring (draw circles) and boiling over (tap fast) are surprises, and yam seng (raise the phone) ends the game. If the whole team does it in about 3 seconds, it earns a point for each teammate. Turning the table gives everyone new raw food, starting with what wasn't on the table yet, even if they miss the move. A team that lets the pot boil over loses the food it put in.
+- Food that has just floated up has a ring of bubbles until twice its cooking time, and only someone who wants it can take it. After that, anyone can throw it out, which costs them 1.5 seconds of chewing. Tapping food too early locks your taps for a second.
+- The whole team moves together six times. The table turns at 20 and 40 seconds (swipe), topping up the soup (tip the phone), stirring (draw circles) and boiling over (tap fast) are surprises, and yam seng (raise the phone) ends the game. If the whole team does it in about 3 seconds, it earns a point for each teammate. The move takes the place of the raw food on the phone, so everyone can keep scooping. Turning the table gives everyone new raw food, starting with what wasn't on the table yet, even if they miss the move. A team that lets the pot boil over loses the food it put in.
 - If nobody cooks what you want for 6 seconds, the TV shows it. Bots can't shout, so what they want always shows.
 
 | People | Teams | Raw food each | Spaces in the pot |

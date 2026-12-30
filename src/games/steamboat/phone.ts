@@ -7,9 +7,7 @@ import { foodName, type FoodId } from './foods'
 import type { SteamPhoneMsg, SteamTvMsg } from './messages'
 import { MOVES, type Move } from './moves'
 import { readerFor } from './reader'
-
-/** Stays up for a moment after a move, so that one tap too many doesn't land on the food. */
-const DONE_MS = 550
+import { COOK_GAP_MS } from './rules'
 
 interface Table { want: FoodId; plate: FoodId[]; pot: ({ n: number; food: FoodId } | null)[] }
 
@@ -19,9 +17,13 @@ class Grid {
   private readonly pot = el('div', { class: 'squares in-pot' })
   private readonly plate = el('div', { class: 'squares on-plate' })
   private readonly say = el('p', { class: 'say-back' })
-  readonly root = el('div', { class: 'steam-grid' }, this.wish, this.pot, this.say, this.plate)
+  private readonly low = el('div', { class: 'low' }, this.say, this.plate)
+  readonly root = el('div', { class: 'steam-grid' }, this.wish, this.pot, this.low)
   private busyUntil = 0
-  private timer = 0
+  private busyTimer = 0
+  private sayTimer = 0
+  private restUntil = 0
+  private restTimer = 0
   private want?: FoodId
   private last = ''
 
@@ -39,7 +41,7 @@ class Grid {
     }
     this.root.style.setProperty('--cols', String(plate.length))
     this.fill(this.pot, pot.map((p) => p && { key: `p${p.n}`, food: p.food, tap: () => this.onScoop(p.n) }))
-    this.fill(this.plate, plate.map((food) => ({ key: food, food, tap: () => this.onCook(food), off: pot.some((p) => p?.food === food) })))
+    this.fill(this.plate, plate.map((food) => ({ key: food, food, tap: () => performance.now() < this.restUntil || this.cook(food), off: pot.some((p) => p?.food === food) })))
   }
 
   private fill(box: HTMLElement, squares: ({ key: string; food: FoodId; tap: () => void; off?: boolean } | null)[]) {
@@ -59,22 +61,45 @@ class Grid {
     while (box.children.length > squares.length) box.lastElementChild!.remove()
   }
 
+  private cook(food: FoodId) {
+    this.rest()
+    this.onCook(food)
+  }
+
+  /** The raw food waits for a moment, but the pot doesn't. */
+  rest() {
+    this.restUntil = performance.now() + COOK_GAP_MS
+    this.plate.classList.add('resting')
+    window.clearTimeout(this.restTimer)
+    this.restTimer = window.setTimeout(() => this.plate.classList.remove('resting'), COOK_GAP_MS)
+  }
+
+  /** A team move takes the place of the raw food, so that the pot stays free. Fingers on food never count as a move. */
+  cover(move?: HTMLElement) {
+    this.root.classList.toggle('moving', Boolean(move))
+    this.low.replaceChildren(...(move ? [move] : [this.say, this.plate]))
+    move?.animate([{ scale: 0.8 }, { scale: 1.05, offset: 0.6 }, { scale: 1 }], { duration: 260 })
+    if (!move) this.rest()
+  }
+
   /** Says what came of a tap. The squares are dim for `ms`. */
   tell(text: string, good: boolean, ms: number) {
-    this.busyUntil = performance.now() + ms
     this.say.textContent = text
     this.say.className = `say-back ${good ? 'good' : 'bad'}`
-    this.root.classList.toggle('busy', ms > 0)
-    window.clearTimeout(this.timer)
-    this.timer = window.setTimeout(() => {
-      this.root.classList.remove('busy')
+    window.clearTimeout(this.sayTimer)
+    this.sayTimer = window.setTimeout(() => {
       this.say.textContent = ''
       this.say.className = 'say-back'
     }, ms || 1100)
+    if (!ms) return
+    this.busyUntil = performance.now() + ms
+    this.root.classList.add('busy')
+    window.clearTimeout(this.busyTimer)
+    this.busyTimer = window.setTimeout(() => this.root.classList.remove('busy'), ms)
   }
 }
 
-/** One of the moves that the whole team does, filling the screen. */
+/** One of the moves that the whole team does. It is big in the practice, and below the pot in the game. */
 class MoveScreen {
   private readonly reader
   private readonly bar = el('i')
@@ -172,8 +197,7 @@ export class SteamPhone implements PhoneGame {
         document.body.style.setProperty('--team', m.color)
         this.grid.root.dataset.team = m.team
         this.grid.show(m)
-        if (!this.on_) this.showGrid()
-        return
+        return this.showGrid()
       case 'steam-say':
         this.grid.tell(m.text, m.good, m.ms)
         if (m.good) this.host.sound.tone(784, 1175, 0.16, 0.3, 'triangle')
@@ -193,20 +217,21 @@ export class SteamPhone implements PhoneGame {
 
   private startMove(n: number, move: Move, ms: number) {
     window.clearTimeout(this.moveTimer)
-    const back = () => {
+    const back = (done: boolean) => {
+      window.clearTimeout(this.moveTimer)
       this.on_ = undefined
       if (this.mode !== 'play') return
-      this.showGrid()
+      this.grid.cover()
       if (move === 'turn') this.grid.tell('New ingredients!', true, 0)
+      else if (done) this.grid.tell('Done!', true, 0)
     }
     this.on_ = new MoveScreen(move, this.host, () => {
       this.host.send({ t: 'steam-did', n })
-      window.clearTimeout(this.moveTimer)
-      this.moveTimer = window.setTimeout(back, DONE_MS)
+      back(true)
     })
     this.host.sound.tone(880, 880, 0.12, 0.35, 'square')
-    this.host.show('steam-move', this.on_.root)
-    this.moveTimer = window.setTimeout(back, ms)
+    this.grid.cover(this.on_.root)
+    this.moveTimer = window.setTimeout(() => back(false), ms)
   }
 
   // ---- Practice, in the tutorial ----
@@ -244,7 +269,7 @@ export class SteamPhone implements PhoneGame {
     this.practiceTimer = window.setTimeout(() => {
       this.on_ = undefined
       this.nextLesson()
-    }, 800)
+    }, 500)
   }
 
   /** A teammate asks for something, and then you get what you want. */

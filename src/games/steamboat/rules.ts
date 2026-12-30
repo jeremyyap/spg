@@ -4,12 +4,14 @@ import { SURPRISES, type Move } from './moves'
 
 // ---- What there is to tune, in ms ----
 
-/** Once it floats, only someone who wants it can take it for this long. */
-export const GUARDED_MS = 1000
 /** For throwing out something you didn't want. */
 export const CHEW_MS = 1500
 /** For tapping something that can't be taken yet, so that hammering doesn't pay. */
 export const LOCK_MS = 1000
+/** Between adding one food and the next, so that nobody just throws in everything they have. */
+export const COOK_GAP_MS = 500
+/** The phone does the waiting. A tap that was quicker to arrive than the one before still counts. */
+const GAP_SLACK_MS = 120
 /** Without an answer for this long, the TV shows what someone wants. */
 export const HELP_MS = 6000
 /** How long a team has for a move together. */
@@ -68,10 +70,10 @@ export interface Piece {
   /** Which team put it in. */
   team: number
   floatsAt: number
-  /** Until then it is fresh and worth 2. After that it is soggy and worth 1. */
+  /** Until then only someone who wants it can take it. */
+  guardedUntil: number
+  /** Until then it is fresh and worth 2. After that it is soggy and worth 1, and stays until someone takes it. */
   soggyAt: number
-  /** When it falls apart. */
-  goneAt: number
 }
 
 export interface Player {
@@ -82,6 +84,8 @@ export interface Player {
   plate: FoodId[]
   /** Until then their taps do nothing. */
   busyUntil: number
+  /** Until then they can scoop, but not cook. */
+  nextCookAt: number
 }
 
 export interface TeamMove {
@@ -98,8 +102,8 @@ export type News =
   | { t: 'cook'; i: number; piece: Piece }
   | { t: 'eat'; i: number; piece: Piece; points: number }
   | { t: 'toss'; i: number; piece: Piece }
-  /** Nobody took it in time, or the pot boiled over. */
-  | { t: 'gone'; piece: Piece; boiled: boolean }
+  /** The pot boiled over. */
+  | { t: 'gone'; piece: Piece }
   | { t: 'no'; i: number; why: 'raw' | 'guarded' | 'full' }
   | { t: 'move'; move: TeamMove }
   | { t: 'did'; i: number }
@@ -126,7 +130,7 @@ export class Steamboat {
     this.foods = pickFoods(this.size * each, random)
     this.pot = Array(potSpaces(this.size)).fill(undefined)
     const dealt = [0, 1].map(() => shuffle([...this.foods], random))
-    this.players = teams.map((team) => ({ team, want: this.foods[0], since: 0, plate: dealt[team].splice(0, each), busyUntil: 0 }))
+    this.players = teams.map((team) => ({ team, want: this.foods[0], since: 0, plate: dealt[team].splice(0, each), busyUntil: 0, nextCookAt: 0 }))
     const chosen = new Set<number>()
     this.players.forEach((p, i) => {
       p.want = this.craving(i, chosen)
@@ -176,12 +180,13 @@ export class Steamboat {
 
   cook(i: number, food: FoodId, now: number) {
     const p = this.players[i]
-    if (now < p.busyUntil || !p.plate.includes(food) || this.find(food)) return
+    if (now < p.busyUntil || now < p.nextCookAt || !p.plate.includes(food) || this.find(food)) return
     const space = this.pot.indexOf(undefined)
     if (space < 0) return this.tell({ t: 'no', i, why: 'full' })
     const ms = FOODS[food].cook
-    const piece: Piece = { n: ++this.pieces, food, team: p.team, floatsAt: now + ms, soggyAt: now + ms * 2, goneAt: now + ms * 3 }
+    const piece: Piece = { n: ++this.pieces, food, team: p.team, floatsAt: now + ms, guardedUntil: now + ms * 2, soggyAt: now + ms * 3 }
     this.pot[space] = piece
+    p.nextCookAt = now + COOK_GAP_MS - GAP_SLACK_MS
     this.tell({ t: 'cook', i, piece })
   }
 
@@ -191,7 +196,7 @@ export class Steamboat {
     if (now < p.busyUntil || !piece) return
     const wanted = piece.food === p.want
     const raw = now < piece.floatsAt
-    if (raw || (!wanted && now < piece.floatsAt + GUARDED_MS)) {
+    if (raw || (!wanted && now < piece.guardedUntil)) {
       p.busyUntil = now + LOCK_MS
       return this.tell({ t: 'no', i, why: raw ? 'raw' : 'guarded' })
     }
@@ -228,7 +233,7 @@ export class Steamboat {
     for (const piece of this.pot) {
       if (piece?.team !== team) continue
       this.take(piece)
-      this.tell({ t: 'gone', piece, boiled: true })
+      this.tell({ t: 'gone', piece })
     }
     this.settleWants(now)
     // What they were waiting for may be gone, so they get their time to shout again.
@@ -265,12 +270,6 @@ export class Steamboat {
   }
 
   update(now: number) {
-    for (const piece of this.pot) {
-      if (!piece || now < piece.goneAt) continue
-      this.take(piece)
-      this.tell({ t: 'gone', piece, boiled: false })
-      this.settleWants(now)
-    }
 
     const m = this.move
     if (m && now > m.endsAt + MOVE_LATE_MS) {

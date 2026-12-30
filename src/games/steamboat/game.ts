@@ -12,12 +12,14 @@ import { ALL_BOTS_SLOW, Bot } from './bot'
 import { foodName, type FoodId } from './foods'
 import type { SteamTvMsg } from './messages'
 import { MOVES } from './moves'
-import { CHEW_MS, GUARDED_MS, LOCK_MS, MOVE_MS, pickTeams, Steamboat, TEAMS, type News } from './rules'
+import { CHEW_MS, LOCK_MS, MOVE_MS, pickTeams, Steamboat, TEAMS, type News } from './rules'
 import type { SteamScene } from './scene'
 
 /** A tap just before the end may arrive a little later. */
 const LATE_MS = 250
 const LAST_MS = 2400
+/** How long the change to soggy takes on the TV. */
+const TURN_SOGGY_MS = 500
 
 /** The tutorial and the game after it have the same teams. */
 const known = new WeakMap<Seat[], number[]>()
@@ -258,7 +260,7 @@ export class SoupOpera implements Minigame {
       for (const p of this.table.pot) {
         if (!p) continue
         const ms = now - p.floatsAt
-        this.scene.look(p.n, ms >= 0, ms >= 0 && ms < GUARDED_MS, Math.max(0, Math.min(1, (now - p.soggyAt) / (p.goneAt - p.soggyAt))))
+        this.scene.look(p.n, ms >= 0, ms >= 0 && now < p.guardedUntil, Math.max(0, Math.min(1, (now - p.soggyAt) / TURN_SOGGY_MS)))
       }
     if (!this.table.move && this.hud.classList.contains('moving')) {
       this.hud.classList.remove('moving')

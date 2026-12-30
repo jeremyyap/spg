@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { Bot } from './bot'
 import { FOOD_IDS, FOODS } from './foods'
 import {
-  CHEW_MS, GUARDED_MS, LOCK_MS, MOVE_LATE_MS, MOVE_MS, pickTeams, Steamboat, tableFor, type News,
+  CHEW_MS, COOK_GAP_MS, LOCK_MS, MOVE_LATE_MS, MOVE_MS, pickTeams, Steamboat, tableFor, type News,
 } from './rules'
 
 const four = [0, 0, 0, 0, 1, 1, 1, 1]
@@ -54,11 +54,11 @@ describe('the pot', () => {
     expect(seen.size).toBe(16)
   })
 
-  it('turns soggy after twice the cooking time and falls apart after three times', () => {
+  it('is protected for as long again as it cooks, and soggy after three times that', () => {
     const { game } = setUp()
     const { piece } = cookFor(game, 0, 100)
     const { cook } = FOODS[piece.food]
-    expect([piece.floatsAt, piece.soggyAt, piece.goneAt]).toEqual([100 + cook, 100 + cook * 2, 100 + cook * 3])
+    expect([piece.floatsAt, piece.guardedUntil, piece.soggyAt]).toEqual([100 + cook, 100 + cook * 2, 100 + cook * 3])
   })
 
   it('pays 2 for fresh food and 1 for soggy, and asks for something else', () => {
@@ -81,6 +81,22 @@ describe('the pot', () => {
     expect(game.pot.filter(Boolean)).toEqual([piece])
   })
 
+  it('takes half a second between adding one food and the next, but scooping needs no wait', () => {
+    const { game } = setUp()
+    const [a, b] = game.players[0].plate
+    game.cook(0, a, 0)
+    game.cook(0, b, 300)
+    expect(game.find(b)).toBeUndefined()
+    // Another player isn't held up, and a tap may travel a little faster than the last one.
+    game.cook(1, game.players[1].plate[0], 300)
+    game.cook(0, b, COOK_GAP_MS - 50)
+    expect(game.pot.filter(Boolean).length).toBe(3)
+    const piece = game.find(b)!
+    game.players[0].want = b
+    game.scoop(0, piece.n, piece.floatsAt)
+    expect(game.scores[0]).toBe(2)
+  })
+
   it('locks you out for tapping raw food', () => {
     const { game, news } = setUp()
     const { piece } = cookFor(game, 0, 0)
@@ -95,24 +111,23 @@ describe('the pot', () => {
   it('guards food for a moment before anyone else can throw it out', () => {
     const { game, news } = setUp()
     const { piece } = cookFor(game, 0, 0)
-    game.scoop(5, piece.n, piece.floatsAt + GUARDED_MS - 1)
+    game.scoop(5, piece.n, piece.guardedUntil - 1)
     expect(news.at(-1)).toMatchObject({ t: 'no', why: 'guarded' })
-    game.scoop(6, piece.n, piece.floatsAt + GUARDED_MS)
+    game.scoop(6, piece.n, piece.guardedUntil)
     expect(news.at(-1)).toMatchObject({ t: 'toss', i: 6 })
     expect(game.scores).toEqual([0, 0])
-    expect(game.players[6].busyUntil).toBe(piece.floatsAt + GUARDED_MS + CHEW_MS)
+    expect(game.players[6].busyUntil).toBe(piece.guardedUntil + CHEW_MS)
     // A late tap on what is gone does nothing.
-    game.scoop(0, piece.n, piece.floatsAt + GUARDED_MS)
+    game.scoop(0, piece.n, piece.guardedUntil)
     expect(game.scores).toEqual([0, 0])
   })
 
-  it('loses food that nobody takes', () => {
+  it('keeps food until someone takes it, however soggy', () => {
     const { game } = setUp()
     const { piece } = cookFor(game, 0, 0)
-    game.update(piece.goneAt - 1)
-    expect(game.find(piece.food)).toBe(piece)
-    game.update(piece.goneAt)
-    expect(game.find(piece.food)).toBeUndefined()
+    for (let t = 0; t < 19_000; t += 50) game.update(t)
+    if (game.find(piece.food)) game.scoop(0, piece.n, 19_000)
+    expect(game.scores[0]).toBe(1)
   })
 })
 
@@ -162,7 +177,9 @@ describe('moves together', () => {
         for (const f of FOOD_IDS) if (!before.flat().includes(f)) expect(plates[0]).toContain(f)
         // Food in the pot is still wanted, until it is lost and nobody can cook it.
         expect(game.players[0].want).toBe(piece.food)
-        game.update(piece.goneAt)
+        // Whoever took it wanted it too, or threw it out.
+        const other = game.players.findIndex((p) => p.team === 1 && p.want !== piece.food)
+        game.scoop(other, piece.n, piece.guardedUntil)
         const { want } = game.players[0]
         expect([1, 2, 3, 4, 5, 6, 7].some((j) => game.players[j]?.team === 0 && game.players[j].plate.includes(want))).toBe(true)
       }
@@ -214,6 +231,6 @@ describe('a whole game', () => {
     }
     const mean = totals.reduce((a, b) => a + b) / totals.length
     expect(mean).toBeGreaterThan(40)
-    expect(mean).toBeLessThan(80)
+    expect(mean).toBeLessThan(100)
   })
 })

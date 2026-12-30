@@ -1,6 +1,6 @@
 export interface Food {
   name: string
-  /** How long it takes to float up, in ms. It turns soggy after twice as long in the pot, and falls apart after three times. */
+  /** How long it takes to float up, in ms. After twice as long in the pot anyone can throw it out, and after three times it is soggy. */
   cook: number
 }
 

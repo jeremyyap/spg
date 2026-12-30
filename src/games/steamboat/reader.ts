@@ -4,7 +4,7 @@ import type { Move } from './moves'
 const SWIPE = 0.25
 const TAPS = 8
 /** How fast the phone has to go up or down to be raised, in m/s. */
-const RAISE = 1.1
+const RAISE = 0.5
 
 /** One swipe, sideways or up. */
 class Swipe implements Gesture {
@@ -40,7 +40,7 @@ class Raise implements Gesture {
     if (g < 1) return
     const along = (move[0] * gravity[0] + move[1] * gravity[1] + move[2] * gravity[2]) / g
     // It leaks away, so that small errors don't add up to a toast.
-    this.speed = this.speed * Math.exp(-dt / 0.35) + along * dt
+    this.speed = this.speed * Math.exp(-dt / 0.5) + along * dt
     this.progress = Math.max(this.progress, Math.min(1, Math.abs(this.speed) / RAISE))
   }
 }

@@ -1,4 +1,4 @@
-import { GUARDED_MS, type Steamboat } from './rules'
+import type { Steamboat } from './rules'
 
 const between = (a: number, b: number) => a + Math.random() * (b - a)
 
@@ -34,13 +34,15 @@ export class Bot {
       if (!piece || now < piece.floatsAt) continue
       if (piece.food === me.want) {
         if (this.due(`eat ${piece.n}`, now, 800, 2600)) return game.scoop(i, piece.n, now)
-      } else if (now > piece.floatsAt + GUARDED_MS && !game.wantedBy(me.team, piece.food)) {
-        // Most of the time it doesn't notice.
-        const key = `toss ${piece.n}`
-        if (!this.plans.has(key) && Math.random() > 0.18) this.plans.set(key, Infinity)
+      } else if (now >= piece.guardedUntil && !game.wantedBy(me.team, piece.food)) {
+        // Most of the time it doesn't notice, but a full pot has to be cleared.
+        const full = !game.pot.includes(undefined)
+        const key = `${full ? 'clear' : 'toss'} ${piece.n}`
+        if (!full && !this.plans.has(key) && Math.random() > 0.18) this.plans.set(key, Infinity)
         if (this.due(key, now, 300, 1800)) return game.scoop(i, piece.n, now)
       }
     }
+    if (now < me.nextCookAt) return
     for (const mate of game.players) {
       if (mate.team !== me.team || !me.plate.includes(mate.want) || game.find(mate.want)) continue
       if (this.due(`cook ${mate.want} ${mate.since}`, now, 1700, 3800)) {
