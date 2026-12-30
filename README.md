@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu**, **What the Fu**, **Soup Opera** and **Kopi That**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu**, **What the Fu**, **Soup Opera**, **Kopi That** and **Snap To It**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo-Prep
 
@@ -161,14 +161,18 @@ The most points wins, and a tie goes to whoever tapped the right lines faster.
 
 ## Snap To It
 
-Not a minigame yet, only a page to try its controls on a phone: `/snap.html`. The phone is a camera, and the photo is a forced perspective shot with a landmark, such as drinking from the Merlion.
+Take tourist photos of Singapore's landmarks. Every one is a forced perspective shot, such as drinking from the Merlion or wearing the National Stadium as a hat, and it only works from the right spot. There are twelve, and everyone gets the same ones in the same order for a minute.
 
-- Swipe to move the landmark, pinch to change its size, and turn the phone like a steering wheel to focus. Over plain http, or with the second button, a strip on the screen focuses instead.
+- The phone is the viewfinder. Swipe to move the landmark, pinch to change its size, turn the phone like a steering wheel to focus, and tap Snap. Without motion, a strip on the screen focuses instead.
 - The friend stays the same size and in the middle, because the camera moves around them and zooms as it steps back. Only what is far away moves and grows, as in a real photo.
-- The yellow frame is on the landmark and the white one is where it belongs. Both turn green when they match.
-- Changing the size also moves the angle that is sharp: bigger is always clockwise.
+- The yellow frame is on the landmark and the white one is where it belongs. Both turn green when they match. The circle in the corner shows the landmark in two halves that slide apart when it isn't sharp.
+- Changing the size also moves the angle that is sharp: bigger is always clockwise. So with practice you can zoom and focus at the same time.
+- A photo is worth 3, 2, 1 or 0 points for its place, size and focus. The next shot follows a second later.
+- From the sixth shot on, photobombers walk past. One in front of the landmark takes 2 points off, but never below 0. There is always a gap of a second or more between two of them.
 
-The controls and the scoring are at the top of `src/games/snap/rules.ts`, the shots in `scene.ts` and the models in `models.ts`.
+The TV shows what every phone sees, but without the frames. At the end it shows the best photo, the best photobomb and the worst photo, and players can put all of theirs on the TV. The practice is the Merlion for as long as people like, with photobombers from the third photo.
+
+The phone makes its own shots from a number that the TV sends, so there is no wait between them. The TV works out the points from where the camera was.
 
 ## Run it at home
 
@@ -215,6 +219,7 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/games/fu/` | What the Fu. |
 | `src/games/steamboat/` | Soup Opera. |
 | `src/games/kopi/` | Kopi That. |
+| `src/games/snap/` | Snap To It. |
 | `src/games/paint-the-stop/` | Whose Line Is It. |
 | `src/shared/` | Messages, ranking, party points, and small helpers such as `shuffle`, used by every game. |
 
@@ -229,6 +234,8 @@ To tune What the Fu, change the stages, the points and how often each twist come
 To tune Soup Opera, change the times, points and team sizes at the top of `rules.ts`, how long each food cooks in `foods.ts`, what counts as each move at the top of `src/phone/moves/gestures.ts`, and how good the bots are in `bot.ts`.
 
 To tune Kopi That, change the points, the most orders at once, how the orders get longer and how good the bots are in `rules.ts`. The words are in `drinks.ts`, and the pictures on the buttons in `art.ts`.
+
+To tune Snap To It, change the points, how exact a photo has to be, the focus and the photobombers in `rules.ts`, and the bots in `bot.ts`. The shots are in `shots.ts`, with how each one looks in `stage.ts`. The models are in `landmarks.ts`, `friend.ts`, `settings.ts` and `bombers.ts`.
 
 To tune Whose Line Is It, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
@@ -248,7 +255,7 @@ Then add one line for it in each of these, and the lobby, title screen, tutorial
 2. `src/shared/protocol.ts`: its messages.
 3. `src/tv/games.ts` and `src/phone/games.ts`: its two sides. `npm run build` fails if one is missing.
 
-A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It or Kopi That for an example. `beside` in `src/tv/beside.ts` makes the part next to the ranking, and `showReview` in `src/phone/review.ts` makes the phone's list with its "Show on TV" button. The game only supplies the rows.
+A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It, Kopi That or Snap To It for an example. `beside` in `src/tv/beside.ts` makes the part next to the ranking, and `showReview` in `src/phone/review.ts` makes the phone's list with its "Show on TV" button. The game only supplies the rows.
 
 A game of teams gives each `Result` its `team`, and says how many seats it needs with `tableFor`. See Soup Opera.
 

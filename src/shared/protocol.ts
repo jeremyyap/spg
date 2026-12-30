@@ -4,13 +4,14 @@ import type { HuPhoneMsg, HuTvMsg } from '../games/hu/messages'
 import type { KopiPhoneMsg, KopiTvMsg } from '../games/kopi/messages'
 import type { LoHeiPhoneMsg, LoHeiTvMsg } from '../games/lo-hei/messages'
 import type { PaintPhoneMsg, PaintTvMsg } from '../games/paint-the-stop/messages'
+import type { SnapPhoneMsg, SnapTvMsg } from '../games/snap/messages'
 import type { SteamPhoneMsg, SteamTvMsg } from '../games/steamboat/messages'
 import type { AvatarChange } from './avatar'
 import type { GameId } from './games'
 
 /** Every minigame's own messages, from its `messages.ts`. */
-export type GamePhoneMsg = LoHeiPhoneMsg | BakKwaPhoneMsg | PaintPhoneMsg | HuPhoneMsg | FuPhoneMsg | SteamPhoneMsg | KopiPhoneMsg
-export type GameTvMsg = LoHeiTvMsg | BakKwaTvMsg | PaintTvMsg | HuTvMsg | FuTvMsg | SteamTvMsg | KopiTvMsg
+export type GamePhoneMsg = LoHeiPhoneMsg | BakKwaPhoneMsg | PaintPhoneMsg | HuPhoneMsg | FuPhoneMsg | SteamPhoneMsg | KopiPhoneMsg | SnapPhoneMsg
+export type GameTvMsg = LoHeiTvMsg | BakKwaTvMsg | PaintTvMsg | HuTvMsg | FuTvMsg | SteamTvMsg | KopiTvMsg | SnapTvMsg
 
 /** What a phone sends to the TV. The relay adds 'bye' when a phone drops off. */
 export type PhoneMsg =

@@ -15,6 +15,7 @@ export const GAMES = {
   'fu': { name: 'What the Fu' },
   'steamboat': { name: 'Soup Opera' },
   'kopi': { name: 'Kopi That' },
+  'snap': { name: 'Snap To It' },
   'paint-the-stop': { name: 'Whose Line Is It', hidden: true },
 } satisfies Record<string, Info>
 

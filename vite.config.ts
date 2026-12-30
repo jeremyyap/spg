@@ -13,6 +13,6 @@ export default defineConfig(({ command }) => ({
   server: { host: true },
   define: { __LAN_IP__: JSON.stringify(command === 'serve' ? (lanIp ?? '') : '') },
   environments: {
-    client: { build: { rollupOptions: { input: { tv: 'index.html', play: 'play.html', snap: 'snap.html' } } } },
+    client: { build: { rollupOptions: { input: { tv: 'index.html', play: 'play.html' } } } },
   },
 }))
