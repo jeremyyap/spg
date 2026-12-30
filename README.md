@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu**, **What the Fu** and **Soup Opera**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu**, **What the Fu**, **Soup Opera** and **Kopi Order**, with **Whose Line Is It** still hidden. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## Lo-Prep
 
@@ -117,6 +117,32 @@ Two teams share one steamboat pot. Your phone shows a food that you want, and on
 
 Teams change every game. The higher total wins, everyone in a team gets the same party points, and a tie goes to the team with more fresh scoops. A bot stands in for anyone whose phone drops off. A team of only bots is a little slower than a bot that plays with people.
 
+## Kopi Order
+
+Run a kopitiam counter from memory. The phone and the TV show a customer's order, such as "Teh-C siew dai peng", and it is gone as soon as you tap for the next one or start making the drinks.
+
+- Take up to 5 orders, then make all the drinks, in any order. The phone doesn't show what you have made, but the TV does. A finished drink can't be changed.
+- Every word of an order is one tap. Each new drink starts as a plain one, with condensed milk and normal thickness, so a kopi peng is Coffee, Ice, Drink done.
+- A tray pays 1, 3, 6, 10 or 15 points for 1 to 5 right drinks. Wrong ones just don't count. The TV shows ticks and crosses for about 2 seconds, while the phone already has the next order.
+- Everyone's orders are equally long, but the drinks are different, so nobody can copy. The same drink never comes twice on one tray.
+- The words come in a few at a time: milk and ice first, sugar from order 5, thickness from order 10, and longer orders after that. The phone explains each word the first time it comes up.
+- Whatever is on the tray when time runs out still counts.
+- Afterwards each phone lists every drink, and what the wrong ones should have been. "Show on TV" puts the list next to the ranking.
+
+| Word | Tap |
+| --- | --- |
+| Kopi, teh | Coffee, Tea |
+| O | No milk |
+| C | Evaporated |
+| kosong | No sugar |
+| siew dai, ga dai | Less sweet, Sweeter |
+| poh, gau | Thinner, Thicker |
+| peng | Ice |
+
+People disagree about whether a plain "kopi kosong" has milk, so kosong only comes with O or C.
+
+The most points wins, and a tie goes to whoever got more drinks right.
+
 ## Whose Line Is It
 
 This one is hidden until the rest of its pack is ready. Open the TV page with `/?all` to play it. To show it to everyone, take out its `hidden: true` in `src/shared/games.ts`.
@@ -169,12 +195,14 @@ You only need to sign in once. The deploy prints the https address to open on th
 | `src/tv/players.ts` | The row of player cards along the bottom of the TV: names, scores, and labels that jump up. Any minigame can use it. |
 | `src/tv/split.ts`, `src/tv/labels.ts` | A part of the TV for every player, and the names and scores over it. |
 | `src/tv/minute.ts` | The minute of play, from the first gong to the results. |
+| `src/tv/beside.ts`, `src/phone/review.ts` | After a game, what one player did: next to the ranking on the TV, and in a list with "Show on TV" on their phone. |
 | `src/tv/pop.ts` | Words that jump up, such as "Perfect! +3". |
 | `src/phone/moves/` | Everything a phone can feel: shaking, tipping, raising, turning, flipping, tapping, swiping, pinching and circles. |
 | `src/games/bak-kwa/` | Bak Flip. |
 | `src/games/hu/` | Waiting for Hu |
 | `src/games/fu/` | What the Fu. |
 | `src/games/steamboat/` | Soup Opera. |
+| `src/games/kopi/` | Kopi Order. |
 | `src/games/paint-the-stop/` | Whose Line Is It. |
 | `src/shared/` | Messages, ranking, party points, and small helpers such as `shuffle`, used by every game. |
 
@@ -187,6 +215,8 @@ To tune Waiting for Hu, change the times, the points, how often each hand comes 
 To tune What the Fu, change the stages, the points and how often each twist comes up in `rules.ts`, what counts as a tip at the top of `src/phone/moves/turning.ts`, and what counts as a tap or a swipe at the top of `fingers.ts` next to it. How good the bots are is in `planBot` in `game.ts`.
 
 To tune Soup Opera, change the times, points and team sizes at the top of `rules.ts`, how long each food cooks in `foods.ts`, what counts as each move at the top of `src/phone/moves/gestures.ts`, and how good the bots are in `bot.ts`.
+
+To tune Kopi Order, change the points, the most orders at once, how the orders get longer and how good the bots are in `rules.ts`. The words are in `drinks.ts`, and the pictures on the buttons in `art.ts`.
 
 To tune Whose Line Is It, change the times and points in `rules.ts`. When a station opens, add it to a group in `stations.ts`, and update the counts in `rules.test.ts`.
 
@@ -206,7 +236,7 @@ Then add one line for it in each of these, and the lobby, title screen, tutorial
 2. `src/shared/protocol.ts`: its messages.
 3. `src/tv/games.ts` and `src/phone/games.ts`: its two sides. `npm run build` fails if one is missing.
 
-A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It for an example.
+A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It or Kopi Order for an example. `beside` in `src/tv/beside.ts` makes the part next to the ranking, and `showReview` in `src/phone/review.ts` makes the phone's list with its "Show on TV" button. The game only supplies the rows.
 
 A game of teams gives each `Result` its `team`, and says how many seats it needs with `tableFor`. See Soup Opera.
 

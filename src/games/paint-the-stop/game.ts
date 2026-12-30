@@ -1,6 +1,7 @@
 import { el } from '../../shared/dom'
 import { PLAY_SECONDS } from '../../shared/format'
 import type { PhoneMsg } from '../../shared/protocol'
+import { beside } from '../../tv/beside'
 import { GameBar, TimeBar, TurnCount } from '../../tv/clock'
 import type { Minigame, Result, Review, Seat } from '../../tv/minigame'
 import { PlayerCards } from '../../tv/players'
@@ -144,9 +145,8 @@ export class PaintTheStop implements Minigame {
 
 /** Everything one player painted, next to the ranking. */
 const panel = (name: string, score: number, stops: Station[], taps: Tap[][]) =>
-  el('section', { class: 'beside' },
-    el('header', {}, el('span', {}, `${name}’s stations`), el('span', {}, `${score} ${score === 1 ? 'point' : 'points'}`)),
-    el('ol', {}, ...stops.map((s, n) => {
+  beside(`${name}’s stations`, score,
+    el('ol', { class: 'stations' }, ...stops.map((s, n) => {
       const lines = painted(taps[n])
       const right = exact(s, lines)
       return el('li', right ? {} : { class: 'missed' }, sign(s.name, lines), ...(right ? [] : [mark(false)]), el('div', {}, codes(s.codes), worth(points(s, lines))))

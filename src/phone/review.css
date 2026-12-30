@@ -1,0 +1,16 @@
+/* What a player did, after the game. See review.ts. */
+[data-screen='review'] #ui { gap: 0; padding: 0; justify-content: flex-start; }
+.placed { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: max(1.4rem, env(safe-area-inset-top)) 1.1rem 1rem; }
+.placed .big { font-size: 4.2rem; }
+.placed p:last-child { text-align: right; font-weight: 700; line-height: 1.35; }
+.placed b { font-size: 1.35rem; font-weight: 900; }
+.mine { flex: 1; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; list-style: none; padding: .9rem 1.1rem; background: var(--paper); color: var(--ink); }
+.after { width: 100%; display: grid; justify-items: center; gap: .6rem; padding: .9rem 1.1rem max(1.1rem, env(safe-area-inset-bottom)); }
+.after button.main { max-width: 34rem; min-height: 3.4rem; font-size: 1.3rem; }
+.after button.show-tv { background: var(--ink); color: #fff; }
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .placed { padding-block: .5rem; }
+  .placed .big { font-size: 2.4rem; }
+  .after { grid-auto-flow: column; padding-block: .5rem; }
+}

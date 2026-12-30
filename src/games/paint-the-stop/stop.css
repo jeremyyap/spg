@@ -24,20 +24,17 @@
 .nothing { color: var(--quiet); }
 
 /* Next to the ranking */
-.beside { position: absolute; left: calc(var(--u) * 40.4); right: calc(var(--u) * 3.2); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: calc(var(--u) * 1.4); }
-.beside header { display: flex; align-items: center; justify-content: space-between; padding: calc(var(--u) * .95) calc(var(--u) * 1.6); background: var(--paper); font-size: calc(var(--u) * 2.5); line-height: 1; font-weight: 900; font-stretch: 110%; letter-spacing: -.02em; }
-.beside ol { list-style: none; margin: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); background: var(--paper); display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); gap: calc(var(--u) * 1.4) calc(var(--u) * 1.1); }
-.beside .stop { --h: calc(var(--u) * 5); --rim: calc(var(--u) * .32); --size: calc(var(--u) * 1.8); }
-.beside li div:last-child { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--u) * .5); padding: 0 calc(var(--u) * .4); }
-.beside li { position: relative; margin: calc(var(--u) * -.5); padding: calc(var(--u) * .5); }
-.beside .mark { position: absolute; z-index: 1; right: calc(var(--u) * -.35); top: calc(var(--u) * -.35); width: calc(var(--u) * 3); }
-.beside .codes { --code: calc(var(--u) * 1.05); gap: .15em; }
-.beside .codes i { padding-inline: .45em; }
-.beside .codes:has(i:nth-child(3)) { --code: calc(var(--u) * .81); gap: .12em; }
-.beside .codes:has(i:nth-child(3)) i { padding-inline: .36em; }
-.beside b { font-size: calc(var(--u) * 1.6); line-height: 1; font-weight: 900; }
+.beside .stations { list-style: none; margin: 0; padding: calc(var(--u) * 1.4) calc(var(--u) * 1.6); background: var(--paper); display: grid; grid-auto-flow: column; grid-template-rows: repeat(5, auto); grid-auto-columns: minmax(0, 1fr); gap: calc(var(--u) * 1.4) calc(var(--u) * 1.1); }
+.stations .stop { --h: calc(var(--u) * 5); --rim: calc(var(--u) * .32); --size: calc(var(--u) * 1.8); }
+.stations li div:last-child { display: flex; align-items: center; justify-content: space-between; margin-top: calc(var(--u) * .5); padding: 0 calc(var(--u) * .4); }
+.stations li { position: relative; margin: calc(var(--u) * -.5); padding: calc(var(--u) * .5); }
+.stations .mark { position: absolute; z-index: 1; right: calc(var(--u) * -.35); top: calc(var(--u) * -.35); width: calc(var(--u) * 3); }
+.stations .codes { --code: calc(var(--u) * 1.05); gap: .15em; }
+.stations .codes i { padding-inline: .45em; }
+.stations .codes:has(i:nth-child(3)) { --code: calc(var(--u) * .81); gap: .12em; }
+.stations .codes:has(i:nth-child(3)) i { padding-inline: .36em; }
+.stations b { font-size: calc(var(--u) * 1.6); line-height: 1; font-weight: 900; }
 .beside.empty .stop { --h: calc(var(--u) * 16); --rim: calc(var(--u) * 1); --size: calc(var(--u) * 7.5); }
-.beside.empty p { align-self: center; padding: .4em .8em; background: var(--paper); font-size: calc(var(--u) * 1.8); font-weight: 700; }
 
 /* In the tutorial */
 .steps .example { width: 100%; display: grid; justify-items: center; gap: calc(var(--u) * 1.4); }
@@ -54,25 +51,13 @@
 .try-paint { width: 100%; flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; gap: .8rem; }
 .try-paint .stop { max-width: 17rem; flex: none; --h: 4.6rem; --rim: .3rem; --size: 2.2rem; }
 
-[data-screen='stops'] #ui { gap: 0; padding: 0; justify-content: flex-start; }
-.placed { width: 100%; display: flex; align-items: center; justify-content: space-between; padding: max(1.4rem, env(safe-area-inset-top)) 1.1rem 1rem; }
-.placed .big { font-size: 4.2rem; }
-.placed p:last-child { text-align: right; font-weight: 700; line-height: 1.35; }
-.placed b { font-size: 1.35rem; font-weight: 900; }
-.mine { flex: 1; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; list-style: none; padding: .9rem 1.1rem; background: var(--paper); color: var(--ink); }
-.mine li { position: relative; display: flex; align-items: center; gap: .5rem; margin: 0 -.5rem .15rem; padding: .2rem .5rem; }
-.mine .mark { position: absolute; left: calc(50% - 1rem); top: -.1rem; width: 1.5rem; }
-.mine .stop { flex: 0 0 50%; --h: 2.4rem; --rim: .16rem; --size: 1.05rem; }
-.mine .codes { --code: .72rem; }
-.mine .codes:has(i:nth-child(3)) { --code: .56rem; }
-.mine li > b { margin-left: auto; font-weight: 900; }
-.after { width: 100%; display: grid; justify-items: center; gap: .6rem; padding: .9rem 1.1rem max(1.1rem, env(safe-area-inset-bottom)); }
-.after button.main { max-width: 34rem; min-height: 3.4rem; font-size: 1.3rem; }
-.after button.show-tv { background: var(--ink); color: #fff; }
+.mine .stop-row { position: relative; display: flex; align-items: center; gap: .5rem; margin: 0 -.5rem .15rem; padding: .2rem .5rem; }
+.stop-row .mark { position: absolute; left: calc(50% - 1rem); top: -.1rem; width: 1.5rem; }
+.stop-row .stop { flex: 0 0 50%; --h: 2.4rem; --rim: .16rem; --size: 1.05rem; }
+.stop-row .codes { --code: .72rem; }
+.stop-row .codes:has(i:nth-child(3)) { --code: .56rem; }
+.mine .stop-row > b { margin-left: auto; font-weight: 900; }
 
 @media (orientation: landscape) and (max-height: 500px) {
   .try-paint { flex-direction: row; }
-  .placed { padding-block: .5rem; }
-  .placed .big { font-size: 2.4rem; }
-  .after { grid-auto-flow: column; padding-block: .5rem; }
 }

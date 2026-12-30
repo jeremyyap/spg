@@ -1,7 +1,7 @@
 import { el } from '../../shared/dom'
 import type { Final, PhoneGame, PhoneScreen } from '../../phone/game'
+import { showReview } from '../../phone/review'
 import { ButtonPad, TimedRound } from '../../phone/round'
-import { ordinal } from '../../shared/ranking'
 import { isLine, LINE_COLORS, LINES, type Line } from './lines'
 import type { PaintedStop, PaintPhoneMsg, PaintTvMsg } from './messages'
 import { exact, EXAMPLE, points } from './rules'
@@ -65,23 +65,14 @@ export class PaintPhone implements PhoneGame {
     return el('div', { class: 'try-paint' }, board, pad.root)
   }
 
-  /** The result, with everything this player painted. `extra` goes below the button for the TV. */
+  /** The result, with everything this player painted. */
   results(m: Final, ...extra: Node[]) {
-    const before = document.querySelector('.mine')?.scrollTop ?? 0
     const rows = (m.mine as PaintedStop[]).map(([name, list, tapped]) => {
       const lines = tapped.split(' ').filter(isLine)
       const station = { name, codes: list.split(' ') }
       const right = exact(station, lines)
-      return el('li', right ? {} : { class: 'missed' }, sign(name, lines), codes(station.codes), ...(right ? [] : [mark(false)]), worth(points(station, lines)))
+      return el('li', { class: right ? 'stop-row' : 'stop-row missed' }, sign(name, lines), codes(station.codes), ...(right ? [] : [mark(false)]), worth(points(station, lines)))
     })
-    const list = el('ol', { class: 'mine' }, ...rows)
-    const button = el('button', { class: 'main show-tv' }, m.shown ? 'Hide from TV' : 'Show on TV')
-    button.addEventListener('click', () => this.host.send({ t: 'show-mine', on: !m.shown }))
-    this.host.show('stops',
-      el('div', { class: 'placed' },
-        el('p', { class: 'big' }, ordinal(m.rank)),
-        el('p', {}, el('b', {}, `${m.score} ${m.score === 1 ? 'point' : 'points'}`), el('br'), `+${m.points} party ${m.points === 1 ? 'point' : 'points'}`)),
-      list, el('div', { class: 'after' }, button, ...extra))
-    list.scrollTop = before
+    showReview(this.host, m, rows, ...extra)
   }
 }
