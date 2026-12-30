@@ -5,21 +5,21 @@ export interface Food {
 }
 
 export const FOODS = {
-  prawn: { name: 'Prawn', cook: 3500 },
-  fishball: { name: 'Fishball', cook: 4000 },
-  tofu: { name: 'Tofu', cook: 3500 },
-  mushroom: { name: 'Mushroom', cook: 4000 },
-  corn: { name: 'Corn', cook: 5000 },
-  cabbage: { name: 'Cabbage', cook: 3500 },
-  crabstick: { name: 'Crabstick', cook: 3500 },
-  dumpling: { name: 'Dumpling', cook: 4500 },
-  beef: { name: 'Beef', cook: 3000 },
-  egg: { name: 'Egg', cook: 4500 },
-  noodles: { name: 'Noodles', cook: 4000 },
-  lotus: { name: 'Lotus root', cook: 5000 },
+  prawn: { name: 'Prawn', cook: 2250 },
+  fishball: { name: 'Fishball', cook: 2500 },
+  tofu: { name: 'Tofu', cook: 2250 },
+  mushroom: { name: 'Mushroom', cook: 2500 },
+  corn: { name: 'Corn', cook: 3000 },
+  cabbage: { name: 'Cabbage', cook: 2250 },
+  crabstick: { name: 'Crabstick', cook: 2250 },
+  dumpling: { name: 'Dumpling', cook: 2750 },
+  beef: { name: 'Beef', cook: 2000 },
+  egg: { name: 'Egg', cook: 2750 },
+  noodles: { name: 'Noodles', cook: 2500 },
+  lotus: { name: 'Lotus root', cook: 3000 },
   // These two turn up late, so that "Ball!" isn't enough any more.
-  meatball: { name: 'Meatball', cook: 4000 },
-  cuttlefish: { name: 'Cuttlefish ball', cook: 4000 },
+  meatball: { name: 'Meatball', cook: 2500 },
+  cuttlefish: { name: 'Cuttlefish ball', cook: 2500 },
 } satisfies Record<string, Food>
 
 export type FoodId = keyof typeof FOODS

@@ -50,6 +50,7 @@
 .steam-team { min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1); }
 .steam-team h2 { display: flex; align-items: center; justify-content: space-between; min-height: calc(var(--u) * 5.6); padding: 0 calc(var(--u) * 1.2); background: var(--team); color: #fff; font-size: calc(var(--u) * 2.2); line-height: 1; font-weight: 900; font-stretch: 105%; letter-spacing: -.02em; white-space: nowrap; }
 .steam-team h2 b { font-size: calc(var(--u) * 5); font-variant-numeric: tabular-nums; }
+.steam-team h2 b.long { font-size: calc(var(--u) * 3.4); }
 .steam-team ul { --face: calc(var(--u) * 5.4); flex: 1; min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-auto-rows: minmax(0, 1fr); gap: calc(var(--u) * .9); }
 .steam-team li { position: relative; max-height: calc(var(--u) * 10.5); display: flex; align-items: center; gap: calc(var(--u) * .9); padding: calc(var(--u) * .7); background: var(--paper); border-left: calc(var(--u) * .8) solid var(--c); }
 .side-1 li { flex-direction: row-reverse; text-align: right; border-left: 0; border-right: calc(var(--u) * .8) solid var(--c); }

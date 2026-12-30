@@ -100,7 +100,7 @@ The most points wins, and a tie goes to whoever hung more papers straight. A pho
 Two teams share one steamboat pot. Your phone shows a food that you want, and only a teammate has it raw, so you have to shout for it.
 
 - The phone is a grid: what is in the pot on top, and your own raw food in the bottom row. Tap raw food to cook it, and tap food in the pot to scoop it out. Only the TV shows what is cooked.
-- Food sinks, and floats up after 3 to 5 seconds, thin things first. Scoop yours within 2.5 seconds for 2 points, or soggy in the 3 seconds after that for 1. Then it falls apart.
+- Food sinks, and floats up after 2 to 3 seconds, thin things first. Scoop yours within 2.5 seconds for 2 points, or soggy in the 3 seconds after that for 1. Then it falls apart.
 - The pot has at most one of each food. The two teams never want the same food at the same time.
 - Food that has just floated up has a ring of bubbles for a second, and only someone who wants it can take it. After that, anyone can throw it out, which costs them 1.5 seconds of chewing. Tapping food too early locks your taps for a second.
 - Five times, everyone gets a surprise move to do with their team: turn the table (swipe), top up the soup (tip the phone), stir (draw circles), boiling over (tap fast) and Ah Ma's photo (freeze). Yam seng (raise the phone) ends the game. If the whole team does it in about 3 seconds, it earns a point for each teammate. Turning the table passes everyone's raw food along, and a team that lets the pot boil over loses the food it put in.

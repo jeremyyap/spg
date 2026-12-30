@@ -155,7 +155,7 @@ export class SoupOpera implements Minigame {
           if (n.ok) this.pop(i, '+1', 'good')
           else if (!this.table.move?.did.has(i) && !this.cards[i].tick.classList.contains('on')) this.pop(i, 'Too slow!', 'bad')
         })
-        this.scores[n.team].animate([{ scale: n.ok ? 1.5 : 1 }, { scale: 1 }], { duration: 400 })
+        this.scores[n.team].animate([{ scale: n.ok ? 1.2 : 1 }, { scale: 1 }], { duration: 400 })
         this.score()
         if (n.ok) {
           this.sound.sparkle()
@@ -171,7 +171,10 @@ export class SoupOpera implements Minigame {
   }
 
   private score() {
-    this.scores.forEach((s, t) => (s.textContent = String(this.table.scores[t])))
+    this.scores.forEach((s, t) => {
+      s.textContent = String(this.table.scores[t])
+      s.classList.toggle('long', this.table.scores[t] > 99)
+    })
   }
 
   private pop(i: number, text: string, kind: 'good' | 'fine' | 'bad') {
