@@ -245,7 +245,7 @@ A game of teams gives each `Result` its `team`, and says how many seats it needs
 
 Build a game from these, and only write what is new about it. `CLAUDE.md` has the whole list. Games never use each other's files, which `npm test` checks, so when a second game needs something, move it out of the first one's folder and add it here.
 
-Every game shows its title and clock with `GameBar` from `src/tv/clock.ts`. `Minute` from `src/tv/minute.ts` runs the minute with it:
+Every game shows its title, and its clock if it has one, with `GameBar` from `src/tv/clock.ts`. `Minute` from `src/tv/minute.ts` runs the minute with it:
 
 ```ts
 this.minute = new Minute(bar, sound, seats, send, {
@@ -261,6 +261,8 @@ if (!this.minute.open) return
 ```
 
 It says "Time's up", accepts messages that are a little late, and sends `look-up` to the phones, which any phone understands in any game. Lo-Prep has stages of its own, and the games with turns end with their last one, so those keep their own time.
+
+A game with a fixed number of turns shows no clock. `TurnCount` says how many are left, and `TimeBar` how long this one lasts, so it never calls `GameBar.count`. See Waiting for Hu and Whose Line Is It.
 
 If every player has their own part of the TV, make the scene a `SplitScene` from `src/tv/split.ts`. It divides the screen for 1 to 8 players, moves the places, and lets the winner's grow over the others. The game says what a place is and how to look at it:
 

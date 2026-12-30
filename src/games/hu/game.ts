@@ -123,7 +123,6 @@ export class Hu implements Minigame {
     const part = this.parts[this.now]
     this.time.set(1 - (t - part.at) / part.ms)
     if (part.kind === 'read') this.reading.textContent = String(Math.ceil((part.at + part.ms - t) / 1000))
-    this.bar.count(PLAY_SECONDS - t / 1000)
   }
 
   private enter(n: number) {

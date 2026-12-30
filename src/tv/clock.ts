@@ -1,7 +1,7 @@
 import { el } from '../shared/dom'
 import type { Sound } from './sound'
 
-/** The red bar along the top of every game: a title, and the seconds that are left. */
+/** The red bar along the top of every game: a title, and the seconds that are left. A game with a fixed number of turns leaves the seconds out. */
 export class GameBar {
   private readonly name: HTMLElement
   private readonly clock = el('b', { class: 'clock' })

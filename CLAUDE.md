@@ -6,6 +6,7 @@ Read "Add a minigame" and "Shared parts" in README.md before you build or change
 - A game never imports from another game's folder (`src/games/games.test.ts` checks this). When a second game needs something, move it to `src/tv`, `src/phone` or `src/shared`, use it in both, and add it to "Shared parts" in README.md and to the table below.
 - Code that detects a move of the phone or a finger always goes in `src/phone/moves`, with a test, even if only one game uses it.
 - Several games use each shared part. After changing one, play all of them, not only yours.
+- A game with a fixed number of turns shows no clock, only which turn it is.
 - Before you push: `npm test` and `npm run build`.
 
 | The game needs | Use |

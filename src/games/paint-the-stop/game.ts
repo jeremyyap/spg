@@ -1,5 +1,4 @@
 import { el } from '../../shared/dom'
-import { PLAY_SECONDS } from '../../shared/format'
 import type { PhoneMsg } from '../../shared/protocol'
 import { beside } from '../../tv/beside'
 import { GameBar, TimeBar, TurnCount } from '../../tv/clock'
@@ -82,7 +81,6 @@ export class PaintTheStop implements Minigame {
     const at = t - stop * (PAINT_MS + REVEAL_MS)
     this.time.set(1 - at / PAINT_MS)
     if (at >= PAINT_MS && !this.revealed) this.reveal()
-    this.bar.count(PLAY_SECONDS - t / 1000)
   }
 
   private show(stop: number) {
