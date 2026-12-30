@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { Bot } from './bot'
-import { isBall } from './foods'
+import { FOOD_IDS, FOODS } from './foods'
 import {
-  CHEW_MS, FRESH_MS, GUARDED_MS, LOCK_MS, MOVE_LATE_MS, MOVE_MS, pickTeams, SOGGY_MS, Steamboat, tableFor, type News,
+  CHEW_MS, GUARDED_MS, LOCK_MS, MOVE_LATE_MS, MOVE_MS, pickTeams, Steamboat, tableFor, type News,
 } from './rules'
 
 const four = [0, 0, 0, 0, 1, 1, 1, 1]
@@ -40,18 +40,33 @@ describe('teams', () => {
       const plates = [0, 1].map((t) => game.players.filter((p) => p.team === t).flatMap((p) => p.plate).sort())
       expect(plates[0]).toEqual(plates[1])
       expect(new Set(plates[0]).size).toBe(each * game.size)
-      expect(plates[0]).toContain('fishball')
+      // As many quick foods as slow ones.
+      const quick = [1500, 2000, 2500, 3000].map((ms) => plates[0].filter((f) => FOODS[f].cook === ms).length)
+      expect(Math.max(...quick) - Math.min(...quick)).toBeLessThanOrEqual(1)
     }
   })
 })
 
 describe('the pot', () => {
+  it('has four foods for each cooking time, and puts all of them on the table sometimes', () => {
+    for (const ms of [1500, 2000, 2500, 3000]) expect(FOOD_IDS.filter((f) => FOODS[f].cook === ms).length).toBe(4)
+    const seen = new Set(Array.from({ length: 60 }, () => setUp().game.players.flatMap((p) => p.plate)).flat())
+    expect(seen.size).toBe(16)
+  })
+
+  it('turns soggy after twice the cooking time and falls apart after three times', () => {
+    const { game } = setUp()
+    const { piece } = cookFor(game, 0, 100)
+    const { cook } = FOODS[piece.food]
+    expect([piece.floatsAt, piece.soggyAt, piece.goneAt]).toEqual([100 + cook, 100 + cook * 2, 100 + cook * 3])
+  })
+
   it('pays 2 for fresh food and 1 for soggy, and asks for something else', () => {
-    for (const [late, points] of [[0, 2], [FRESH_MS - 1, 2], [FRESH_MS + 1, 1]]) {
+    for (const [late, points] of [[-1, 2], [1, 1]]) {
       const { game } = setUp()
       const { want } = game.players[0]
       const { piece } = cookFor(game, 0, 0)
-      game.scoop(0, piece.n, piece.floatsAt + late)
+      game.scoop(0, piece.n, piece.soggyAt + late)
       expect(game.scores).toEqual([points, 0])
       expect(game.players[0].want).not.toBe(want)
       expect(game.find(want)).toBeUndefined()
@@ -94,9 +109,9 @@ describe('the pot', () => {
   it('loses food that nobody takes', () => {
     const { game } = setUp()
     const { piece } = cookFor(game, 0, 0)
-    game.update(piece.floatsAt + FRESH_MS + SOGGY_MS - 1)
+    game.update(piece.goneAt - 1)
     expect(game.find(piece.food)).toBe(piece)
-    game.update(piece.floatsAt + FRESH_MS + SOGGY_MS)
+    game.update(piece.goneAt)
     expect(game.find(piece.food)).toBeUndefined()
   })
 })
@@ -166,7 +181,6 @@ describe('a whole game', () => {
           const pot = game.pot.flatMap((p) => (p ? [p.food] : []))
           expect(new Set(pot).size).toBe(pot.length)
         }
-        expect(game.players.flatMap((p) => p.plate).filter(isBall).length).toBe(6)
       }
   })
 

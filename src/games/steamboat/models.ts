@@ -104,6 +104,26 @@ const PARTS: Record<FoodId, () => Part[]> = {
     g.rotateX(-Math.PI / 2)
     return [[g, '#f7e0c2'], [disc(0.44, 0.02), '#9b6d4c', at(0, 0.02, 0)]]
   },
+  luncheon: () => [
+    [(() => {
+      const [w, d, r] = [0.44, 0.3, 0.14]
+      const s = new THREE.Shape().moveTo(-w + r, -d).lineTo(w - r, -d).absarc(w - r, -d + r, r, -Math.PI / 2, 0).lineTo(w, d - r).absarc(w - r, d - r, r, 0, Math.PI / 2)
+        .lineTo(-w + r, d).absarc(-w + r, d - r, r, Math.PI / 2, Math.PI).lineTo(-w, -d + r).absarc(-w + r, -d + r, r, Math.PI, Math.PI * 1.5)
+      return new THREE.ExtrudeGeometry(s, { depth: 0.16, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 }).rotateX(-Math.PI / 2)
+    })(), '#f08f90'],
+    ...[[-0.28, -0.12], [-0.06, 0.14], [0.16, -0.1], [0.3, 0.12], [-0.3, 0.16], [0.02, -0.2]].map(([x, z]): Part => [disc(0.035, 0.02), '#fbd0ca', at(x, 0.19, z)]),
+  ],
+  // A puff, so its sides bulge.
+  taupok: () => [
+    [bend(new THREE.BoxGeometry(0.66, 0.44, 0.66, 14, 10, 14), (p) => {
+      const lump = 1 + 0.03 * Math.sin(p.x * 19 + p.y * 13) * Math.cos(p.z * 17)
+      const [x, y, z] = [p.x / 0.33, p.y / 0.22, p.z / 0.33]
+      p.x *= (1 + 0.12 * (1 - y * y) * (1 - z * z)) * lump
+      p.y *= (1 + 0.3 * (1 - x * x) * (1 - z * z)) * lump
+      p.z *= (1 + 0.12 * (1 - y * y) * (1 - x * x)) * lump
+    }), '#c67f2b'],
+    ...[[-0.16, -0.12], [0.14, 0.1], [0.12, -0.18], [-0.1, 0.18]].map(([x, z]): Part => [bend(ball(0.075), (p) => { p.y *= 0.35 }), '#edb458', at(x, 0.255, z)]),
+  ],
   meatball: () => [[bend(ball(0.42), (p) => { p.multiplyScalar(1 + 0.035 * Math.sin(p.x * 31) * Math.sin(p.z * 27 + p.y * 19)) }), '#8c4f2c'], ...spots(0.4, 0.045, '#bb7c4e')],
   cuttlefish: () => [[ball(0.42), '#f1e7d6'], ...spots(0.4, 0.05, '#4d3b58')],
 }

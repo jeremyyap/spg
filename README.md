@@ -100,11 +100,11 @@ The most points wins, and a tie goes to whoever hung more papers straight. A pho
 Two teams share one steamboat pot. Your phone shows a food that you want, and only a teammate has it raw, so you have to shout for it.
 
 - The phone is a grid: what is in the pot on top, and your own raw food in the bottom row. Tap raw food to cook it, and tap food in the pot to scoop it out. Only the TV shows what is cooked.
-- Food sinks, and floats up after 2 to 3 seconds, thin things first. Scoop yours within 2.5 seconds for 2 points, or soggy in the 3 seconds after that for 1. Then it falls apart.
+- Food sinks, and floats up after 1.5, 2, 2.5 or 3 seconds, thin things first. Scoop it fresh for 2 points. After twice its cooking time in the pot it is soggy and worth 1, and after three times it falls apart, so quick foods spoil quickly too.
+- There are 16 foods, four for each cooking time. Every game picks 8, 9 or 12 of them, depending on the size of the teams, with a fair share of quick and slow ones.
 - The pot has at most one of each food. The two teams never want the same food at the same time.
 - Food that has just floated up has a ring of bubbles for a second, and only someone who wants it can take it. After that, anyone can throw it out, which costs them 1.5 seconds of chewing. Tapping food too early locks your taps for a second.
 - Five times, everyone gets a surprise move to do with their team: turn the table (swipe), top up the soup (tip the phone), stir (draw circles), boiling over (tap fast) and Ah Ma's photo (freeze). Yam seng (raise the phone) ends the game. If the whole team does it in about 3 seconds, it earns a point for each teammate. Turning the table passes everyone's raw food along, and a team that lets the pot boil over loses the food it put in.
-- After 40 seconds, meatballs and cuttlefish balls take the place of two other foods.
 - If nobody cooks what you want for 6 seconds, the TV shows it. Bots can't shout, so what they want always shows.
 
 | People | Teams | Raw food each | Spaces in the pot |
@@ -115,7 +115,7 @@ Two teams share one steamboat pot. Your phone shows a food that you want, and on
 | 5 or 6 | 3 v 3, with a bot if needed | 3 | 9 |
 | 7 or 8 | 4 v 4, with a bot if needed | 3 | 9 |
 
-Teams change every game. The higher total wins, everyone in a team gets the same party points, and a tie goes to the team with more fresh scoops. A bot stands in for anyone whose phone drops off.
+Teams change every game. The higher total wins, everyone in a team gets the same party points, and a tie goes to the team with more fresh scoops. A bot stands in for anyone whose phone drops off. A team of only bots is a little slower than a bot that plays with people.
 
 ## Whose Line Is It
 

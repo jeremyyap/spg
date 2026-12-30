@@ -1,6 +1,6 @@
 import * as THREE from 'three'
 import { beginFrame, damp, type PartyScene, type Rect } from '../../tv/stage'
-import { FIRST_FOODS, type FoodId } from './foods'
+import { type FoodId } from './foods'
 import { disposeCopy, model, tint } from './models'
 
 const POT = 2.75
@@ -11,6 +11,8 @@ const SIZE = 0.98
 const DEEP = -0.62
 const AFLOAT = 0.1
 const FLY = 0.55
+/** For the title and the results. */
+const SAMPLE: FoodId[] = ['prawn', 'fishball', 'tofu', 'mushroom', 'corn', 'cabbage', 'crabstick', 'dumpling', 'luncheon']
 const TABLE = '#8c2f25'
 
 const clamp = (x: number) => Math.max(0, Math.min(1, x))
@@ -179,7 +181,7 @@ export class SteamScene implements PartyScene {
   /** A pot of food for the title and the results. */
   private fill() {
     this.clear()
-    FIRST_FOODS.slice(0, 9).forEach((food, i) => {
+    SAMPLE.forEach((food, i) => {
       this.drop(-1 - i, food, 0)
       const s = this.swimmers[i]
       s.age = FLY

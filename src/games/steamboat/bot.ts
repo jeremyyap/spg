@@ -2,6 +2,9 @@ import { GUARDED_MS, type Steamboat } from './rules'
 
 const between = (a: number, b: number) => a + Math.random() * (b - a)
 
+/** A team of only bots takes it a little easier, because it never has to shout. */
+export const ALL_BOTS_SLOW = 1.3
+
 /**
  * Plays one seat: for a bot, or for someone whose phone has dropped off. It can't hear
  * anyone, so it knows what its team wants, but is as slow to answer as if it had to listen.
@@ -10,12 +13,13 @@ export class Bot {
   /** When it gets round to each thing it has noticed. Thinking twice isn't allowed. */
   private readonly plans = new Map<string, number>()
 
-  constructor(private readonly i: number) {}
+  /** `slow` stretches how long it takes over everything. */
+  constructor(private readonly i: number, private readonly slow = 1) {}
 
   /** Whether it is time for something that was first seen now or earlier. */
   private due(key: string, now: number, from: number, to: number) {
     let at = this.plans.get(key)
-    if (at === undefined) this.plans.set(key, (at = now + between(from, to)))
+    if (at === undefined) this.plans.set(key, (at = now + between(from, to) * this.slow))
     return now >= at
   }
 

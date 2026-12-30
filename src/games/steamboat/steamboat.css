@@ -4,7 +4,7 @@
 .steam-grid .wish { flex: none; display: flex; align-items: center; justify-content: center; gap: 1rem; padding: .5rem .8rem; background: var(--paper); color: var(--ink); text-align: left; }
 .wish svg { width: 5.2rem; height: 5.2rem; flex: none; }
 .wish span { display: block; font-size: 1rem; font-weight: 700; color: var(--quiet); }
-.wish b { display: block; font-size: 2rem; line-height: 1; font-weight: 900; font-stretch: 105%; letter-spacing: -.02em; }
+.wish b { display: block; font-size: clamp(1.4rem, 7.4vw, 2rem); line-height: 1; font-weight: 900; font-stretch: 105%; letter-spacing: -.02em; }
 .squares { display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: .4rem; min-height: 0; }
 .in-pot { flex: 3; padding: .4rem; background: #e3a23c; border: .3rem solid #9aa1a6; border-radius: .8rem; }
 .on-plate { flex: 1.05; }
@@ -14,7 +14,7 @@
 .on-plate button { background: var(--paper); }
 .squares button:active { filter: brightness(.88); }
 .squares svg { flex: 1; min-height: 0; max-height: 5rem; pointer-events: none; }
-.squares span { font-size: .8rem; line-height: 1.1; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.squares span { display: grid; align-items: center; min-height: 2.2em; font-size: min(.8rem, 2.8rem / var(--cols)); line-height: 1.1; font-weight: 700; pointer-events: none; }
 .squares .off { opacity: .35; }
 .busy .squares { opacity: .4; }
 .say-back { flex: none; height: 1.9rem; display: grid; place-items: center; font-size: 1.1rem; line-height: 1; font-weight: 800; }

@@ -1,15 +1,11 @@
 import { PLAY_SECONDS } from '../../shared/format'
-import { FIRST_FOODS, FOODS, isBall, LATE_FOODS, type FoodId } from './foods'
+import { FOOD_IDS, FOODS, type FoodId } from './foods'
 import { SURPRISES, type Move } from './moves'
 
 // ---- What there is to tune, in ms ----
 
 /** Once it floats, only someone who wants it can take it for this long. */
 export const GUARDED_MS = 1000
-/** Scooped within this long of floating up, it is worth 2. */
-export const FRESH_MS = 2500
-/** After that it is soggy and worth 1, for this long. Then it falls apart. */
-export const SOGGY_MS = 3000
 /** For throwing out something you didn't want. */
 export const CHEW_MS = 1500
 /** For tapping something that can't be taken yet, so that hammering doesn't pay. */
@@ -20,8 +16,6 @@ export const HELP_MS = 6000
 export const MOVE_MS = 3200
 /** A phone's answer may arrive a little late. */
 export const MOVE_LATE_MS = 250
-/** When the other two balls turn up. */
-export const LATE_FOODS_AT = 40_000
 /** The earliest and latest start for each surprise. The last two come back to back. */
 const SURPRISE_AT = [[8000, 13_000], [18_500, 24_000], [29_500, 35_000], [43_000, 46_000]] as const
 const BACK_TO_BACK_MS = 4000
@@ -47,6 +41,13 @@ function shuffle<T>(list: T[], random: () => number): T[] {
   return list
 }
 
+/** What is on the table this time, with a fair share of quick and slow foods. */
+function pickFoods(count: number, random: () => number): FoodId[] {
+  const times = shuffle([...new Set(FOOD_IDS.map((f) => FOODS[f].cook))], random)
+  const groups = times.map((ms) => shuffle(FOOD_IDS.filter((f) => FOODS[f].cook === ms), random))
+  return Array.from({ length: count }, (_, k) => groups[k % groups.length].pop()!)
+}
+
 /** Which team each seat is in. Two or three people always stay together, because bots can't hear. */
 export function pickTeams(bots: readonly boolean[], random = Math.random): number[] {
   const size = bots.length / 2
@@ -66,6 +67,10 @@ export interface Piece {
   /** Which team put it in. */
   team: number
   floatsAt: number
+  /** Until then it is fresh and worth 2. After that it is soggy and worth 1. */
+  soggyAt: number
+  /** When it falls apart. */
+  goneAt: number
 }
 
 export interface Player {
@@ -98,7 +103,6 @@ export type News =
   | { t: 'move'; move: TeamMove }
   | { t: 'did'; i: number }
   | { t: 'moved'; team: number; move: Move; ok: boolean }
-  | { t: 'new-foods' }
 
 /** The whole game without a screen. Times are in ms since the start. */
 export class Steamboat {
@@ -110,20 +114,18 @@ export class Steamboat {
   /** How many were scooped fresh, for a tie. */
   readonly fresh = [0, 0]
   move?: TeamMove
-  private foods: FoodId[]
+  private readonly foods: FoodId[]
   private readonly plan: { at: number; move: Move }[]
-  private lateFoods: FoodId[] = [...LATE_FOODS]
   private pieces = 0
   private moves = 0
 
   constructor(teams: readonly number[], private readonly tell: (news: News) => void = () => {}, private readonly random = Math.random) {
     this.size = teams.length / 2
     const each = plateSize(this.size)
-    // Always the fishball, for the other balls to be mixed up with.
-    this.foods = ['fishball', ...shuffle(FIRST_FOODS.filter((f) => f !== 'fishball'), random).slice(0, this.size * each - 1)]
+    this.foods = pickFoods(this.size * each, random)
     this.pot = Array(potSpaces(this.size)).fill(undefined)
     const dealt = [0, 1].map(() => shuffle([...this.foods], random))
-    this.players = teams.map((team) => ({ team, want: 'fishball' as FoodId, since: 0, plate: dealt[team].splice(0, each), busyUntil: 0 }))
+    this.players = teams.map((team) => ({ team, want: this.foods[0], since: 0, plate: dealt[team].splice(0, each), busyUntil: 0 }))
     const chosen = new Set<number>()
     this.players.forEach((p, i) => {
       p.want = this.craving(i, chosen)
@@ -175,7 +177,8 @@ export class Steamboat {
     if (now < p.busyUntil || !p.plate.includes(food) || this.find(food)) return
     const space = this.pot.indexOf(undefined)
     if (space < 0) return this.tell({ t: 'no', i, why: 'full' })
-    const piece: Piece = { n: ++this.pieces, food, team: p.team, floatsAt: now + FOODS[food].cook }
+    const ms = FOODS[food].cook
+    const piece: Piece = { n: ++this.pieces, food, team: p.team, floatsAt: now + ms, soggyAt: now + ms * 2, goneAt: now + ms * 3 }
     this.pot[space] = piece
     this.tell({ t: 'cook', i, piece })
   }
@@ -195,7 +198,7 @@ export class Steamboat {
       p.busyUntil = now + CHEW_MS
       return this.tell({ t: 'toss', i, piece })
     }
-    const points = now < piece.floatsAt + FRESH_MS ? 2 : 1
+    const points = now < piece.soggyAt ? 2 : 1
     this.scores[p.team] += points
     if (points === 2) this.fresh[p.team]++
     p.want = this.craving(i)
@@ -235,28 +238,12 @@ export class Steamboat {
     mates.forEach((p, k) => (p.plate = plates[(k + plates.length - 1) % plates.length]))
   }
 
-  /** Swaps in the other balls for foods that nobody is waiting for. */
-  private bringLateFoods() {
-    let changed = false
-    for (const ball of [...this.lateFoods]) {
-      const spare = this.foods.filter((f) => !isBall(f) && !this.players.some((p) => p.want === f))
-      if (!spare.length) break
-      const old = spare[Math.floor(this.random() * spare.length)]
-      this.foods = this.foods.map((f) => (f === old ? ball : f))
-      for (const p of this.players) p.plate = p.plate.map((f) => (f === old ? ball : f))
-      this.lateFoods = this.lateFoods.filter((f) => f !== ball)
-      changed = true
-    }
-    if (changed) this.tell({ t: 'new-foods' })
-  }
-
   update(now: number) {
     for (const piece of this.pot) {
-      if (!piece || now < piece.floatsAt + FRESH_MS + SOGGY_MS) continue
+      if (!piece || now < piece.goneAt) continue
       this.take(piece)
       this.tell({ t: 'gone', piece, boiled: false })
     }
-    if (now >= LATE_FOODS_AT && this.lateFoods.length) this.bringLateFoods()
 
     const m = this.move
     if (m && now > m.endsAt + MOVE_LATE_MS) {

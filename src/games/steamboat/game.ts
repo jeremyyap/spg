@@ -8,11 +8,11 @@ import { face } from '../../tv/players'
 import type { Sound } from '../../tv/sound'
 import type { TutorialInfo } from '../../tv/tutorial'
 import { picture, sign } from './art'
-import { Bot } from './bot'
+import { ALL_BOTS_SLOW, Bot } from './bot'
 import { foodName, type FoodId } from './foods'
 import type { SteamTvMsg } from './messages'
 import { MOVES } from './moves'
-import { CHEW_MS, FRESH_MS, GUARDED_MS, LOCK_MS, MOVE_MS, pickTeams, SOGGY_MS, Steamboat, TEAMS, type News } from './rules'
+import { CHEW_MS, GUARDED_MS, LOCK_MS, MOVE_MS, pickTeams, Steamboat, TEAMS, type News } from './rules'
 import type { SteamScene } from './scene'
 
 /** A tap just before the end may arrive a little later. */
@@ -97,7 +97,7 @@ export class SoupOpera implements Minigame {
     this.teams = teamsOf(seats)
     this.cards = seats.map(() => ({ root: el('div'), wish: el('div', { class: 'steam-wish' }), pop: el('div', { class: 'steam-pop' }), tick: el('div', { class: 'steam-tick' }, '✓') }))
     this.table = new Steamboat(this.teams, (n) => this.hear(n))
-    this.bots = seats.map((_, i) => new Bot(i))
+    this.bots = seats.map((_, i) => new Bot(i, seats.every((s, j) => s.bot || this.teams[j] !== this.teams[i]) ? ALL_BOTS_SLOW : 1))
     this.bar = new GameBar(sound, 'Shout for what you want')
     const lists = [0, 1].map((t) => teamList(seats, this.teams, t, (i) => [this.cards[i].wish, this.cards[i].tick, this.cards[i].pop], this.scores[t]))
     this.hud = el('div', { class: 'hud steam' }, lists[0], this.mid, lists[1], this.call, this.bar.root)
@@ -165,8 +165,6 @@ export class SoupOpera implements Minigame {
         else this.sound.tone(200, 130, 0.25, 0.12 + size * 0.01, 'square')
         return
       }
-      case 'new-foods':
-        this.bar.title('Now with more balls')
     }
   }
 
@@ -259,7 +257,7 @@ export class SoupOpera implements Minigame {
       for (const p of this.table.pot) {
         if (!p) continue
         const ms = now - p.floatsAt
-        this.scene.look(p.n, ms >= 0, ms >= 0 && ms < GUARDED_MS, Math.max(0, Math.min(1, (ms - FRESH_MS) / SOGGY_MS)))
+        this.scene.look(p.n, ms >= 0, ms >= 0 && ms < GUARDED_MS, Math.max(0, Math.min(1, (now - p.soggyAt) / (p.goneAt - p.soggyAt))))
       }
     if (!this.table.move && this.hud.classList.contains('moving')) {
       this.hud.classList.remove('moving')
