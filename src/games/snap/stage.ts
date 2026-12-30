@@ -1,7 +1,7 @@
 import * as THREE from 'three'
 import { paint } from '../../tv/stage'
 import { bomber } from './bombers'
-import { bicycle, dimSum, friend, leash, type Pose, racket, soap, straps } from './friend'
+import { bicycle, dimSum, friend, leash, type Pose, posts, racket, soap, straps } from './friend'
 import { bake, mat, V } from './kit'
 import { artScience, cableCar, dragon, esplanade, flyer, hive, type Box, type Landmark, merlion, sands, stadium, supertree, tower, vortex } from './landmarks'
 import { type Bomber, type Crossing, eyeOf, FAR, type Shot, type View, WIDTH } from './rules'
@@ -43,6 +43,7 @@ const LOOKS: Look[] = [
       arms: [[V(-0.01, 1.47, -0.13), V(0.21, 1.5, -0.15), V(0.38, 1.6, -0.12)], [V(-0.03, 1.47, 0.13), V(-0.24, 1.46, 0.16), V(-0.4, 1.56, 0.14)]],
       palms: [DOWN, DOWN],
     },
+    props: () => posts(V(0.23, 0.87, -0.03), V(-0.21, 0.87, 0.05)),
   },
   {
     landmark: flyer,

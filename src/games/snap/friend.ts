@@ -110,7 +110,19 @@ function fist(at: THREE.Vector3, axis: THREE.Vector3) {
 const steel = mat(0x8d979d)
 const black = mat(0x26262b)
 
-/** A bicycle without its front wheel, on its back one. The front wheel would be around `axle`. */
+/** Mooring posts like the ones along the water, one under each foot. They are narrow, to keep the landmark in view. */
+export function posts(...feet: THREE.Vector3[]) {
+  const g = new THREE.Group()
+  const iron = mat(0x3d4450)
+  for (const { x, y, z } of feet) {
+    put(g, new THREE.CylinderGeometry(0.036, 0.042, y, 16), iron, V(x, y / 2, z))
+    put(g, new THREE.CylinderGeometry(0.06, 0.05, 0.04, 20), iron, V(x, y - 0.02, z))
+    put(g, new THREE.CylinderGeometry(0.075, 0.085, 0.04, 20), iron, V(x, 0.02, z))
+  }
+  return g
+}
+
+/** A bicycle without its front wheel, on its back one and a repair stand. The front wheel would be around `axle`. */
 export function bicycle(axle: THREE.Vector3) {
   const g = new THREE.Group()
   const red = mat(0xd7232b)
@@ -130,6 +142,10 @@ export function bicycle(axle: THREE.Vector3) {
   g.add(stick(front, bars, 0.014, steel, 10), stick(bars.clone().setZ(-0.2), bars.clone().setZ(0.2), 0.012, black, 10))
   put(g, new THREE.CylinderGeometry(0.022, 0.022, 0.1, 16), steel, axle, [Math.PI / 2, 0, 0])
   put(g, new THREE.CylinderGeometry(0.055, 0.055, 0.02, 24), steel, pedals, [Math.PI / 2, 0, 0])
+  // Without this it would tip over.
+  g.add(stick(pedals, V(pedals.x, 0.02), 0.014, steel, 10))
+  for (const z of [-0.2, 0.2]) g.add(stick(V(pedals.x, 0.16), V(pedals.x + 0.06, 0.012, z), 0.011, steel, 8))
+  g.add(stick(V(pedals.x, 0.16), V(pedals.x + 0.24, 0.012), 0.011, steel, 8))
   put(g, new THREE.SphereGeometry(1, 16, 12), black, seat.clone().add(V(0, 0.02)), [0, 0, 0.35], [0.1, 0.028, 0.06])
   return g
 }
@@ -153,10 +169,11 @@ export function racket(from: THREE.Vector3, to: THREE.Vector3) {
   return g
 }
 
+/** A stiff one, like those for walking an invisible dog, because the end that seems to be on the dragon is on nothing. */
 export function leash(from: THREE.Vector3, to: THREE.Vector3) {
   const g = new THREE.Group()
   const red = mat(0xd7232b)
-  g.add(limb([from, from.clone().lerp(to, 0.5).add(V(0, -0.07)), to], [0.009, 0.009, 0.009], red, 24, 8))
+  g.add(stick(from, to, 0.009, red))
   put(g, new THREE.TorusGeometry(0.035, 0.008, 8, 20), red, from.clone().add(V(-0.01, 0)))
   return g
 }
