@@ -8,10 +8,11 @@ import { type Code, decode, encode, type Drink, PLAIN } from './drinks'
 /** How far apart the drinks stand, from side to side and from front to back. */
 const APART = { x: 1.72, pair: 2.5, z: 2.15 }
 const TRAY_H = 0.16
-/** A tray for two rows, and a long one for a part of the TV that is wide and low. Six drinks need bigger ones. */
+/** A tray for two rows, and a long one for a part of the TV that is wide and low. Six drinks need bigger ones.
+ * Each one reaches `d` from back to front, around `mid`: the saucers have to clear the rim at the back. */
 const TRAYS = {
-  square: { w: 5.5, d: 4.25, needs: 4.55, z: APART.z }, long: { w: 9, d: 2.75, needs: 3.05, z: 0 },
-  square6: { w: 5.6, d: 4.9, needs: 5.2, z: 2.75 }, long6: { w: 10.7, d: 2.75, needs: 3.05, z: 0 },
+  square: { w: 5.5, d: 4.62, mid: -0.185, needs: 4.75, z: APART.z }, long: { w: 9, d: 2.75, mid: 0, needs: 3.05, z: 0 },
+  square6: { w: 5.6, d: 5.25, mid: -0.175, needs: 5.4, z: 2.75 }, long6: { w: 10.7, d: 2.75, mid: 0, needs: 3.05, z: 0 },
 }
 type Kind = keyof typeof TRAYS
 /** Drinks land from this high up. */
@@ -100,7 +101,7 @@ const marble = () => paint(1024, (c, n) => {
   }
 })
 
-function roundedTray(size: { w: number; d: number }) {
+function roundedTray(size: { w: number; d: number; mid: number }) {
   const [w, d, r] = [size.w / 2, size.d / 2, 0.45]
   const outline = (w: number, d: number, r: number, s: THREE.Path) => {
     s.moveTo(-w + r, -d)
@@ -112,7 +113,7 @@ function roundedTray(size: { w: number; d: number }) {
   }
   const rim = outline(w, d, r, new THREE.Shape()) as THREE.Shape
   rim.holes.push(outline(w - 0.14, d - 0.14, r - 0.1, new THREE.Path()))
-  const lie = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2)
+  const lie = (g: THREE.BufferGeometry) => g.rotateX(-Math.PI / 2).translate(0, 0, size.mid)
   return {
     floor: lie(new THREE.ExtrudeGeometry(outline(w - 0.07, d - 0.07, r - 0.05, new THREE.Shape()) as THREE.Shape, { depth: TRAY_H / 2, bevelEnabled: false })),
     rim: lie(new THREE.ExtrudeGeometry(rim, { depth: TRAY_H * 1.9, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 3 })),
