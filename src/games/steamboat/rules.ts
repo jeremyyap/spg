@@ -6,7 +6,7 @@ import { SURPRISES, type Move } from './moves'
 
 /** For throwing out something you didn't want. */
 export const CHEW_MS = 1500
-/** For tapping your own food while it is raw, or someone else's while it is protected, so that hammering doesn't pay. */
+/** For tapping raw food, or someone else's while it is protected, so that hammering doesn't pay. */
 export const LOCK_MS = 1000
 /** Between adding one food and the next, so that nobody just throws in everything they have. */
 export const COOK_GAP_MS = 1000
@@ -104,7 +104,7 @@ export type News =
   | { t: 'toss'; i: number; piece: Piece }
   /** The pot boiled over. */
   | { t: 'gone'; piece: Piece }
-  | { t: 'no'; i: number; why: 'raw' | 'guarded' | 'full'; lock?: number }
+  | { t: 'no'; i: number; why: 'raw' | 'guarded' | 'full' }
   | { t: 'move'; move: TeamMove }
   | { t: 'did'; i: number }
   | { t: 'moved'; team: number; move: Move; ok: boolean }
@@ -197,10 +197,8 @@ export class Steamboat {
     const wanted = piece.food === p.want
     const raw = now < piece.floatsAt
     if (raw || (!wanted && now < piece.guardedUntil)) {
-      // Throwing out raw food can't work however often you tap, so trying it costs nothing.
-      const lock = wanted || !raw ? LOCK_MS : 0
-      if (lock) p.busyUntil = now + lock
-      return this.tell({ t: 'no', i, why: raw ? 'raw' : 'guarded', lock })
+      p.busyUntil = now + LOCK_MS
+      return this.tell({ t: 'no', i, why: raw ? 'raw' : 'guarded' })
     }
     this.take(piece)
     if (!wanted) {

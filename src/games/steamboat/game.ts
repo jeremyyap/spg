@@ -12,7 +12,7 @@ import { ALL_BOTS_SLOW, Bot } from './bot'
 import { foodName, type FoodId } from './foods'
 import type { SteamTvMsg } from './messages'
 import { MOVES } from './moves'
-import { CHEW_MS, MOVE_MS, pickTeams, Steamboat, TEAMS, type News } from './rules'
+import { CHEW_MS, LOCK_MS, MOVE_MS, pickTeams, Steamboat, TEAMS, type News } from './rules'
 import type { SteamScene } from './scene'
 
 /** A tap just before the end may arrive a little later. */
@@ -136,7 +136,7 @@ export class SoupOpera implements Minigame {
         return
       case 'no':
         return n.why === 'full' ? this.say(n.i, 'The pot is full!', false, 300)
-          : this.say(n.i, n.why === 'raw' ? 'Not floating yet!' : 'Wait for the bubbles to pop!', false, n.lock)
+          : this.say(n.i, n.why === 'raw' ? 'Not floating yet!' : 'Wait for the bubbles to pop!', false, LOCK_MS)
       case 'move': {
         const { n: number, move } = n.move
         this.call.replaceChildren(el('b', {}, MOVES[move].title), el('span', {}, MOVES[move].how))
