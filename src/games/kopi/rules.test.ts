@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { CODES, decode, encode, isCode, isDinosaur, nameOf, PLAIN, wordsOf } from './drinks'
-import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderLists, REVEAL_MS, shapes, squares } from './rules'
+import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderList, REVEAL_MS, shapes, squares } from './rules'
 
 const all = Array.from({ length: CODES }, (_, i) => i)
 const kopi = (d: Partial<typeof PLAIN> = {}) => encode({ ...PLAIN, ...d })
 const games = Array.from({ length: 100 }, () => {
   const s = shapes()
-  return { s, lists: orderLists(s, 8) }
+  return { s, lists: Array.from({ length: 8 }, () => orderList(s)) }
 })
 
 describe('drinks', () => {
@@ -53,18 +53,6 @@ describe('orders', () => {
     const dinosaurs = games.flatMap((g) => g.lists).flat().map(decode).filter(isDinosaur)
     expect(dinosaurs.length).toBeGreaterThan(100)
     expect(dinosaurs.every((d) => d.ice === 'yes' && d.sugar !== 'none')).toBe(true)
-  })
-
-  it('are different for everyone, except when there are too few drinks', () => {
-    for (const { s } of games) {
-      const lists = orderLists(s, 4)
-      s.forEach((shape, i) => {
-        const different = new Set(lists.map((l) => l[i])).size
-        // There are only three plain drinks, and three with nothing but ice.
-        if (shape.length > 1) expect(different).toBe(4)
-        else expect(different).toBeGreaterThan(1)
-      })
-    }
   })
 
   it('start with milk and ice, then sugar, and strength from order 11', () => {
@@ -131,7 +119,7 @@ describe('a tray', () => {
 
 it('has bots that play like a beginner', () => {
   const scores = Array.from({ length: 2000 }, () => {
-    const [orders] = orderLists(shapes(), 1)
+    const orders = orderList(shapes())
     let [ms, at, score] = [0, 0, 0]
     for (;;) {
       const tray = orders.slice(at, at + botTraySize())

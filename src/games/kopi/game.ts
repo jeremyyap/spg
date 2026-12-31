@@ -12,7 +12,7 @@ import type { TutorialInfo } from '../../tv/tutorial'
 import { bubble, BUTTONS, customer, madeRow, meaning, tick } from './art'
 import { type Code, type Drink, decode, encode, isCode, PLAIN, wordsOf } from './drinks'
 import type { KopiTvMsg, TrayMade } from './messages'
-import { botDrink, botMakes, botReads, botTraySize, EXTRA, judge, MOST, orderLists, pointsFor, REVEAL_MS, type Served, shapes, squares } from './rules'
+import { botDrink, botMakes, botReads, botTraySize, EXTRA, judge, MOST, orderList, pointsFor, REVEAL_MS, type Served, shapes, squares } from './rules'
 import type { KopiScene } from './scene'
 
 /** A drink that was done just before the end may arrive a little later. */
@@ -103,10 +103,10 @@ export class KopiOrder implements Minigame {
     private readonly send: Send<KopiTvMsg>,
     onDone: (results: Result[], review: Review) => void,
   ) {
-    const orders = orderLists(shapes(), seats.length)
+    const same = shapes()
     const now = performance.now()
-    this.players = seats.map((s, i) => ({
-      orders: orders[i], at: 0, held: 1, making: false, made: [], trays: [], score: 0, right: 0, revealUntil: 0,
+    this.players = seats.map((s) => ({
+      orders: orderList(same), at: 0, held: 1, making: false, made: [], trays: [], score: 0, right: 0, revealUntil: 0,
       ...(s.bot && { bot: { size: botTraySize(), next: now + botReads() } }),
     }))
     this.labels = new PlayerLabels(seats)

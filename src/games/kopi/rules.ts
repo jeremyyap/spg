@@ -69,26 +69,17 @@ function drinksFor(shape: Shape): Code[] {
 }
 
 /**
- * Every player's customers. Everyone's orders have the same shapes, so they are equally
- * hard, but nobody gets the same drink as somebody else at the same time while there are
- * others left. No drink comes twice on the same tray, however it is filled.
+ * One player's customers. Everyone's orders have the same shapes, so they are equally hard,
+ * but the drinks are drawn for each player, so that it doesn't help to look at somebody
+ * else's. No drink comes twice on the same tray, however it is filled.
  */
-export function orderLists(list: readonly Shape[], players: number, random = Math.random): Code[][] {
-  const lists: Code[][] = Array.from({ length: players }, () => [])
+export function orderList(list: readonly Shape[], random = Math.random): Code[] {
+  const orders: Code[] = []
   for (const shape of list) {
-    const drinks = drinksFor(shape)
-    const taken = new Map<Code, number>()
-    const times = (c: Code) => taken.get(c) ?? 0
-    for (const orders of lists) {
-      const lately = orders.slice(1 - MOST)
-      const free = drinks.filter((c) => !lately.includes(c))
-      const least = Math.min(...free.map(times))
-      const code = pick(free.filter((c) => times(c) === least), random)
-      taken.set(code, times(code) + 1)
-      orders.push(code)
-    }
+    const lately = orders.slice(1 - MOST)
+    orders.push(pick(drinksFor(shape).filter((c) => !lately.includes(c)), random))
   }
-  return lists
+  return orders
 }
 
 /** How many things are different between two drinks. */
