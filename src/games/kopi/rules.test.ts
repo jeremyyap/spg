@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { CODES, decode, encode, isCode, isDinosaur, nameOf, PLAIN, wordsOf } from './drinks'
-import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderList, REVEAL_MS, shapes, squares } from './rules'
+import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderLists, REVEAL_MS, shapes, squares } from './rules'
 
 const all = Array.from({ length: CODES }, (_, i) => i)
 const kopi = (d: Partial<typeof PLAIN> = {}) => encode({ ...PLAIN, ...d })
 const games = Array.from({ length: 100 }, () => {
   const s = shapes()
-  return { s, lists: Array.from({ length: 8 }, () => orderList(s)) }
+  return { s, lists: orderLists(s, 8) }
 })
 
 describe('drinks', () => {
@@ -55,22 +55,34 @@ describe('orders', () => {
     expect(dinosaurs.every((d) => d.ice === 'yes' && d.sugar !== 'none')).toBe(true)
   })
 
-  it('bring in the words a few at a time', () => {
+  it('are different for everyone, except when there are too few drinks', () => {
     for (const { s } of games) {
-      expect(s[0]).toEqual([])
-      expect(s.slice(0, 5).flat()).not.toContain('sugar')
-      expect(s.slice(0, 10).flat()).not.toContain('strength')
+      const lists = orderLists(s, 4)
+      s.forEach((shape, i) => {
+        const different = new Set(lists.map((l) => l[i])).size
+        // There are only three plain drinks, and three with nothing but ice.
+        if (shape.length > 1) expect(different).toBe(4)
+        else expect(different).toBeGreaterThan(1)
+      })
     }
   })
 
-  it('get longer slowly', () => {
+  it('start with milk and ice, then sugar, and strength from order 11', () => {
+    for (const { s } of games) {
+      expect(s[0]).toEqual([])
+      expect(s.slice(0, 5).flat()).not.toContain('sugar')
+      expect(s.slice(5, 10).flat()).toContain('sugar')
+      expect(s.slice(0, 10).flat()).not.toContain('strength')
+      expect(s.slice(10, 20).flat()).toContain('strength')
+    }
+  })
+
+  it('stay a mix of easy and hard, up to four squares', () => {
     const lengths = (s: unknown[][], from: number, to: number) => s.slice(from - 1, to).map((x) => x.length + 1).sort().join('')
     for (const { s } of games) {
       expect(lengths(s, 1, 5)).toBe('12222')
-      expect(lengths(s, 6, 10)).toBe('22233')
-      expect(lengths(s, 11, 16)).toBe('233333')
-      expect(lengths(s, 17, 24)).toBe('33333444')
-      expect(lengths(s, 25, 34)).toBe('3333444445')
+      expect(lengths(s, 6, 10)).toBe('12234')
+      for (let from = 11; from + 9 <= s.length; from += 10) expect(lengths(s, from, from + 9)).toBe('1122233344')
     }
   })
 
@@ -119,7 +131,7 @@ describe('a tray', () => {
 
 it('has bots that play like a beginner', () => {
   const scores = Array.from({ length: 2000 }, () => {
-    const orders = orderList(shapes())
+    const [orders] = orderLists(shapes(), 1)
     let [ms, at, score] = [0, 0, 0]
     for (;;) {
       const tray = orders.slice(at, at + botTraySize())

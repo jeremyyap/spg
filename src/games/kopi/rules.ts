@@ -21,28 +21,36 @@ const ORDERS = 120
 
 /** What there is to remember about an order, besides kopi, teh or Milo. Each one is another square. */
 type Shape = Extra[]
+const NOTHING: Shape = []
+const SINGLES: Shape[] = [['milk'], ['sugar'], ['strength'], ['ice']]
 const PAIRS: Shape[] = [['milk', 'sugar'], ['milk', 'ice'], ['milk', 'strength'], ['sugar', 'ice'], ['sugar', 'strength'], ['strength', 'ice']]
 const TRIPLES: Shape[] = [['milk', 'sugar', 'ice'], ['milk', 'sugar', 'strength'], ['milk', 'strength', 'ice'], ['sugar', 'strength', 'ice']]
-const ALL: Shape = ['milk', 'sugar', 'strength', 'ice']
+
+/** Only kopi, teh and Milo have one square, so a full tray gets no more than two of them. */
+const PLAIN_ONES = 2
+const tooPlain = (list: readonly Shape[]) =>
+  list.some((_, i) => list.slice(i, i + MOST).filter((s) => !s.length).length > PLAIN_ONES)
 
 /**
- * How long each order is, the same for everyone. It gets harder slowly: sugar and then
- * strength start on their own, and four squares only come once people know every word.
+ * How long each order is, the same for everyone. After a short warm-up, easy and hard
+ * orders keep coming in no fixed order, so that it pays to take one more after an easy one.
  */
 export function shapes(random = Math.random): Shape[] {
   const some = (list: Shape[], n: number) => shuffle(list, random).slice(0, n)
-  const list: Shape[] = [
-    // Orders 1 to 5 have one or two squares.
-    [], ...shuffle<Shape>([['milk'], ['ice'], ['milk'], ['ice']], random),
-    // 6 to 10 have two or three.
-    ['sugar'], ...shuffle<Shape>([['sugar'], ['ice'], ['milk', 'sugar'], ['milk', 'ice']], random),
-    // 11 to 16 have three, after the first strong or weak one.
-    ['strength'], ...shuffle(PAIRS.slice(1), random),
-    // 17 to 24 have three or four.
-    ...shuffle([...some(PAIRS, 5), ...some(TRIPLES, 3)], random),
-  ]
-  // After that, one in ten has five.
-  while (list.length < ORDERS) list.push(...shuffle([...some(PAIRS, 4), ...TRIPLES, ...some(TRIPLES, 1), ALL], random))
+  // Orders 1 to 5 have one or two squares.
+  const list: Shape[] = [NOTHING, ...shuffle<Shape>([['milk'], ['ice'], ['milk'], ['ice']], random)]
+  const add = (next: () => Shape[]) => {
+    const before = list.slice(1 - MOST)
+    let more
+    do more = shuffle(next(), random)
+    while (tooPlain([...before, ...more]))
+    list.push(...more)
+  }
+  // 6 to 10 have one to four, and bring in the sugar.
+  const mild = (all: Shape[]) => all.filter((s) => !s.includes('strength'))
+  add(() => [NOTHING, ...some(mild(SINGLES), 2), ...some(mild(PAIRS), 1), ...mild(TRIPLES)])
+  // From 11 on, with strength, every ten have two with one square, three with two, three with three and two with four.
+  while (list.length < ORDERS) add(() => [NOTHING, NOTHING, ...some(SINGLES, 3), ...some(PAIRS, 3), ...some(TRIPLES, 2)])
   return list.slice(0, ORDERS)
 }
 
@@ -51,26 +59,36 @@ const pick = <T>(list: readonly T[], random: () => number) => list[Math.floor(ra
 /** Whether people agree on what it means. Some say that "kopi kosong" has milk, and some that it hasn't. A dinosaur is never kosong. */
 export const isClear = (d: Drink) => d.sugar !== 'none' || (d.milk !== 'condensed' && !isDinosaur(d))
 
+/** Every drink that an order of this shape can ask for. */
+function drinksFor(shape: Shape): Code[] {
+  let drinks: Drink[] = ROWS.base.map((base) => ({ ...PLAIN, base }))
+  // The first one in each row is what an order doesn't mention.
+  for (const row of shape) drinks = drinks.flatMap((d) => ROWS[row].slice(1).map((v): Drink => ({ ...d, [row]: v })))
+  // A dinosaur always has ice, which is one more thing to remember.
+  return drinks.filter((d) => isClear(d) && !(isDinosaur(d) && d.ice === 'no')).map(encode)
+}
+
 /**
- * One player's customers. Everyone's orders have the same shapes, with other drinks, so
- * that nobody can copy. No drink comes twice on the same tray, however it is filled.
+ * Every player's customers. Everyone's orders have the same shapes, so they are equally
+ * hard, but nobody gets the same drink as somebody else at the same time while there are
+ * others left. No drink comes twice on the same tray, however it is filled.
  */
-export function orderList(list: readonly Shape[], random = Math.random): Code[] {
-  const orders: Code[] = []
+export function orderLists(list: readonly Shape[], players: number, random = Math.random): Code[][] {
+  const lists: Code[][] = Array.from({ length: players }, () => [])
   for (const shape of list) {
-    const lately = orders.slice(-(MOST - 1))
-    let code
-    do {
-      const d: Drink = { ...PLAIN, base: pick(ROWS.base, random) }
-      // The first one in each row is what an order doesn't mention.
-      for (const row of shape) Object.assign(d, { [row]: pick(ROWS[row].slice(1), random) })
-      // A dinosaur always has ice, which is one more thing to remember.
-      const wrong = isDinosaur(d) && d.ice === 'no'
-      code = isClear(d) && !wrong ? encode(d) : -1
-    } while (code < 0 || lately.includes(code))
-    orders.push(code)
+    const drinks = drinksFor(shape)
+    const taken = new Map<Code, number>()
+    const times = (c: Code) => taken.get(c) ?? 0
+    for (const orders of lists) {
+      const lately = orders.slice(1 - MOST)
+      const free = drinks.filter((c) => !lately.includes(c))
+      const least = Math.min(...free.map(times))
+      const code = pick(free.filter((c) => times(c) === least), random)
+      taken.set(code, times(code) + 1)
+      orders.push(code)
+    }
   }
-  return orders
+  return lists
 }
 
 /** How many things are different between two drinks. */

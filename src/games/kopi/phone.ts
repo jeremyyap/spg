@@ -7,7 +7,7 @@ import type { Synth } from '../../shared/synth'
 import { bubble, BUTTONS, customer, DINOSAUR, labelFor, madeRow, meaning } from './art'
 import { type Code, decode, type Drink, encode, isDinosaur, nameOf, PLAIN, type Row, wordsOf } from './drinks'
 import type { KopiPhoneMsg, KopiTvMsg, TrayMade } from './messages'
-import { judge, MOST, orderList, pointsFor, shapes } from './rules'
+import { judge, MOST, orderLists, pointsFor, shapes } from './rules'
 
 type Orders = Omit<KopiTvMsg, 't'>
 
@@ -193,11 +193,10 @@ export class KopiPhone implements PhoneGame {
   }
 
   practise() {
-    const lessons = shapes().slice(0, 24)
-    // Every word turns up early on, instead of a few at a time.
+    const lessons = shapes()
+    // Every word turns up early on.
     lessons.splice(2, 0, ['sugar'], ['strength'])
-    const again = Array.from({ length: 5 }, () => lessons).flat()
-    const orders = orderList(again)
+    const [orders] = orderLists(lessons, 1)
     // Everyone meets a dinosaur, because an order doesn't say that it needs ice.
     const dinosaur = encode({ ...PLAIN, base: 'milo', milk: 'none', ice: 'yes' })
     orders.splice(1, MOST, dinosaur, ...orders.slice(1, 1 + MOST).filter((c) => c !== dinosaur))

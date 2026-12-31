@@ -141,8 +141,8 @@ Run a kopitiam counter from memory. The phone and the TV show a customer's order
 - Take up to 6 orders, then make all the drinks, in any order. The phone doesn't show what you have made, but the TV does. A finished drink can't be changed.
 - Every word of an order is one tap. Each new drink starts as a plain one, with condensed milk, so a kopi peng is Kopi, peng, Drink done. Tapping a word again takes it off.
 - A right drink pays a point for every word in its order, and every extra right drink on the tray adds 1 more. A Milo dinosaur pays a point for its ice too. Wrong drinks just don't count. The TV shows ticks and crosses for about 1.5 seconds, while the phone already has the next order.
-- Everyone's orders are equally long, but the drinks are different, so nobody can copy. The same drink never comes twice on one tray.
-- The words come in a few at a time: milk and ice first, sugar from order 6, thickness from order 11. Orders 1 to 5 have one or two words, 6 to 16 two or three, and 17 to 24 three or four. From order 25, one in ten has five. A dinosaur's ice counts as a word. The phone shows a picture of every word in an order.
+- At any point, everyone's orders have the same number of words, about the same things. The drinks are different wherever there are enough, so nobody can copy. The same drink never comes twice on one tray.
+- Orders 1 to 5 are a warm-up with one or two words, about milk and ice only. Orders 6 to 10 bring in the sugar and have one to four words. From order 11 the thickness joins in, and every ten orders have two with one word, three with two, three with three and two with four, in no fixed order. So an easy one is a good moment to take one more. A dinosaur's ice counts as a word. The phone shows a picture of every word in an order.
 - Whatever is on the tray when time runs out still counts.
 - Afterwards each phone lists every drink, and what the wrong ones should have been. "Show on TV" puts the list next to the ranking.
 
