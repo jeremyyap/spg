@@ -46,20 +46,20 @@ export class HostSetup {
       const head = (title: string, text: string) => el('div', { class: 'head' }, button('Back', () => this.open('main'), 'plain'), el('p', { class: 'big' }, title), el('p', { class: 'small' }, text))
       if (page === 'special') {
         const { name, games } = SPECIALS[plan.special]
-        return [head('Special episodes', 'A fixed set of games, in random order.'), el('div', { class: 'setup' }, el('div', { class: 'special' }, el('p', { class: 'big' }, name), gameList(games))), startSeries]
+        return [head('Special episodes', 'A fixed set of games, in random order.'), el('div', { class: 'setup', 'data-page': page }, el('div', { class: 'special' }, el('p', { class: 'big' }, name), gameList(games))), startSeries]
       }
       const left = plan.length - plan.picks.length
       const more = button(`${left} more to pick`, () => {})
       more.setAttribute('disabled', '')
       return [
         head(`Pick ${plan.length} games`, 'They’ll be played in random order.'),
-        el('div', { class: 'setup' }, gameGrid(plan.picks, (id) => this.change({ picks: togglePick(plan, id) }))),
+        el('div', { class: 'setup', 'data-page': page }, gameGrid(plan.picks, (id) => this.change({ picks: togglePick(plan, id) }))),
         left ? more : startSeries]
     }
     const settings = plan.series
       ? [lengthPicker(plan, this.change), howPicker(plan, (c) => this.open(c.how === 'host' || c.how === 'special' ? c.how : 'main', c))]
       : [gameGrid([plan.game], (game) => this.change({ game }))]
-    return [who, el('div', { class: 'setup' }, modeSwitch(plan, this.change), ...settings, ...warnings),
+    return [who, el('div', { class: 'setup', 'data-page': page }, modeSwitch(plan, this.change), ...settings, ...warnings),
       el('div', { class: 'go' },
         !plan.series ? button(`Start ${GAMES[plan.game].name}`, this.start) : isReady(plan) ? startSeries : button('Pick the games', () => this.open('host')),
         ...links)]

@@ -30,5 +30,6 @@
 .sheet .grid b { font-size: calc(var(--u) * 1.13); }
 .sheet > div > p { margin-bottom: auto; font-size: calc(var(--u) * 1.8); font-weight: 600; }
 .sheet .cta.done { background: var(--ink); }
-.special-cny ~ .sheet { padding: calc(var(--u) * 1.4); background: var(--paper); }
+/* The paper goes around the sheet, so that nothing moves when a special episode is chosen. */
+.special-cny ~ .sheet { background: var(--paper); box-shadow: 0 0 0 calc(var(--u) * 1.4) var(--paper); }
 .sheet button:focus-visible { outline: calc(var(--u) * .3) solid var(--red); outline-offset: 2px; }

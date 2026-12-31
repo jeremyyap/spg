@@ -243,6 +243,9 @@ const setup = new HostSetup((change: Partial<Plan>) => {
   showLobby()
 }, () => socket.send({ t: 'start' }))
 
+/** How far down each page of the settings is. */
+const scrolled: Record<string, number> = {}
+
 function showLobby() {
   const { name, lead, host, plan, color, ink } = lobby
   stopGames()
@@ -259,12 +262,13 @@ function showLobby() {
     ...(awake ? [] : [el('p', { class: 'small warn' }, 'This phone may go to sleep. Turn off low power mode, or set auto-lock to a few minutes.')]),
   ]
   const links = canMove ? [useTouch(showLobby)] : []
-  // The page is drawn again when anyone joins, and the settings shouldn't jump.
-  const before = document.querySelector('.setup')?.scrollTop ?? 0
+  // The page is drawn again after every change, and the settings shouldn't jump. Each page keeps its own place.
+  const before = document.querySelector<HTMLElement>('.setup')
+  if (before) scrolled[before.dataset.page!] = before.scrollTop
   if (lead) show('lobby', ...setup.nodes(plan, who, warnings, links))
   else show('lobby', who, planSummary(plan, !plan.series ? games[plan.game].lobby() : undefined), el('div', { class: 'go' }, ...warnings, ...links, small(`${host} starts the game.`)))
-  const list = document.querySelector('.setup')
-  if (list) list.scrollTop = before
+  const list = document.querySelector<HTMLElement>('.setup')
+  if (list) list.scrollTop = scrolled[list.dataset.page!] ?? 0
 }
 
 function useTouch(then: () => void) {
