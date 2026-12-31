@@ -11,13 +11,13 @@ interface Info {
 export const GAMES = {
   'lo-hei': { name: 'Lo-Prep' },
   'bak-kwa': { name: 'Bak Flip' },
-  'hu': { name: 'Waiting for Hu' },
+  'hu': { name: 'Hu’s Waiting' },
   'fu': { name: 'What the Fu' },
   'steamboat': { name: 'Soup Opera' },
   'kopi': { name: 'Kopi That' },
   'snap': { name: 'Snap To It' },
-  'paint-the-stop': { name: 'Whose Line Is It' },
-  'checkout': { name: 'Check Me Out' },
+  'paint-the-stop': { name: 'That’s My Line' },
+  'checkout': { name: 'Check It Out' },
 } satisfies Record<string, Info>
 
 export type GameId = keyof typeof GAMES

@@ -270,7 +270,7 @@ const LESSONS: { item: Item; cue?: string }[] = [
 
 /** The tutorial: one of everything, and then ordinary items for as long as people like. Nothing counts. */
 export class CheckoutPractice extends Checkouts implements TutorialInfo {
-  readonly title = 'Check Me Out'
+  readonly title = 'Check It Out'
   readonly goal = 'Your phone is the item. Find the barcode, then turn it away from you, towards the scanner.'
   protected readonly items: Item[] = [...LESSONS.map((l) => l.item), ...itemList().slice(0, 40)]
 
@@ -313,7 +313,7 @@ export class CheckoutPractice extends Checkouts implements TutorialInfo {
 }
 
 /** A minute at the checkout. Everyone gets the same items in the same order. */
-export class CheckMeOut extends Checkouts implements Minigame {
+export class CheckItOut extends Checkouts implements Minigame {
   protected readonly items = itemList()
   private readonly minute: Minute
   /** `at` is when they got their last point. */
@@ -328,7 +328,7 @@ export class CheckMeOut extends Checkouts implements Minigame {
   ) {
     super(seats, scene, sound, send)
     this.turns = seats.map(() => ({ score: 0, at: 0 }))
-    this.bar = new GameBar(sound, 'Check Me Out')
+    this.bar = new GameBar(sound, 'Check It Out')
     this.hud = el('div', { class: 'hud checkout' }, this.live, this.bar.root)
     root.append(this.hud)
     seats.forEach((_, i) => {

@@ -42,7 +42,7 @@ export class PaintTheStop implements Minigame {
   ) {
     this.taps = seats.map(() => this.stops.map(() => []))
     this.cards = new PlayerCards(seats, 'painters')
-    this.bar = new GameBar(sound, 'Whose Line Is It')
+    this.bar = new GameBar(sound, 'That’s My Line')
     this.hud = el('div', { class: 'hud' }, this.bar.root, this.main, this.cards.root)
     root.append(this.hud)
     sound.gong()
@@ -152,7 +152,7 @@ const panel = (name: string, score: number, stops: Station[], taps: Tap[][]) =>
 
 export function paintTutorial(): TutorialInfo {
   return {
-    title: 'Whose Line Is It',
+    title: 'That’s My Line',
     goal: 'Paint each station in the colours of its lines. Wrong ones cost points.',
     steps: [
       { title: 'Look up', text: 'The TV shows a station without its colours.', art: el('div', { class: 'example' }, sign(EXAMPLE.name)) },

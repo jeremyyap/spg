@@ -27,7 +27,7 @@ const TAP_MS = 500
 const NEW_MS = 150
 
 /**
- * Check Me Out on the phone. The phone is the item, but what it looks like is only
+ * Check It Out on the phone. The phone is the item, but what it looks like is only
  * on the TV. Nothing on the screen can be pressed until there is a vegetable.
  */
 export class CheckoutPhone implements PhoneGame {

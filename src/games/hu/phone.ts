@@ -24,7 +24,7 @@ const buttonText = (c: Call) => (c === 'kong' ? 'Kong' : c === LIMIT ? '5+' : St
 const huPad = (host: PhoneScreen<HuPhoneMsg>, onPress: (call: Call) => boolean) =>
   new ButtonPad<Call>('hu-pad', CALLS.map((c) => ({ value: c, text: buttonText(c), props: { class: c === 'kong' ? 'kong' : '' } })), host.sound, onPress)
 
-/** Waiting for Hu on the phone. It never shows the tiles in the game, so that everyone looks at the TV. */
+/** Hu’s Waiting on the phone. It never shows the tiles in the game, so that everyone looks at the TV. */
 export class HuPhone implements PhoneGame {
   private at = { hand: -1, turn: -1 }
   private practice = 0

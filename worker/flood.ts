@@ -1,4 +1,4 @@
-/** Every game stays well below this. What the Fu and Check Me Out send the most, up to 30 a second. */
+/** Every game stays well below this. What the Fu and Check It Out send the most, up to 30 a second. */
 const PER_SECOND = 60
 /** A phone that joins sends its whole drawing at once, which is at most 1000 messages (`MAX_STROKES`). */
 const BURST = 1200

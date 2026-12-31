@@ -1,5 +1,5 @@
 import type { TvGame } from '../../tv/minigame'
-import { CheckMeOut, CheckoutPractice } from './game'
+import { CheckItOut, CheckoutPractice } from './game'
 import { CheckoutScene } from './scene'
 
 export const checkout: TvGame<CheckoutScene> = {
@@ -7,5 +7,5 @@ export const checkout: TvGame<CheckoutScene> = {
   tie: 'Equal scores go to whoever got there first.',
   scene: (renderer) => new CheckoutScene(renderer),
   tutorial: ({ seats, scene, sound, send }) => new CheckoutPractice(seats, scene, sound, send),
-  play: ({ seats, scene, sound, send }, root, onDone) => new CheckMeOut(seats, scene, sound, root, send, onDone),
+  play: ({ seats, scene, sound, send }, root, onDone) => new CheckItOut(seats, scene, sound, root, send, onDone),
 }
