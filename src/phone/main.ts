@@ -3,15 +3,18 @@ import './phone.css'
 import { avatarCanvas, changes, drawAvatar } from '../shared/avatar'
 import { keepAwake } from '../shared/awake'
 import { el } from '../shared/dom'
-import { ALL_GAME_IDS, GAMES, otherGame, type GameId } from '../shared/games'
+import { ALL_GAME_IDS, GAMES, type GameId } from '../shared/games'
 import { RoomSocket } from '../shared/net'
 import { CODE_LENGTH, isRoomCode, randomId, type TvMsg } from '../shared/protocol'
 import { ordinal } from '../shared/ranking'
+import { cleanPlan, type Plan } from '../shared/series'
+import { gameGrid } from '../shared/setup'
 import { Synth } from '../shared/synth'
 import { Easel, savedAvatar } from './draw'
 import { lookUp, type Final } from './game'
 import { phoneGames } from './games'
 import { Sensors, watchFingers } from './sensors'
+import { gamesList, HostSetup, planSummary, soFar } from './series'
 import { PhoneTutorial } from './tutorial'
 import { preventZoom } from './zoom'
 
@@ -32,7 +35,7 @@ const games = phoneGames({
   canFlip: () => canMove && sensors.canTurn,
   sound,
 })
-/** The game that is on, or that the lobby has chosen. */
+/** The game that is on. */
 let now: GameId = 'lo-hei'
 // A game that isn't on ignores these.
 sensors.onMotion = (m) => ALL_GAME_IDS.forEach((id) => games[id].motion?.(m))
@@ -139,6 +142,17 @@ function onTv(m: TvMsg) {
       wear(m)
       lobby = m
       return drawing ? showEasel() : showLobby()
+    case 'wear':
+      return wear(m)
+    case 'card':
+      drawing = false
+      now = m.game
+      stopGames()
+      return show('card', small(m.turn ? `Game ${m.turn.number} of ${m.turn.of}` : 'Up next'), big(GAMES[m.game].name), small('Look up'))
+    case 'choose-game':
+      return showChoice(m)
+    case 'end':
+      return showEnd(m)
     case 'next-game':
       drawing = false
       return show('lost', big('You’re in the next one'), small('A game is on. Your seat is saved.'))
@@ -160,14 +174,45 @@ function onTv(m: TvMsg) {
   games[now].on(m)
 }
 
+const goOn = (text: string) => button(text, () => socket.send({ t: 'start' }))
+const toLobby = () => button('Back to the lobby', () => socket.send({ t: 'to-lobby' }), 'plain')
+
 function showFinal(m: Final) {
-  const next = m.lead ? [
-    button('Play again', () => socket.send({ t: 'start' })),
-    button(`Play ${GAMES[otherGame(m.game)].name}`, () => socket.send({ t: 'start', game: otherGame(m.game) }), 'plain'),
-  ] : []
+  const next = !m.lead ? [] : m.series ? [goOn(m.next)] : [goOn(m.next), toLobby()]
   const over = games[m.game]
   if (m.mine && over.results) return over.results(m, ...next)
-  show('final', big(ordinal(m.rank)), small(`${m.score} in ${GAMES[m.game].name}, +${m.points} party ${m.points === 1 ? 'point' : 'points'}`), ...next)
+  show('final',
+    small(GAMES[m.game].name),
+    el('div', {}, big(ordinal(m.rank)), small(`Score ${m.score}${m.series ? `, +${m.series.points} in the series` : ''}`)),
+    ...(m.series ? [soFar(m.series)] : []), ...next)
+}
+
+/** A vote for the next game, or last place's choice. */
+function showChoice({ last, number, games: offered, mine }: Extract<TvMsg, { t: 'choose-game' }>) {
+  stopGames()
+  let picked = mine
+  const draw = () => {
+    const grid = gameGrid(picked ? [picked] : [], (game) => {
+      socket.send({ t: 'pick', game })
+      if (last) return
+      picked = game
+      draw()
+    }, offered)
+    if (offered.length < 7) grid.classList.add('two')
+    show('choose',
+      big(!last ? `Vote for game ${number}` : number > 1 ? 'You’re last, so you pick' : 'You pick the first game'),
+      grid,
+      small(last ? 'Tap the next game.' : picked ? 'Change your mind until time’s up.' : 'Tap the game you want.'))
+  }
+  draw()
+}
+
+function showEnd(m: Extract<TvMsg, { t: 'end' }>) {
+  show('end',
+    small('End of the series'),
+    el('div', {}, big(ordinal(m.place)), small(`${m.points} ${m.points === 1 ? 'point' : 'points'}`)),
+    gamesList(m.games),
+    ...(m.lead ? [el('div', { class: 'go' }, goOn('Another series'), toLobby())] : []))
 }
 
 /** What the TV last said about the lobby. */
@@ -191,32 +236,35 @@ function showEasel() {
   }))
 }
 
+/** The host's settings. Which page is open is the phone's own business. */
+const setup = new HostSetup((change: Partial<Plan>) => {
+  lobby.plan = cleanPlan(change, lobby.plan)
+  if (Object.keys(change).length) socket.send({ t: 'plan', plan: lobby.plan })
+  showLobby()
+}, () => socket.send({ t: 'start' }))
+
 function showLobby() {
-  const { name, lead, game, color, ink } = lobby
-  now = game
+  const { name, lead, host, plan, color, ink } = lobby
   stopGames()
   const face = avatarCanvas()
   drawAvatar(face, { avatar, color, ink })
   const me = el('button', { class: 'me', 'aria-label': 'Draw your avatar' }, face)
   me.addEventListener('click', showEasel)
-  const parts: Node[] = [
-    el('div', { class: 'who' }, me,
-      el('div', {}, el('b', {}, name),
-        el('p', {},
-          button(avatar.length ? 'Redraw' : 'Draw', showEasel, 'plain'),
-          button('Change name', () => socket.send({ t: 'rename' }), 'plain')))),
-    el('div', { class: 'try' }, big(GAMES[game].name), small(games[game].lobby())),
+  const who = el('div', { class: 'who' }, me,
+    el('div', {}, el('b', {}, name),
+      el('p', {},
+        button(avatar.length ? 'Redraw' : 'Draw', showEasel, 'plain'),
+        button('Change name', () => socket.send({ t: 'rename' }), 'plain'))))
+  const warnings = [
+    ...(awake ? [] : [el('p', { class: 'small warn' }, 'This phone may go to sleep. Turn off low power mode, or set auto-lock to a few minutes.')]),
   ]
-  if (!awake) parts.push(el('p', { class: 'small warn' }, 'This phone may go to sleep. Turn off low power mode, or set auto-lock to a few minutes.'))
-  if (canMove && games[game].usesMotion)
-    parts.push(useTouch(showLobby))
-  if (lead) {
-    const other = otherGame(game)
-    parts.push(
-      button(`Start ${GAMES[game].name}`, () => socket.send({ t: 'start' })),
-      button(`Play ${GAMES[other].name} instead`, () => socket.send({ t: 'choose', game: other }), 'plain'))
-  } else parts.push(small('The first guest starts the game.'))
-  show('lobby', ...parts)
+  const links = canMove ? [useTouch(showLobby)] : []
+  // The page is drawn again when anyone joins, and the settings shouldn't jump.
+  const before = document.querySelector('.setup')?.scrollTop ?? 0
+  if (lead) show('lobby', ...setup.nodes(plan, who, warnings, links))
+  else show('lobby', who, planSummary(plan, !plan.series ? games[plan.game].lobby() : undefined), el('div', { class: 'go' }, ...warnings, ...links, small(`${host} starts the game.`)))
+  const list = document.querySelector('.setup')
+  if (list) list.scrollTop = before
 }
 
 function useTouch(then: () => void) {

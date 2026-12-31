@@ -23,5 +23,3 @@ export const GAMES = {
 export type GameId = keyof typeof GAMES
 export const ALL_GAME_IDS = Object.keys(GAMES) as GameId[]
 export const GAME_IDS = ALL_GAME_IDS.filter((id) => !(GAMES[id] as Info).hidden)
-/** The game after this one, for buttons that switch. */
-export const otherGame = (id: GameId) => GAME_IDS[(GAME_IDS.indexOf(id) + 1) % GAME_IDS.length]

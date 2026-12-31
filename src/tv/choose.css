@@ -1,0 +1,24 @@
+/* Choosing the next game of a series. See choose.ts. */
+.choose { position: absolute; inset: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); gap: calc(var(--u) * 1.2) calc(var(--u) * 2.3); padding: calc(var(--u) * 7.4) calc(var(--u) * 3.2) calc(var(--u) * 1.4); background: var(--paper); }
+.choose.last:has(aside) { grid-template-columns: calc(var(--u) * 23.4) minmax(0, 1fr); }
+.choose ul { min-height: 0; margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: calc(var(--u) * 1.8); }
+.choose ul.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choose li { min-height: 0; display: flex; flex-direction: column; background: #fff; box-shadow: 0 0 0 calc(var(--u) * .16) #1c1a1f40; transition: opacity .3s; }
+.choose li img { flex: 1; width: 100%; min-height: 0; object-fit: cover; }
+.choose li b { padding: calc(var(--u) * .8) calc(var(--u) * 1); font-size: calc(var(--u) * 1.95); line-height: 1; font-weight: 900; white-space: nowrap; }
+.votes { --face: calc(var(--u) * 3.4); height: calc(var(--u) * 4.5); padding: 0 calc(var(--u) * 1); display: flex; gap: calc(var(--u) * .35); }
+.votes .face { transition: transform .1s; }
+.votes .marked { position: relative; z-index: 1; transform: scale(1.3); outline: calc(var(--u) * .35) solid var(--ink); }
+.choose .foot { grid-column: 1 / -1; min-height: 1.2em; text-align: center; font-size: calc(var(--u) * 1.95); line-height: 1.2; font-weight: 700; }
+.choose.last li b { text-align: center; }
+.choose.done li:not(.chosen) { opacity: .38; }
+.choose .chosen { box-shadow: 0 0 0 calc(var(--u) * .65) #ffc91f; }
+.choose aside { --face: calc(var(--u) * 21.5); min-height: 0; padding: calc(var(--u) * .95); display: flex; flex-direction: column; }
+.choose aside .face { border: 0; }
+.choose aside b { margin-top: calc(var(--u) * 2.4); font-size: calc(var(--u) * 3.2); line-height: 1; font-weight: 900; font-stretch: 106%; letter-spacing: -.02em; }
+.choose aside p { margin-top: calc(var(--u) * 1); font-size: calc(var(--u) * 1.95); line-height: 1.25; font-weight: 700; }
+/* Three rows are low, so the picture goes next to the words. */
+.choose:not(.last) ul:has(li:nth-child(7)) li { display: grid; grid-template: auto minmax(0, 1fr) / calc(var(--u) * 12.6) minmax(0, 1fr); }
+.choose:not(.last) ul:has(li:nth-child(7)) img { grid-row: 1 / 3; height: 100%; }
+.choose:not(.last) ul:has(li:nth-child(7)) b { padding-right: 0; font-size: calc(var(--u) * 1.75); }
+.choose:not(.last) ul:has(li:nth-child(7)) .votes { height: auto; align-content: flex-start; flex-wrap: wrap; }

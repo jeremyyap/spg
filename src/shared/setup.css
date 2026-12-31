@@ -1,0 +1,32 @@
+/* The host's settings, on the phone and the TV. See setup.ts. */
+.mode { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: .15rem solid var(--strong); }
+.mode button { min-height: 2.5rem; padding: 0; background: none; color: var(--strong); font-size: 1.05rem; font-weight: 800; }
+.mode [aria-pressed='true'] { background: var(--strong); color: var(--on-strong); }
+
+.length { width: 100%; display: flex; align-items: center; }
+.length b { flex: 1; text-align: left; font-size: 1.1rem; }
+.length button { width: 2.7rem; height: 2.7rem; padding: 0; background: var(--strong); color: var(--on-strong); font-size: 1.7rem; line-height: 1; font-weight: 800; }
+.length button:disabled { opacity: .35; cursor: default; }
+.length output { width: 3.4rem; text-align: center; font-size: 2rem; line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+
+.hows { width: 100%; display: grid; gap: .4rem; }
+.hows button { display: flex; align-items: center; gap: .7rem; min-height: 3.4rem; padding: .3rem .7rem; background: var(--paper); color: var(--ink); text-align: left; box-shadow: inset 0 0 0 .1rem #1c1a1f40; }
+.hows i { flex: none; width: 1.25rem; height: 1.25rem; border: .16rem solid var(--quiet); border-radius: 50%; background: #fff; }
+.hows b { display: block; font-size: 1rem; line-height: 1.15; font-weight: 800; }
+.hows small { display: block; font-size: .78rem; line-height: 1.25; font-weight: 500; color: var(--quiet); }
+.hows [aria-pressed='true'] { background: #fff; box-shadow: inset 0 0 0 .2rem var(--ink); }
+.hows [aria-pressed='true'] i { border: .42rem solid var(--red); }
+.hows [aria-pressed='true'] small { color: var(--ink); }
+
+.grid { width: 100%; padding: .2rem; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
+.grid button { position: relative; min-width: 0; padding: 0; background: var(--paper); color: var(--ink); box-shadow: 0 0 0 .1rem #1c1a1f40; }
+.grid img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.grid b { display: grid; place-items: center; height: 2.1em; font-size: .67rem; line-height: 1; font-weight: 800; white-space: nowrap; }
+.grid.two { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.grid.two b { font-size: .9rem; }
+.grid [aria-pressed='true'] { box-shadow: 0 0 0 .2rem var(--ink); }
+.grid [aria-pressed='true']::after { content: '✓'; position: absolute; right: .3rem; top: .3rem; width: 1.7rem; height: 1.7rem; display: grid; place-items: center; background: var(--red); color: #fff; font-size: 1.2rem; line-height: 1; font-weight: 900; }
+
+.game-list { width: 100%; margin: 0; padding: .6rem .7rem; list-style: none; display: grid; gap: .45rem; background: var(--paper); color: var(--ink); }
+.game-list li { display: flex; align-items: center; gap: .7rem; font-size: 1.05rem; font-weight: 800; }
+.game-list img { width: 4rem; height: 2.7rem; object-fit: cover; }

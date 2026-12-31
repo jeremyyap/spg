@@ -2,6 +2,22 @@
 
 A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Waiting for Hu**, **What the Fu**, **Soup Opera**, **Kopi That**, **Snap To It**, **Whose Line Is It** and **Check Me Out**. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
+## An evening
+
+The first person to sit down is the host. They choose what to play on their phone, or anyone can on the TV under "Change": one game, or a series of 2 to 9 games without repeats (5 unless you change it). A series picks its games in one of these ways:
+
+| | |
+| --- | --- |
+| **Everyone votes** | Everyone votes before each game, and one of the votes is drawn. Three votes for a game are three chances. |
+| **Last place picks** | Whoever has the fewest points chooses the next game. A random player picks the first one, and a tie for last is drawn. |
+| **The host picks** | The host chooses the games at the start. |
+| **Random** | The TV chooses. |
+| **Special episode** | A fixed set of games. The first is Chinese New Year: Lo-Prep, Bak Flip, Waiting for Hu, What the Fu and Soup Opera. |
+
+Games that are set at the start come in random order. Votes and picks have 20 seconds, and bots don't take part.
+
+First place gets as many points as there are players, so 8 with a full table, and last place gets 1. Players who tie all get the higher points, so in Soup Opera with 4 against 4, every winner gets 8 and everyone else 4. The most points wins the series, a tie goes to whoever won more games, and after that they share it.
+
 ## Lo-Prep
 
 Everyone makes their own plate of yusheng. The TV shows all the plates side by side.
@@ -115,7 +131,7 @@ Two teams share one steamboat pot. Your phone shows a food that you want, and on
 | 5 or 6 | 3 v 3, with a bot if needed | 4 | 8 |
 | 7 or 8 | 4 v 4, with a bot if needed | 3 | 9 |
 
-Teams change every game. The higher total wins, everyone in a team gets the same party points, and a tie goes to the team with more fresh scoops. A bot stands in for anyone whose phone drops off. A team of only bots is a little slower than a bot that plays with people.
+Teams change every game. The higher total wins, everyone in a team gets the same points in a series, and a tie goes to the team with more fresh scoops. A bot stands in for anyone whose phone drops off. A team of only bots is a little slower than a bot that plays with people.
 
 ## Kopi That
 
@@ -245,6 +261,10 @@ What keeps a room safe once many people play (`worker/`):
 | `src/phone/` | The controller: joining, motion sensors and fingers. |
 | `src/phone/draw.ts` | Drawing an avatar on the phone. `src/shared/avatar.ts` is what both sides know about a drawing. |
 | `src/games/lo-hei/` | Lo-Prep. |
+| `src/shared/series.ts` | A series: what the host can set, the special episodes, the order of the games, the points and the standings. |
+| `src/shared/setup.ts`, `src/shared/thumbs.ts` | The settings that the phone and the TV both show, and a picture of every game. |
+| `src/phone/series.ts`, `src/tv/setup.ts` | The host's settings on the phone and in the TV's lobby, and what the phones show between games. |
+| `src/tv/card.ts`, `src/tv/choose.ts`, `src/tv/end.ts` | The title before each game, voting or last place picking, and the end of a series. |
 | `src/tv/tutorial.ts` | The tutorial before every minigame. Each game supplies its own steps. |
 | `src/tv/clock.ts` | The bar along the top with the title and the seconds left, a time bar for one turn, and "Hand 1 of 6". |
 | `src/phone/round.ts` | Big buttons on the phone that open and close with each turn. |
@@ -262,7 +282,7 @@ What keeps a room safe once many people play (`worker/`):
 | `src/games/snap/` | Snap To It. |
 | `src/games/checkout/` | Check Me Out. |
 | `src/games/paint-the-stop/` | Whose Line Is It. |
-| `src/shared/` | Messages, ranking, party points, and small helpers such as `shuffle`, used by every game. |
+| `src/shared/` | Messages, ranking, points, and small helpers such as `shuffle`, used by every game. |
 
 To tune Lo-Prep, change the times in `rules.ts`, the effort each action takes at the top of `src/phone/moves/gestures.ts` (Soup Opera uses some of them too), and the ingredients in `ingredients.ts`. The pictures are in `designs.ts`, and `arrange.ts` lays them out.
 
@@ -297,6 +317,9 @@ Then add one line for it in each of these, and the lobby, title screen, tutorial
 1. `src/shared/games.ts`: its name, and `hidden: true` until it is ready. `/?all` shows hidden games.
 2. `src/shared/protocol.ts`: its messages.
 3. `src/tv/games.ts` and `src/phone/games.ts`: its two sides. `npm run build` fails if one is missing.
+4. `src/shared/thumbs.ts`: a picture of the game, 480 by 360, for the settings and the votes. `npm run build` fails if it is missing.
+
+The title card before the game shows the scene's `showSample()` with the name under it, so that has to look good by itself. To add a special episode, add it to `SPECIALS` in `src/shared/series.ts`. A class called `special-` and its id in `src/tv/tv.css` gives the lobby its background.
 
 A game with something to look back on can put it next to the ranking, and let players show their own part from their phone. See `Review` in `src/tv/minigame.ts`, and Whose Line Is It, Kopi That or Snap To It for an example. `beside` in `src/tv/beside.ts` makes the part next to the ranking, and `showReview` in `src/phone/review.ts` makes the phone's list with its "Show on TV" button. The game only supplies the rows.
 

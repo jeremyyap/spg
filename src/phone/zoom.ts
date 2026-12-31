@@ -17,8 +17,8 @@ export function preventZoom() {
     if (zoomed() && e.touches.length > 1) return
     const target = e.target as Element
     if (target.closest('input')) return
-    // This list has to scroll.
-    if (e.type !== 'touchend' && e.touches.length < 2 && target.closest('.mine')) return
+    // These lists have to scroll.
+    if (e.type !== 'touchend' && e.touches.length < 2 && target.closest('.mine, .setup, .grid, .games')) return
     const button = target.closest('button')
     // Buttons need the first tap to become a click, except on the tray, the pads and the easel, which don't wait for one.
     if (button && !button.closest('.tray, .pad, .easel')) {

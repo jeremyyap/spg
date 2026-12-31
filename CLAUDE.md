@@ -18,6 +18,7 @@ Read "Add a minigame" and "Shared parts" in README.md before you build or change
 | Words that jump up, such as "Perfect! +3" | `PopUp` in `src/tv/pop.ts` |
 | A tutorial with a Ready button | `TutorialInfo` in `src/tv/tutorial.ts` |
 | Something next to the ranking, or "Show on TV" | `Review` in `src/tv/minigame.ts`, with `beside` in `src/tv/beside.ts` and `showReview` in `src/phone/review.ts` |
+| A new game's picture, for the settings and votes | `src/shared/thumbs.ts`, 480 by 360 |
 | Teams | `team` in `Result` and `tableFor`, in `src/tv/minigame.ts` |
 | Buttons to press in time on the phone | `ButtonPad` and `TimedRound` in `src/phone/round.ts` |
 | Shake, tip, raise, tap fast, swipe, cut, pinch, circle | `gestureFor` in `src/phone/moves/gestures.ts` |

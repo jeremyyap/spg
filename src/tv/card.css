@@ -1,0 +1,15 @@
+/* Before a game. See card.ts. */
+.title-card {
+  position: absolute; inset: auto 0 0; height: calc(var(--u) * 14.8); padding: 0 calc(var(--u) * 4.4);
+  display: flex; align-items: center; justify-content: space-between; gap: calc(var(--u) * 3);
+  background: var(--paper); border-top: calc(var(--u) * 1.1) solid var(--red);
+}
+.title-card h1 { font-size: calc(var(--u) * 9); line-height: 1; font-weight: 900; font-stretch: 112%; letter-spacing: -.03em; color: var(--red); white-space: nowrap; }
+.title-card h1.long { font-size: calc(var(--u) * 7.9); }
+.title-card div { display: grid; justify-items: end; gap: calc(var(--u) * .9); }
+.title-card b { font-size: calc(var(--u) * 2); line-height: 1; font-weight: 800; white-space: nowrap; }
+.title-card .progress { display: flex; gap: calc(var(--u) * .6); }
+.progress i { width: calc(var(--u) * 2.2); height: calc(var(--u) * 1.1); border: calc(var(--u) * .23) solid var(--red); }
+/* Nine of them take as much room as five. */
+.progress:has(i:nth-child(6)) i { width: calc(var(--u) * 1.3); }
+.progress .on { background: var(--red); }

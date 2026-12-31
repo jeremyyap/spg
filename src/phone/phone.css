@@ -48,10 +48,9 @@ button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font
 .who b { font-size: 1.5rem; line-height: 1.1; font-weight: 900; font-stretch: 110%; }
 .who p { display: flex; gap: 1.1rem; }
 .who .plain { padding: 0; font-size: 1rem; white-space: nowrap; }
-.me { flex: none; width: 6.4rem; height: 6.4rem; padding: 0; border: .25rem solid var(--paper); background: #fff; }
+.me { flex: none; width: 4.4rem; height: 4.4rem; padding: 0; border: .25rem solid var(--paper); background: #fff; }
 .me canvas { display: block; width: 100%; height: 100%; }
 .try { width: 100%; display: grid; justify-items: center; gap: .3rem; }
-[data-screen='lobby'] .big { font-size: 2.4rem; }
 
 /* Drawing an avatar */
 [data-screen='draw'] #ui { gap: .9rem; }
@@ -96,7 +95,7 @@ button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font
 
 [data-screen='mix'] { background: #fff; color: var(--red); }
 [data-screen='mix'] .big { font-size: clamp(3.4rem, 24vmin, 11rem); }
-[data-screen='final'] .big, [data-screen='look'] .big:not(:last-child) { font-size: clamp(5rem, 38vmin, 15rem); }
+[data-screen='final'] .big, [data-screen='end'] .big, [data-screen='look'] .big:not(:last-child) { font-size: clamp(5rem, 38vmin, 15rem); }
 [data-screen='lost'] { background: var(--ink); color: #fff; }
 
 /* Tipping the phone can turn the page sideways in the middle of a pour. */
@@ -107,8 +106,6 @@ button.ready.waiting { background: none; color: inherit; font-size: 1.2rem; font
   [data-screen='prep'] #ui { flex-direction: row; }
   .station { grid-template-columns: 1fr auto; align-items: center; }
   .station .lesson { grid-column: 2; grid-row: 1 / 3; width: 86vh; }
-  [data-screen='lobby'] #ui { display: grid; grid-template-columns: 1fr 1.4fr; place-items: center; }
-  [data-screen='lobby'] .try { grid-column: 2; grid-row: 1 / 4; }
   [data-screen='draw'] #ui { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: 1fr auto; place-items: center; }
   .easel { display: contents; }
   .paper { grid-row: 1 / 3; width: min(50vw, 100vh - 2.8rem); }

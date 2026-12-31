@@ -4,14 +4,19 @@ import './tv.css'
 import { avatarCanvas, change, drawAvatar, type Stroke } from '../shared/avatar'
 import { keepAwake } from '../shared/awake'
 import { el } from '../shared/dom'
-import { ALL_GAME_IDS, GAME_IDS, GAMES, otherGame, type GameId } from '../shared/games'
+import { ALL_GAME_IDS, GAME_IDS, GAMES, type GameId } from '../shared/games'
 import { RoomSocket } from '../shared/net'
 import { NAMES, SEAT_COLORS } from '../shared/palette'
 import { CODE_LENGTH, isRoomCode, randomId, type PhoneMsg, type TvMsg } from '../shared/protocol'
 import { ordinal, rank } from '../shared/ranking'
+import { cleanPlan, FIRST_PLAN, isReady, Series, type Plan } from '../shared/series'
+import { CARD_MS, titleCard } from './card'
+import { Choose } from './choose'
+import { End } from './end'
 import { TV_GAMES } from './games'
 import type { Minigame, Result, Review, Seat } from './minigame'
 import { face } from './players'
+import { planStrip, setupSheet } from './setup'
 import { Sound } from './sound'
 import { createRenderer, type PartyScene } from './stage'
 import { Tutorial } from './tutorial'
@@ -37,13 +42,28 @@ const ui = document.querySelector<HTMLElement>('#ui')!
 const sound = new Sound()
 const renderer = createRenderer(document.querySelector('#stage')!)
 const scenes = Object.fromEntries(ALL_GAME_IDS.map((id) => [id, TV_GAMES[id].scene(renderer)])) as Record<GameId, PartyScene>
+/** The game that is on. */
 let chosen: GameId = 'lo-hei'
+/** What the host has set in the lobby. */
+let plan: Plan = FIRST_PLAN
+/** Whether the lobby shows the settings instead of the seats. */
+let setting = false
 const scene = () => scenes[chosen]
 
 let socket: RoomSocket | undefined
 let code = ''
-let screen: 'title' | 'lobby' | 'playing' | 'results' = 'title'
+let screen: 'title' | 'lobby' | 'choosing' | 'playing' | 'results' | 'end' = 'title'
 let guests: Guest[] = []
+/** While one is on. Without it, a single game is. */
+let series: Series | undefined
+/** Everyone who has played in the series, also after they've left. */
+let cast = new Map<string, Seat>()
+/** Bots keep their names for a whole series. */
+let botNames = new Map<number, string>()
+let choosing: Choose | undefined
+let end: End | undefined
+/** The next game's title is up. */
+let card: { root: HTMLElement; until: number } | undefined
 let game: Minigame | undefined
 /** Runs before the game does. */
 let tutorial: Tutorial | undefined
@@ -127,11 +147,16 @@ function onPhone(id: string, m: PhoneMsg) {
       guest.avatar = change(guest.avatar, m)
       return drawAvatar(guest.canvas, guest)
     case 'start':
-      if (id === lead()) start(m.game)
+      if (id === lead()) goOn()
       return
-    case 'choose':
-      if (id === lead() && screen === 'lobby') choose(m.game)
+    case 'to-lobby':
+      if (id === lead() && (screen === 'results' || screen === 'end')) showLobby()
       return
+    case 'plan':
+      if (id === lead() && screen === 'lobby') setPlan(m.plan, id)
+      return
+    case 'pick':
+      return choosing?.pick(id, m.game)
     case 'show-mine':
       return showMine(id, m.on)
     case 'ready':
@@ -143,8 +168,14 @@ function onPhone(id: string, m: PhoneMsg) {
 }
 
 function seatGuest(id: string) {
-  const slot = SEAT_COLORS.findIndex((_, i) => !guests.some((g) => g.slot === i))
-  if (slot < 0) return false
+  let slot = SEAT_COLORS.findIndex((_, i) => !guests.some((g) => g.slot === i))
+  if (slot < 0) {
+    // During a series a seat is kept for someone who drops off, until somebody else needs it.
+    const gone = screen === 'playing' ? undefined : guests.find((g) => !g.online)
+    if (!gone) return false
+    slot = gone.slot
+    guests = guests.filter((g) => g !== gone)
+  }
   const guest: Guest = { id, slot, name: freeName(), ...SEAT_COLORS[slot], bot: false, online: true, avatar: [], canvas: avatarCanvas() }
   drawAvatar(guest.canvas, guest)
   guests.push(guest)
@@ -152,34 +183,54 @@ function seatGuest(id: string) {
   return true
 }
 
-function freeName(taken = guests.map((g) => g.name)) {
+function freeName(taken = [...guests.map((g) => g.name), ...botNames.values()]) {
   const free = NAMES.filter((n) => !taken.includes(n))
   return free[Math.floor(Math.random() * free.length)]
 }
 
 /** Brings one phone, or all of them, in line with what the TV is showing. */
 function tellPhones(only?: string) {
+  const host = lead()
   for (const g of guests) {
     // The lead may have changed, so in the lobby everyone hears about it.
     if (only && g.id !== only && screen !== 'lobby') continue
-    const { name, color, ink } = g
-    if (screen === 'lobby') send(g.id, { t: 'lobby', name, color, ink, lead: g.id === lead(), game: chosen })
-    else if (!playing.some((s) => s.id === g.id)) send(g.id, { t: 'next-game' })
-    else if (screen === 'playing') {
-      send(g.id, { t: 'seat', color, ink, game: chosen })
-      if (tutorial) tutorial.resume(g.id)
-      else game?.resume(g.id)
-    }
+    if (screen === 'lobby') tellPlan(g)
     else {
-      const final = finals.get(g.id)
-      if (final?.t === 'final') send(g.id, { ...final, lead: g.id === lead(), ...(review?.panel && { shown: g.id === onShow }) })
+      const { color, ink } = g
+      if (only) send(g.id, { t: 'wear', color, ink })
+      if (screen === 'choosing') choosing?.tell(g.id)
+      else if (screen === 'end') tellEnd(g.id)
+      else if (!playing.some((s) => s.id === g.id)) send(g.id, { t: 'next-game' })
+      else if (screen === 'playing') {
+        send(g.id, { t: 'seat', color, ink, game: chosen })
+        if (card) send(g.id, { t: 'card', game: chosen, turn: turn() })
+        else if (tutorial) tutorial.resume(g.id)
+        else game?.resume(g.id)
+      } else {
+        const final = finals.get(g.id)
+        if (final?.t === 'final') send(g.id, { ...final, lead: g.id === host, ...(review?.panel && { shown: g.id === onShow }) })
+      }
     }
   }
 }
 
+function tellPlan({ id, name, color, ink }: Guest) {
+  const host = guests.find((g) => g.id === lead())
+  send(id, { t: 'lobby', name, color, ink, lead: id === host?.id, host: host?.name ?? '', plan })
+}
+
+/** A phone doesn't give away who won before the TV does. */
+function tellEnd(id: string) {
+  const mine = standings().find((s) => s.id === id)
+  if (!end?.done) return send(id, { t: 'look-up' })
+  if (!series || !mine) return send(id, { t: 'next-game' })
+  send(id, { t: 'end', place: mine.place, points: mine.points, lead: id === lead(), games: series.played.map((g) => [g.game, g.points.get(id) ?? 0]) })
+}
+
 // ---- Screens ----
 
-let playing: Seat[] = []
+/** `extra` marks a bot that only evens up the teams of one game, and takes no points in a series. */
+let playing: (Seat & { extra?: boolean })[] = []
 
 /** The places share what the notice on the left leaves free. */
 function fitScene() {
@@ -219,40 +270,47 @@ function joinUrl() {
   return `${location.protocol}//${host}/play?r=${code}`
 }
 
-/** Changes the game in the lobby. */
-function choose(id: GameId) {
-  if (!OFFERED.includes(id) || id === chosen) return
-  chosen = id
-  showLobby()
+/** Changes what the lobby will start. A phone that made the change already shows it. */
+function setPlan(change: Partial<Plan>, from?: string) {
+  plan = cleanPlan(change, plan, OFFERED)
+  renderPlan()
+  for (const g of guests) if (g.id !== from) tellPlan(g)
 }
 
 function showLobby() {
   screen = 'lobby'
+  setting = false
+  series = end = choosing = undefined
+  botNames = new Map()
+  guests = guests.filter((g) => g.online)
   const qr = el('canvas', { class: 'qr', role: 'img', 'aria-label': `QR code to join room ${code}` })
   void QRCode.toCanvas(qr as HTMLCanvasElement, joinUrl(), {
     width: 640, margin: 1, color: { dark: '#1c1a1fff', light: '#ffffffff' },
   })
   qr.removeAttribute('style')
   const begin = el('button', { class: 'cta', id: 'start' }, 'Start')
-  begin.addEventListener('click', () => start())
-  const games = OFFERED.map((id) => {
-    const b = el('button', { 'aria-pressed': String(id === chosen) }, GAMES[id].name)
-    b.addEventListener('click', () => choose(id))
-    return b
-  })
+  begin.addEventListener('click', () => goOn())
   ui.replaceChildren(
     el('div', { class: 'backdrop' }),
     el('section', { class: 'notice lobby' },
-      el('div', { class: 'games' }, ...games),
       qr,
       el('p', { class: 'where' }, 'Scan to sit down, or go to ', el('b', {}, joinUrl().replace(/^https?:\/\/|\?.*$/g, '')), ' and enter ', el('b', { class: 'code' }, code)),
-      el('ul', { class: 'rules' }, ...TV_GAMES[chosen].rules.map((r) => el('li', {}, r))),
-      begin,
-      el('p', { class: 'hint', id: 'seats-hint' })),
-    el('ul', { class: 'seats' }),
-  )
-  renderSeats()
+      el('div', {}, begin, el('p', { class: 'hint', id: 'seats-hint' }))))
+  renderPlan()
   tellPhones()
+}
+
+/** The lobby next to the notice: the seats and the plan, or the settings. */
+function renderPlan() {
+  document.querySelector('.backdrop')!.className = `backdrop ${plan.series && plan.how === 'special' ? `special-${plan.special}` : ''}`
+  document.querySelectorAll('.seats, .plan, .sheet').forEach((e) => e.remove())
+  const open = (on: boolean) => () => {
+    setting = on
+    renderPlan()
+  }
+  if (setting) ui.append(setupSheet(plan, OFFERED, setPlan, open(false)))
+  else ui.append(el('ul', { class: 'seats' }), planStrip(plan, open(true)))
+  renderSeats()
 }
 
 /** Asks first, because a drawing is quickly tapped by accident. */
@@ -284,33 +342,105 @@ function renderSeats() {
     b.addEventListener('click', () => tapSeat(g))
     return el('li', {}, b)
   }))
-  const bots = Math.max(0, seatsAtTable(guests.length) - guests.length)
+  const teams = !plan.series && TV_GAMES[plan.game].tableFor
+  const bots = Math.max(0, seatsAtTable(guests.length, plan.series ? undefined : plan.game) - guests.length)
   const hint = document.querySelector('#seats-hint')
   if (hint)
     hint.textContent = !guests.length ? 'Nobody is seated yet. Bots will play if you start now.'
-      : bots && TV_GAMES[chosen].tableFor ? `${bots > 1 ? `${bots} bots` : 'A bot'} will join to even up the teams.`
+      : bots && teams ? `${bots > 1 ? `${bots} bots` : 'A bot'} will join to even up the teams.`
       : bots ? `You’ll play against ${bots > 1 ? `${bots} bots` : 'a bot'} unless someone joins.`
-      : `${guests.length} seated. The table takes ${MAX_SEATS}. Tap a player to remove them.`
+      : `${guests.length} seated. ${guests.length < MAX_SEATS ? `The table takes ${MAX_SEATS}.` : 'The table is full.'} Tap a player to remove them.`
 }
 
 /** How many play when this many people are here. Bots take the other seats. */
-const seatsAtTable = (people: number) => Math.max(people, TV_GAMES[chosen].tableFor?.(people, MIN_SEATS) ?? MIN_SEATS)
+const seatsAtTable = (people: number, id?: GameId) => Math.max(people, MIN_SEATS, (id && TV_GAMES[id].tableFor?.(people, MIN_SEATS)) ?? 0)
 
-function start(next = chosen) {
-  if (screen !== 'lobby' && screen !== 'results') return
-  if (OFFERED.includes(next)) chosen = next
-  guests = guests.filter((g) => g.online)
-  playing = guests.map(({ id, name, color, ink, avatar }) => ({ id, name, color, ink, avatar, bot: false }))
-  const slots = guests.map((g) => g.slot)
-  const size = seatsAtTable(playing.length)
-  for (let slot = 0; playing.length < size; slot++) {
-    if (slots.includes(slot)) continue
-    slots.push(slot)
-    playing.push({ id: `bot-${slot}`, name: freeName(playing.map((p) => p.name)), ...SEAT_COLORS[slot], bot: true, avatar: [] })
+/** The main button, on the TV or the host's phone. */
+function goOn() {
+  switch (screen) {
+    case 'lobby':
+      if (!isReady(plan)) {
+        setting = true
+        return renderPlan()
+      }
+      return begin()
+    case 'results':
+      return series ? nextGame() : startGame(chosen)
+    case 'end':
+      if (end?.done) begin()
   }
+}
+
+/** Starts what is set in the lobby, also when it's the same again. */
+function begin() {
+  end?.destroy()
+  end = undefined
+  cast = new Map()
+  botNames = new Map()
+  series = plan.series ? new Series(plan, OFFERED) : undefined
+  if (series) nextGame()
+  else startGame(plan.game)
+}
+
+const turn = () => series && { number: series.number, of: series.length }
+
+function nextGame() {
+  if (!series) return
+  if (series.over) return showEnd()
+  const next = series.next()
+  if (next) return startGame(next)
+  screen = 'choosing'
+  const here = guests.filter((g) => g.online).map((g) => g.id)
+  const last = series.last(here)
+  const id = last[Math.floor(Math.random() * last.length)]
+  choosing = new Choose({
+    number: series.number,
+    games: series.left(),
+    people: () => guests,
+    ...(plan.how === 'last' && id && { last: standings().find((s) => s.id === id) ?? { id, points: 0, place: standings().length + 1 } }),
+  }, sound, send, (game) => {
+    choosing = undefined
+    startGame(game)
+  })
+  ui.replaceChildren(choosing.root)
+  tellPhones()
+}
+
+/** Everyone in the series who still has a seat, and the bots of the last game. */
+function standings() {
+  const ids = [...cast.keys()].filter((id) => guests.some((g) => g.id === id) || playing.some((p) => p.id === id && p.bot && !p.extra))
+  return series?.standings(ids) ?? []
+}
+
+function startGame(id: GameId) {
+  chosen = id
+  if (!series) guests = guests.filter((g) => g.online)
+  const people = guests.filter((g) => g.online)
+  playing = people.map(({ id, name, color, ink, avatar }) => ({ id, name, color, ink, avatar, bot: false }))
+  const slots = guests.map((g) => g.slot)
+  const size = seatsAtTable(playing.length, id)
+  // Seats of people who have dropped off come last, for a full table.
+  const free = [...SEAT_COLORS.keys()].filter((s) => !people.some((g) => g.slot === s)).sort((a, b) => Number(slots.includes(a)) - Number(slots.includes(b)) || a - b)
+  for (const slot of free.slice(0, size - playing.length)) {
+    const name = botNames.get(slot) ?? freeName()
+    botNames.set(slot, name)
+    playing.push({ id: `bot-${slot}`, name, ...SEAT_COLORS[slot], bot: true, avatar: [], extra: playing.length >= Math.max(people.length, MIN_SEATS) })
+  }
+  for (const p of playing) if (!p.extra) cast.set(p.id, p)
   screen = 'playing'
   finals = new Map()
   review = onShow = undefined
+  card = { root: titleCard(chosen, turn()), until: performance.now() + CARD_MS }
+  scene().showSample()
+  ui.replaceChildren(card.root)
+  sound.drum()
+  sound.drum(0.18, 0.6)
+  sound.sparkle(0.3)
+  tellPhones()
+}
+
+function startTutorial() {
+  card = undefined
   scene().setPlaces(playing.map((p) => p.color))
   ui.replaceChildren()
   const table = { seats: playing, scene: scene(), sound, send }
@@ -320,6 +450,25 @@ function start(next = chosen) {
     game = TV_GAMES[chosen].play(table, ui, showResults)
   })
   tellPhones()
+}
+
+function showEnd() {
+  if (!series) return
+  screen = 'end'
+  const again = el('button', { class: 'cta' }, 'Another series')
+  again.addEventListener('click', goOn)
+  end = new End({ standings: standings(), seats: cast, played: series.played }, sound, () => tellPhones(), lobbyButton(), again)
+  ui.replaceChildren(end.root)
+  tellPhones()
+}
+
+function lobbyButton() {
+  const b = el('button', { class: 'plain' }, 'Back to the lobby')
+  b.addEventListener('click', () => {
+    end?.destroy()
+    showLobby()
+  })
+  return b
 }
 
 /** Puts what a player did next to the ranking, or takes it off. The last one to ask is shown. */
@@ -340,42 +489,50 @@ function showResults(results: Result[], look?: Review) {
   game?.destroy()
   game = undefined
   screen = 'results'
-  const standings = rank(results)
-  const order = playing.map((_, i) => i).sort((a, b) => standings[a].rank - standings[b].rank)
-  const winners = order.filter((i) => standings[i].rank === 1)
+  const ranks = rank(results.map((r, i) => ({ ...r, extra: !!series && playing[i].extra })))
+  const order = playing.map((_, i) => i).sort((a, b) => ranks[a].rank - ranks[b].rank)
+  const winners = order.filter((i) => ranks[i].rank === 1)
+  const now = turn()
+  series?.record(chosen, playing.flatMap((p, i) => (p.extra ? [] : [{ id: p.id, points: ranks[i].points, won: ranks[i].rank === 1 }])))
+  const soFar = new Map(standings().map((s) => [s.id, s]))
+  const next = !series ? 'Play again'
+    : series.over ? 'Final standings'
+    : series.next() ? 'Next game'
+    : series.plan.how === 'last' ? `Last place picks game ${series.number}` : `Vote for game ${series.number}`
   winner = winners[0]
   const { team } = results[winner]
   review = look
   scene().showWinner(winner)
   sound.fanfare()
   playing.forEach((p, i) => {
-    if (!p.bot) finals.set(p.id, { t: 'final', rank: standings[i].rank, score: results[i].score, points: standings[i].points, lead: false, game: chosen, ...(look?.mine && { mine: look.mine(i) }) })
+    if (p.bot) return
+    const s = soFar.get(p.id)
+    finals.set(p.id, {
+      t: 'final', rank: ranks[i].rank, score: results[i].score, lead: false, next, game: chosen,
+      ...(series && s && { series: { points: ranks[i].points, total: s.points, place: s.place } }),
+      ...(look?.mine && { mine: look.mine(i) }),
+    })
   })
-  const again = el('button', { class: 'cta' }, 'Play again')
-  again.addEventListener('click', () => start())
-  const other = otherGame(chosen)
-  const switchGame = el('button', { class: 'plain' }, `Play ${GAMES[other].name}`)
-  switchGame.addEventListener('click', () => start(other))
-  const lobby = el('button', { class: 'plain' }, 'Back to the lobby')
-  lobby.addEventListener('click', () => {
-    guests = guests.filter((g) => g.online)
-    showLobby()
-  })
+  const go = el('button', { class: 'cta' }, next)
+  go.addEventListener('click', goOn)
+  const stop = el('button', { class: 'plain' }, 'End the series')
+  stop.addEventListener('click', showEnd)
   beside = look?.empty(winner)
   ui.replaceChildren(
-    el('section', { class: 'notice results' },
+    el('section', { class: `notice results ${series ? 'in-series' : ''}` },
+      ...(now ? [el('header', {}, el('b', {}, `Game ${now.number} of ${now.of}`), ...(series?.over ? [] : [stop]))] : []),
       el('div', { class: 'winner' }, ...(winners.length > 1 ? [] : [face(playing[winner])]),
         el('h1', {}, team ? (winners.length === playing.length ? 'It’s a tie' : `${team.name} wins`) : winners.length > 2 ? `${winners.length} winners` : winners.length > 1 ? `${winners.map((i) => playing[i].name).join(' and ')} win` : `${playing[winner].name} wins`)),
       el('table', {},
-        el('thead', {}, el('tr', {}, el('th', {}, 'Place'), el('th', {}, 'Guest'), el('th', { class: 'n' }, 'Score'), el('th', { class: 'n' }, 'Party points'))),
+        el('thead', {}, el('tr', {}, el('th', {}, 'Place'), el('th', {}, 'Guest'), el('th', { class: 'n' }, 'Score'), ...(series ? [el('th', { class: 'n' }, 'Points'), el('th', { class: 'n' }, 'Total')] : []))),
         el('tbody', {}, ...order.map((i) =>
-          el('tr', { class: standings[i].rank === 1 ? 'first' : '' },
-            el('td', {}, ordinal(standings[i].rank)),
+          el('tr', { class: ranks[i].rank === 1 ? 'first' : '' },
+            el('td', {}, ordinal(ranks[i].rank)),
             el('td', {}, el('div', { class: 'guest' }, face(playing[i]), playing[i].name)),
             el('td', { class: 'n' }, String(results[i].score)),
-            el('td', { class: 'n' }, `+${standings[i].points}`))))),
+            ...(series ? [el('td', { class: 'n' }, playing[i].extra ? '' : `+${ranks[i].points}`), el('td', { class: 'n total' }, playing[i].extra ? '' : String(soFar.get(playing[i].id)?.points ?? ''))] : []))))),
       ...(new Set(results.map((r) => r.score)).size < new Set(results.map((r) => r.team ?? r)).size ? [el('p', { class: 'hint' }, TV_GAMES[chosen].tie)] : []),
-      again, el('nav', {}, switchGame, lobby)),
+      go, ...(series ? [] : [el('nav', {}, lobbyButton())])),
     ...(beside ? [beside] : []))
   tellPhones()
 }
@@ -393,10 +550,14 @@ function boot() {
   renderer.setAnimationLoop((now) => {
     const dt = Math.min(0.1, Math.max(0, (now - last) / 1000))
     last = now
+    if (card && now >= card.until) startTutorial()
+    choosing?.update()
     tutorial?.update()
     game?.update()
-    // The lobby covers the whole scene.
-    if (screen === 'lobby') return
+    // These cover the whole scene.
+    if (screen === 'lobby' || screen === 'choosing' || screen === 'end') return
+    // The title takes the bottom of the screen.
+    if (card) scene().setArea({ x: 0, y: 0, w: innerWidth, h: card.root.offsetTop })
     fitScene()
     scene().update(dt)
   })

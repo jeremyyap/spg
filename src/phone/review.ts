@@ -1,6 +1,7 @@
 import './review.css'
 import { el } from '../shared/dom'
 import { ordinal } from '../shared/ranking'
+import { soFar } from './series'
 import type { Final, PhoneScreen } from './game'
 
 /**
@@ -17,7 +18,8 @@ export function showReview(host: PhoneScreen, m: Final, rows: HTMLElement[], ...
   host.show('review',
     el('div', { class: 'placed' },
       el('p', { class: 'big' }, ordinal(m.rank)),
-      el('p', {}, el('b', {}, `${m.score} ${m.score === 1 ? 'point' : 'points'}`), el('br'), `+${m.points} party ${m.points === 1 ? 'point' : 'points'}`)),
+      el('p', {}, el('b', {}, `${m.score} ${m.score === 1 ? 'point' : 'points'}`), ...(m.series ? [el('br'), `+${m.series.points} in the series`] : []))),
+    ...(m.series ? [soFar(m.series)] : []),
     list, el('div', { class: 'after' }, button, ...extra))
   list.scrollTop = before
 }

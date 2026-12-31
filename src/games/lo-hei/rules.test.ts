@@ -62,9 +62,8 @@ describe('scoring', () => {
     ].map(result))
     expect(s.map((x) => x.rank)).toEqual([3, 2, 4, 1])
   })
-  it('pays 5, 3, 2 and then 1 party points, and shares a rank on a true tie', () => {
+  it('shares a rank on a true tie', () => {
     const s = rank([9, 9, 7, 3, 1].map((prepared) => result({ prepared, plated: 0, tapMs: 0 })))
     expect(s.map((x) => x.rank)).toEqual([1, 1, 3, 4, 5])
-    expect(s.map((x) => x.points)).toEqual([5, 5, 2, 1, 1])
   })
 })

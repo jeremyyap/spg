@@ -1,0 +1,22 @@
+/* The end of a series. See end.ts. */
+.end { position: absolute; inset: 0; background: linear-gradient(#cfe6ee calc(100% - var(--u) * 7.6), var(--ink) 0); }
+.end h1 { position: absolute; left: 0; right: 0; top: calc(var(--u) * 2.4); text-align: center; font-size: calc(var(--u) * 5); line-height: 1; font-weight: 900; font-stretch: 112%; letter-spacing: -.03em; color: var(--red); white-space: nowrap; }
+.end > p { position: absolute; left: 0; right: 0; top: calc(var(--u) * 9); text-align: center; font-size: calc(var(--u) * 2.4); font-weight: 800; }
+.end nav { z-index: 1; position: absolute; right: calc(var(--u) * 3.2); top: calc(var(--u) * 9); display: flex; align-items: center; gap: calc(var(--u) * 2); visibility: hidden; }
+.end.done nav { visibility: visible; }
+.end .cta { width: auto; padding: .6em 1.3em; font-size: calc(var(--u) * 1.8); white-space: nowrap; }
+.end .plain { margin: 0; font-weight: 600; white-space: nowrap; }
+.end ol { position: absolute; inset: 0 auto 0 calc(50% - var(--u) * 50); width: calc(var(--u) * 100); margin: 0; padding: 0; list-style: none; }
+.end li { position: absolute; bottom: calc(var(--u) * 7.6); width: calc(var(--u) * 8.75); transition: left .9s ease-in-out; }
+.end li > div:not(.top, .ground) { height: 0; overflow: hidden; background: var(--c); transition: height .8s cubic-bezier(.2, .8, .3, 1); }
+.end li > .shade { background: color-mix(in srgb, var(--c) 82%, #000) !important; }
+.end li svg { width: 100%; }
+.end .top { --face: calc(var(--u) * 6); position: relative; display: grid; justify-items: center; }
+.end .top .face { border-width: calc(var(--u) * .4); }
+.end .top strong { position: absolute; top: calc(100% + var(--u) * 1.1); width: calc(var(--u) * 4.2); height: calc(var(--u) * 4.2); display: grid; place-items: center; background: var(--paper); font-size: calc(var(--u) * 3); line-height: 1; font-weight: 900; font-stretch: 112%; visibility: hidden; }
+.end .short .top strong { top: calc(var(--u) * -4.8); }
+.end.done .top strong { visibility: visible; }
+.end .ground { position: absolute; top: calc(100% + var(--u) * .7); left: calc(var(--u) * -1); right: calc(var(--u) * -1); text-align: center; color: #fff; }
+.end .ground b { display: block; font-size: calc(var(--u) * 2.8); line-height: 1; font-weight: 900; font-variant-numeric: tabular-nums; }
+.end .ground span { display: block; margin-top: calc(var(--u) * .4); font-size: calc(var(--u) * 1.45); line-height: 1.1; font-weight: 700; white-space: nowrap; }
+@media (prefers-reduced-motion: reduce) { .end li, .end li > div { transition: none !important; } }

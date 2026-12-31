@@ -33,18 +33,19 @@
 .cta:focus-visible, .plain:focus-visible { outline: calc(var(--u) * .3) solid var(--ink); outline-offset: 3px; }
 .plain { display: block; margin: .9em auto 0; background: none; text-decoration: underline; text-underline-offset: .2em; }
 
-.lobby { padding-block: calc(var(--u) * 1.8); }
-.lobby .qr { display: block; width: calc(var(--u) * 16); height: calc(var(--u) * 16); margin: calc(var(--u) * 1.2) auto calc(var(--u) * .8); }
+.lobby { height: calc(var(--u) * 50.4); padding-block: calc(var(--u) * 1.7) calc(var(--u) * 1.4); display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+.lobby > div { width: 100%; }
+.lobby .qr { display: block; width: calc(var(--u) * 23.4); height: calc(var(--u) * 23.4); }
 .lobby .where { text-align: center; line-height: 1.4; }
-.lobby .code { font-size: 1.35em; letter-spacing: .1em; }
-.lobby .rules { list-style: none; padding: calc(var(--u) * .9) 0; margin: calc(var(--u) * .9) 0; border-block: 2px solid var(--ink); font-weight: 700; font-size: calc(var(--u) * 1.4); line-height: 1.5; }
+.lobby .code { display: block; font-size: 2em; line-height: 1.2; letter-spacing: .1em; }
 .lobby .hint { margin-top: .8em; text-align: center; color: var(--quiet); }
 
 /* Behind everything in the lobby. The notice and the seats are easy to read on top of any picture. */
 .backdrop { position: absolute; inset: 0; background: var(--paper) center / cover; }
+.special-cny { background: #b3161e url(./scales.svg) center / calc(var(--u) * 6.25); }
 .seats {
   position: absolute; inset: 0 calc(var(--u) * 3.2) 0 calc(var(--u) * 35.4); margin: 0; padding: 0; list-style: none;
-  display: grid; grid-template-columns: repeat(4, calc(var(--u) * 14.2)); grid-auto-rows: calc(var(--u) * 17.8); gap: calc(var(--u) * 1.5); place-content: center;
+  display: grid; grid-template-columns: repeat(4, calc(var(--u) * 14.2)); grid-auto-rows: calc(var(--u) * 17.8); gap: calc(var(--u) * 1.4) calc(var(--u) * 1.5); place-content: center start; padding-bottom: calc(var(--u) * 13.5);
 }
 .seats li { display: grid; }
 .seats button { display: flex; flex-direction: column; min-width: 0; margin: 0; border: 0; border-radius: 0; padding: calc(var(--u) * .6); font: inherit; background: var(--c); color: var(--ink); cursor: pointer; }
@@ -63,6 +64,15 @@
 .results th { vertical-align: bottom; text-align: left; font-weight: 600; font-size: .8em; color: var(--quiet); padding-bottom: .4em; }
 .results td { padding: .2em 0; white-space: nowrap; border-top: 1px solid #1c1a1f33; font-weight: 600; font-variant-numeric: tabular-nums; }
 .results .n { text-align: right; }
+.in-series.results { padding-inline: calc(var(--u) * 1.7); }
+.in-series .n { padding-left: calc(var(--u) * .6); }
+.in-series h1 { font-size: calc(var(--u) * 2.9); }
+.in-series .first td { font-size: 1em; }
+.in-series table { font-size: .94em; }
+.in-series .first .total { font-size: 1.15em; }
+.results .total { font-size: 1.15em; font-weight: 900; }
+.in-series > header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: calc(var(--u) * .7); }
+.in-series .plain { margin: 0; font-size: .9em; }
 .results .first td { font-weight: 900; font-size: 1.15em; }
 .results .hint { margin: calc(var(--u) * -.5) 0 calc(var(--u) * 1); color: var(--quiet); font-size: .9em; }
 
@@ -105,18 +115,6 @@
 [data-phase='plate'] .prompt { display: flex; }
 .prompt svg { width: calc(var(--u) * 11); height: calc(var(--u) * 11); overflow: visible; }
 .prompt b { font-size: calc(var(--u) * 2); font-weight: 900; margin-top: calc(var(--u) * .5); line-height: 1.1; }
-
-.games { display: flex; margin: calc(var(--u) * 1) 0 0; border: 2px solid var(--ink); }
-.games button { flex: 1 1 auto; padding: .6em .2em; background: none; font-size: calc(var(--u) * 1.2); font-weight: 800; white-space: nowrap; }
-/* Four names only fit on one line when they're smaller. */
-.games:has(button:nth-child(4)) button { font-size: calc(var(--u) * 1); }
-/* More than that take two rows. */
-.games:has(button:nth-child(5)) { flex-wrap: wrap; }
-.games:has(button:nth-child(5)) button { flex-basis: 30%; font-size: calc(var(--u) * 1.1); padding-block: .45em; }
-/* Three rows of three, also with the longest names. */
-.games:has(button:nth-child(9)) button { font-size: calc(var(--u) * 1); padding-inline: 0; }
-.games button[aria-pressed='true'] { background: var(--ink); color: #fff; }
-.games button:focus-visible { outline: calc(var(--u) * .3) solid var(--red); }
 
 /* Bak Flip */
 .cue-box { transform-origin: bottom; position: absolute; left: 0; right: 0; bottom: calc(var(--u) * .5); display: flex; justify-content: center; }
