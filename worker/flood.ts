@@ -5,9 +5,17 @@ const BURST = 1200
 /** The TV talks to everyone, so it may send this much more. */
 export const TV_SHARE = 8
 
+/** Everyone in a room together, however often they reconnect: as much as a full room of phones could send. */
+export const ROOM_SHARE = 16
+/** A network pays for its messages in packs of this many (`TRAFFIC` in `cloudflare.config.ts`). */
+export const PACK = 500
+/** What a connection may send to a room without a TV. Phones only send a few late messages when the TV goes. */
+export const UNHEARD = 200
+
 /** Notices a connection that sends far more than a game ever does. */
 export class FloodGuard {
-  private left: number
+  /** The sender with the least left has sent the most lately. */
+  left: number
   private last: number
 
   constructor(now: number, private readonly share = 1) {

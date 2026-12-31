@@ -20,9 +20,9 @@ export class RoomSocket {
     })
   }
 
-  static url(code: string, role: 'tv' | 'phone', id: string) {
+  static url(code: string, role: 'tv' | 'phone', id: string, pass = '') {
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws'
-    return `${scheme}://${location.host}/api/room/${code}?role=${role}&id=${id}`
+    return `${scheme}://${location.host}/api/room/${code}?role=${role}&id=${id}${pass && `&pass=${encodeURIComponent(pass)}`}`
   }
 
   send(msg: unknown) {

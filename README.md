@@ -251,6 +251,18 @@ What keeps a room safe once many people play (`worker/`):
 - In the lobby, tap a player on the TV twice to remove them. Reloading the TV page lets them back in.
 - A phone that sends far more than any game does is cut off (`flood.ts`). Raise its limits if a new game sends more than 60 messages a second.
 - One network can make 300 connections a minute (`cloudflare.config.ts`).
+- One network can send about 60,000 messages a minute, over all its rooms: `TRAFFIC` in `cloudflare.config.ts` counts packs of 500. A game with eight phones sends about 10,000. Over the limit, pages show that they are reconnecting, and come back within a minute.
+- All phones in one room together have a limit too. Over it, the phone that sent the most is cut off (`flood.ts`).
+- A room without a TV takes only a few messages from phones.
+- Opening a new room can take a check that a person is there, with Cloudflare Turnstile (`person.ts`). It is off until its keys are set. A TV that comes back to its room is never checked, and if Cloudflare can't answer, the room opens.
+
+To turn the check on, in this order:
+
+1. In the Cloudflare dashboard, open Turnstile and add a widget in "Managed" mode for the game's domain.
+2. In the Worker's Settings, under "Variables and Secrets", add the widget's secret key as a secret named `TURNSTILE_SECRET`.
+3. Put the widget's site key, which is public, in `src/shared/check.ts` and push.
+
+To turn it off, empty `src/shared/check.ts` again.
 
 ## Where things are
 

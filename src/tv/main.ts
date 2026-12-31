@@ -15,6 +15,7 @@ import { Choose } from './choose'
 import { End } from './end'
 import { TV_GAMES } from './games'
 import type { Minigame, Result, Review, Seat } from './minigame'
+import { provePerson } from './person'
 import { face } from './players'
 import { planStrip, setupSheet } from './setup'
 import { Sound } from './sound'
@@ -85,18 +86,20 @@ const lead = () => guests.find((g) => g.online)?.id
 
 // ---- Room ----
 
-function openRoom() {
+function openRoom(pass = '') {
   // Reloading this page keeps the room, so the phones come back by themselves.
   const [oldCode = '', oldId] = sessionStorage.getItem('room')?.split(' ') ?? []
   code = isRoomCode(oldCode) ? oldCode : newCode()
   const id = oldId ?? randomId()
   sessionStorage.setItem('room', `${code} ${id}`)
   socket?.stop()
-  socket = new RoomSocket(RoomSocket.url(code, 'tv', id))
+  socket = new RoomSocket(RoomSocket.url(code, 'tv', id, pass))
   socket.onMessage = ({ from, m }: { from: string; m: PhoneMsg }) => onPhone(from, m)
   socket.onLost = () => ui.classList.add('offline')
   socket.onOpen = () => ui.classList.remove('offline')
   socket.onRefused = (reason) => {
+    // Only for a new room. The code on the screen stays the same.
+    if (reason === 'check') return void provePerson().then(openRoom)
     sessionStorage.removeItem('room')
     if (reason === 'taken') {
       openRoom()
