@@ -1,6 +1,6 @@
 # SPG: Singapore Party Games
 
-A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Hu’s Waiting**, **What the Fu**, **Soup Opera**, **Kopi That**, **Snap To It**, **That’s My Line** and **Check It Out**. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
+A 3D party game for a TV or laptop, with phones as the controllers. The minigames so far are **Lo-Prep**, **Bak Flip**, **Hu’s Counting**, **What the Fu**, **Soup Opera**, **Kopi That**, **Snap To It**, **That’s My Line** and **Check It Out**. Each one starts with a tutorial that waits until everyone is ready, then plays for a minute.
 
 ## An evening
 
@@ -12,7 +12,7 @@ The first person to sit down is the host. They choose what to play on their phon
 | **Last place picks** | Whoever has the fewest points chooses the next game. A random player picks the first one, and a tie for last is drawn. |
 | **The host picks** | The host chooses the games at the start. |
 | **Random** | The TV chooses. |
-| **Special episode** | A fixed set of games. The first is Chinese New Year: Lo-Prep, Bak Flip, Hu’s Waiting, What the Fu and Soup Opera. |
+| **Special episode** | A fixed set of games. The first is Chinese New Year: Lo-Prep, Bak Flip, Hu’s Counting, What the Fu and Soup Opera. |
 
 Games that are set at the start come in random order. Votes and picks have 20 seconds, and bots don't take part.
 
@@ -56,7 +56,7 @@ Your phone is the slice of bak kwa. Hold it flat and sideways so that its words 
 
 The most points after a minute wins, and a tie goes to whoever had more perfect sides. A phone that can't feel itself turning swipes to flip and taps to lift.
 
-## Hu’s Waiting
+## Hu’s Counting
 
 Everyone sees the same mahjong hand of 13 tiles on the TV, and the same tiles landing one at a time. When one completes the hand, press how many doubles (tai) it is worth: 1, 2, 3, 4 or 5+.
 
@@ -275,7 +275,7 @@ What keeps a room safe once many people play (`worker/`):
 | `src/tv/pop.ts` | Words that jump up, such as "Perfect! +3". |
 | `src/phone/moves/` | Everything a phone can feel: shaking, tipping, raising, turning, flipping, tapping, swiping, pinching and circles. |
 | `src/games/bak-kwa/` | Bak Flip. |
-| `src/games/hu/` | Hu’s Waiting |
+| `src/games/hu/` | Hu’s Counting |
 | `src/games/fu/` | What the Fu. |
 | `src/games/steamboat/` | Soup Opera. |
 | `src/games/kopi/` | Kopi That. |
@@ -288,7 +288,7 @@ To tune Lo-Prep, change the times in `rules.ts`, the effort each action takes at
 
 To tune Bak Flip, change the cooking times in `rules.ts` and what counts as a flip or a lift at the top of `src/phone/moves/flips.ts`.
 
-To tune Hu’s Waiting, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
+To tune Hu’s Counting, change the times, the points, how often each hand comes up and how good the bots are in `rules.ts`. What a hand is worth is in `doubles.ts`.
 
 To tune What the Fu, change the stages, the points and how often each twist comes up in `rules.ts`, what counts as a tip at the top of `src/phone/moves/turning.ts`, and what counts as a tap or a swipe at the top of `fingers.ts` next to it. How good the bots are is in `planBot` in `game.ts`.
 
@@ -346,7 +346,7 @@ if (!this.minute.open) return
 
 It says "Time's up", accepts messages that are a little late, and sends `look-up` to the phones, which any phone understands in any game. Lo-Prep has stages of its own, and the games with turns end with their last one, so those keep their own time.
 
-A game with a fixed number of turns shows no clock. `TurnCount` says how many are left, and `TimeBar` how long this one lasts, so it never calls `GameBar.count`. See Hu’s Waiting and That’s My Line.
+A game with a fixed number of turns shows no clock. `TurnCount` says how many are left, and `TimeBar` how long this one lasts, so it never calls `GameBar.count`. See Hu’s Counting and That’s My Line.
 
 If every player has their own part of the TV, make the scene a `SplitScene` from `src/tv/split.ts`. It divides the screen for 1 to 8 players, moves the places, and lets the winner's grow over the others. The game says what a place is and how to look at it:
 
@@ -392,7 +392,7 @@ cards.fill(i, anything)            // instead of a number
 cards.pop(i, anything)             // instead of a label
 ```
 
-Hu’s Waiting uses it as it comes. That’s My Line puts its own signs and marks on it, and changes the look in `stop.css`.
+Hu’s Counting uses it as it comes. That’s My Line puts its own signs and marks on it, and changes the look in `stop.css`.
 
 For a game where everyone looks at the TV and presses a button in time, `src/phone/round.ts` has the phone side:
 

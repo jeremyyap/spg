@@ -11,7 +11,7 @@ interface Info {
 export const GAMES = {
   'lo-hei': { name: 'Lo-Prep' },
   'bak-kwa': { name: 'Bak Flip' },
-  'hu': { name: 'Hu’s Waiting' },
+  'hu': { name: 'Hu’s Counting' },
   'fu': { name: 'What the Fu' },
   'steamboat': { name: 'Soup Opera' },
   'kopi': { name: 'Kopi That' },
