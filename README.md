@@ -212,12 +212,21 @@ Open the address marked "Local" on the big screen, then scan the QR code with ph
 
 It runs on Cloudflare's free plan as one Worker, with one Durable Object per room.
 
+Every push to `main` goes online by itself in a few minutes, if the tests and the build pass (`.github/workflows/deploy.yml`). Pushes that only change `.md` files don't. To deploy again without a push, open Deploy on the Actions tab and press "Run workflow".
+
+This needs two repository secrets, under Settings > Secrets and variables > Actions. Without them, the workflow only runs the tests and the build.
+
+- `CLOUDFLARE_API_TOKEN`: a Cloudflare API token made from the "Edit Cloudflare Workers" template, for this account only.
+- `CLOUDFLARE_ACCOUNT_ID`: the ID of the Cloudflare account.
+
+To deploy from your own computer instead, signing in only the first time:
+
 ```
 npx cf auth login
 npm run deploy
 ```
 
-You only need to sign in once. The deploy prints the https address to open on the TV.
+A room that is in use keeps its old code until it goes quiet, or for an hour at most, so that a deploy rarely interrupts a game. TV and phone pages that are open keep the old version until they are reloaded.
 
 What keeps a room safe once many people play (`worker/`):
 

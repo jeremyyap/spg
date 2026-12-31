@@ -7,7 +7,7 @@ Read "Add a minigame" and "Shared parts" in README.md before you build or change
 - Code that detects a move of the phone or a finger always goes in `src/phone/moves`, with a test, even if only one game uses it.
 - Several games use each shared part. After changing one, play all of them, not only yours.
 - A game with a fixed number of turns shows no clock, only which turn it is.
-- Before you push: `npm test` and `npm run build`.
+- Before you push: `npm test` and `npm run build`. A push to `main` goes live by itself, so only push there what is ready to play.
 
 | The game needs | Use |
 | --- | --- |

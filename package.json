@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc && tsc -p worker && vite build",
     "test": "vitest run",
-    "deploy": "npm run build && cf deploy --prebuilt"
+    "upload": "cf deploy --prebuilt --durable-objects-code-update-mode deferred --durable-objects-code-update-max-delay 3600",
+    "deploy": "npm run build && npm run upload"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^6.0.1",
