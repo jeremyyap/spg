@@ -14,9 +14,11 @@
 .plan .known { border: 0; }
 .plan li img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: cover; }
 
+/* As high as the panel next to it, with the same red edge, on any background. */
 .sheet {
   --strong: var(--ink); --on-strong: #fff;
   position: absolute; left: calc(var(--u) * 35.4); top: 50%; transform: translateY(-50%); width: calc(var(--u) * 61.3); height: calc(var(--u) * 50.4);
+  padding: calc(var(--u) * 1.4); background: var(--paper); border-top: calc(var(--u) * 1.1) solid var(--red);
   display: grid; grid-template-columns: calc(var(--u) * 25) minmax(0, 1fr); gap: calc(var(--u) * 2.4);
 }
 .sheet > div { min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: calc(var(--u) * 1); }
@@ -30,6 +32,4 @@
 .sheet .grid b { font-size: calc(var(--u) * 1.13); }
 .sheet > div > p { margin-bottom: auto; font-size: calc(var(--u) * 1.8); font-weight: 600; }
 .sheet .cta.done { background: var(--ink); }
-/* The paper goes around the sheet, so that nothing moves when a special episode is chosen. */
-.special-cny ~ .sheet { background: var(--paper); box-shadow: 0 0 0 calc(var(--u) * 1.4) var(--paper); }
 .sheet button:focus-visible { outline: calc(var(--u) * .3) solid var(--red); outline-offset: 2px; }
