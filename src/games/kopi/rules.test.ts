@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { CODES, decode, encode, isCode, isDinosaur, nameOf, PLAIN, wordsOf } from './drinks'
-import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, MOST, orderList, REVEAL_MS, shapes, squares } from './rules'
+import { botDrink, botMakes, botReads, botTraySize, differences, isClear, judge, orderList, REVEAL_MS, shapes, squares } from './rules'
 
 const all = Array.from({ length: CODES }, (_, i) => i)
 const kopi = (d: Partial<typeof PLAIN> = {}) => encode({ ...PLAIN, ...d })
@@ -39,14 +39,8 @@ describe('orders', () => {
     }
   })
 
-  it('never ask for the same drink twice on one tray, or for something people argue about', () => {
-    for (const l of games.flatMap((g) => g.lists)) {
-      l.forEach((_, i) => {
-        const tray = l.slice(i, i + MOST)
-        expect(new Set(tray).size).toBe(tray.length)
-      })
-      expect(l.every((c) => isClear(decode(c)))).toBe(true)
-    }
+  it('never ask for something people argue about', () => {
+    expect(games.flatMap((g) => g.lists).flat().every((c) => isClear(decode(c)))).toBe(true)
   })
 
   it('always want ice in a dinosaur, and never kosong', () => {
@@ -55,23 +49,23 @@ describe('orders', () => {
     expect(dinosaurs.every((d) => d.ice === 'yes' && d.sugar !== 'none')).toBe(true)
   })
 
-  it('start with milk and ice, then sugar, and strength from order 11', () => {
+  it('start with milk and ice, and only have strength from order 11', () => {
     for (const { s } of games) {
       expect(s[0]).toEqual([])
       expect(s.slice(0, 5).flat()).not.toContain('sugar')
-      expect(s.slice(5, 10).flat()).toContain('sugar')
       expect(s.slice(0, 10).flat()).not.toContain('strength')
-      expect(s.slice(10, 20).flat()).toContain('strength')
     }
   })
 
-  it('stay a mix of easy and hard, up to four squares', () => {
-    const lengths = (s: unknown[][], from: number, to: number) => s.slice(from - 1, to).map((x) => x.length + 1).sort().join('')
-    for (const { s } of games) {
-      expect(lengths(s, 1, 5)).toBe('12222')
-      expect(lengths(s, 6, 10)).toBe('12234')
-      for (let from = 11; from + 9 <= s.length; from += 10) expect(lengths(s, from, from + 9)).toBe('1122233344')
+  it('stay a random mix of easy and hard, up to four squares', () => {
+    const share = (from: number, to: number) => {
+      const some = games.flatMap(({ s }) => s.slice(from - 1, to))
+      return [1, 2, 3, 4].map((n) => some.filter((x) => x.length + 1 === n).length / some.length)
     }
+    for (const { s } of games) expect(s.slice(0, 5).map((x) => x.length + 1).sort().join('')).toBe('12222')
+    const near = (got: number[], want: number[], off: number) => got.forEach((x, i) => expect(Math.abs(x - want[i])).toBeLessThan(off))
+    near(share(6, 10), [0.2, 0.4, 0.2, 0.2], 0.12)
+    near(share(11, 120), [0.2, 0.3, 0.3, 0.2], 0.03)
   })
 
   it('fit in one message', () => {
@@ -94,6 +88,11 @@ describe('a tray', () => {
 
   it('counts a drink once when it was made twice', () => {
     expect(judge([a, a], [a, b])).toMatchObject({ right: 1, points: 1, wanted: [a, b] })
+  })
+
+  it('can have the same order twice', () => {
+    expect(judge([a, b, a], [a, a, b])).toMatchObject({ right: 3, points: 6, wanted: [a, b, a] })
+    expect(judge([a, b], [a, a])).toMatchObject({ right: 1, points: 1, wanted: [a, a] })
   })
 
   it('compares a wrong drink to the closest order', () => {
